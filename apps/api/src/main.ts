@@ -9,6 +9,18 @@ export function configureApp(app: INestApplication) {
   // No HTTPS on the server yet: don't tell browsers to upgrade requests (it would break the newsroom page).
   app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } }, hsts: false }));
   app.enableCors({ origin: config.corsOrigins.length ? config.corsOrigins : false, credentials: true });
+  // Upload diagnostics: one line per photo upload (size, result, phone type) — no names, no photos, no tokens.
+  app.use((req: any, res: any, next: any) => {
+    if (req.method === 'POST' && /\/(journalist\/(apply|media)|media|admin\/quick-news)/.test(req.url || '')) {
+      const t = Date.now();
+      const size = req.headers['content-length'] ?? 'chunked';
+      const ua = String(req.headers['user-agent'] || '').slice(0, 80);
+      let aborted = false;
+      req.on('aborted', () => { aborted = true; console.log(`UPLOAD aborted ${req.url} size=${size} after=${Date.now() - t}ms ua="${ua}"`); });
+      res.on('finish', () => { if (!aborted) console.log(`UPLOAD ${res.statusCode} ${req.url} size=${size} ${Date.now() - t}ms ua="${ua}"`); });
+    }
+    next();
+  });
   app.setGlobalPrefix('api/v1', {
     exclude: [
       // public website (www.mavynews.com)
