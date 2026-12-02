@@ -112,14 +112,34 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 }
 
 /** Sends a form with one photo (multipart). Works on phones and in the web preview. */
+/** POST a form with files through React Native's XMLHttpRequest; returns a fetch-like Response. */
+function xhrPost(url: string, headers: Record<string, string>, body: FormData): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url);
+    Object.entries(headers).forEach(([k, v]) => x.setRequestHeader(k, v));
+    x.timeout = 120_000;
+    x.onload = () => resolve(new Response(x.responseText, { status: x.status, headers: { 'Content-Type': x.getResponseHeader('Content-Type') || 'application/json' } }));
+    x.onerror = () => reject(new Error('network'));
+    x.ontimeout = () => reject(new Error('timeout'));
+    x.send(body);
+  });
+}
+
 export async function apiUpload<T>(path: string, fields: Record<string, string>, file: { uri: string; name: string; type?: string }, retry = true): Promise<T> {
   const send = async () => {
     const { access } = useAuth.getState();
     const fd = new FormData(); // a fresh form each try: a form cannot be sent twice
     Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
-    if (Platform.OS === 'web') fd.append('file', await (await fetch(file.uri)).blob(), file.name);
-    else fd.append('file', { uri: file.uri, name: file.name, type: file.type ?? 'image/jpeg' } as any);
-    return fetch(`${base()}${path}`, { method: 'POST', headers: access ? { Authorization: `Bearer ${access}` } : {}, body: fd });
+    const headers: Record<string, string> = access ? { Authorization: `Bearer ${access}` } : {};
+    if (Platform.OS === 'web') {
+      fd.append('file', await (await fetch(file.uri)).blob(), file.name);
+      return fetch(`${base()}${path}`, { method: 'POST', headers, body: fd });
+    }
+    // On phones Expo replaces `fetch` with its own version, which cannot send a file given as { uri } and fails before
+    // anything is sent (the app used to show "No internet connection"). React Native's XMLHttpRequest sends these files.
+    fd.append('file', { uri: file.uri, name: file.name, type: file.type ?? 'image/jpeg' } as any);
+    return xhrPost(`${base()}${path}`, headers, fd);
   };
   let res: Response;
   try {
