@@ -113,18 +113,28 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
 
 /** Sends a form with one photo (multipart). Works on phones and in the web preview. */
 export async function apiUpload<T>(path: string, fields: Record<string, string>, file: { uri: string; name: string; type?: string }, retry = true): Promise<T> {
-  const { access } = useAuth.getState();
-  const fd = new FormData();
-  Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
-  if (Platform.OS === 'web') fd.append('file', await (await fetch(file.uri)).blob(), file.name);
-  else fd.append('file', { uri: file.uri, name: file.name, type: file.type ?? 'image/jpeg' } as any);
+  const send = async () => {
+    const { access } = useAuth.getState();
+    const fd = new FormData(); // a fresh form each try: a form cannot be sent twice
+    Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
+    if (Platform.OS === 'web') fd.append('file', await (await fetch(file.uri)).blob(), file.name);
+    else fd.append('file', { uri: file.uri, name: file.name, type: file.type ?? 'image/jpeg' } as any);
+    return fetch(`${base()}${path}`, { method: 'POST', headers: access ? { Authorization: `Bearer ${access}` } : {}, body: fd });
+  };
   let res: Response;
   try {
-    res = await fetch(`${base()}${path}`, { method: 'POST', headers: access ? { Authorization: `Bearer ${access}` } : {}, body: fd });
+    res = await send();
   } catch {
-    throw new ApiError(0, 'No internet connection');
+    // Uploads drop more often than normal requests on weak mobile data: wait a moment and try once more.
+    await new Promise((r) => setTimeout(r, 1500));
+    try {
+      res = await send();
+    } catch {
+      throw new ApiError(0, 'Could not send the photo. Check your mobile data / Wi-Fi and try again.');
+    }
   }
   if (res.status === 401 && retry && (await tryRefresh())) return apiUpload<T>(path, fields, file, false);
+  if (res.status === 413) throw new ApiError(413, 'The photo is too big. Please choose a smaller photo or take a new one.');
   const data = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = Array.isArray(data?.message) ? data.message[0] : data?.message;

@@ -3,10 +3,11 @@
  * the journalist desk (level, points, my stories) and writing a story from the phone.
  * Levels: Junior (0–99 approved stories, 5 points each) → Journalist (100+, 10) → Senior (500+, 20, badge).
  */
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
+import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, apiUpload, useAuth } from '../api/client';
 import { useCategories, useJournalistMe, useLocations, useMyPosts } from '../api/hooks';
@@ -244,7 +245,16 @@ async function pickPhoto(fromCamera: boolean) {
   const r = fromCamera ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
   if (r.canceled || !r.assets?.[0]) return null;
   const a = r.assets[0];
-  return { uri: a.uri, name: a.fileName ?? 'photo.jpg', type: a.mimeType ?? 'image/jpeg' };
+  // Phone photos and Aadhaar images saved from a PDF can be 5–20 MB; the server takes up to 12 MB, and big uploads fail on
+  // weak mobile data. Make every photo a normal JPEG with its longest side 1600 px (≈200–500 KB) — still sharp enough to read.
+  try {
+    const big = Math.max(a.width || 0, a.height || 0);
+    const resize = big > 1600 ? [{ resize: (a.width || 0) >= (a.height || 0) ? { width: 1600 } : { height: 1600 } }] : [];
+    const small = await manipulateAsync(a.uri, resize, { compress: 0.75, format: SaveFormat.JPEG });
+    return { uri: small.uri, name: 'photo.jpg', type: 'image/jpeg' };
+  } catch {
+    return { uri: a.uri, name: a.fileName ?? 'photo.jpg', type: a.mimeType ?? 'image/jpeg' };
+  }
 }
 
 function PhotoField({ photo, setPhoto }: { photo: { uri: string; name: string; type: string } | null; setPhoto: (p: any) => void }) {
@@ -274,10 +284,17 @@ export function BecomeJournalistScreen({ navigation }: any) {
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const scroller = useRef<any>(null);
+  const nameBox = useRef<any>(null);
 
   const submit = async () => {
     setError('');
-    if (name.trim().length < 3) return setError(w.needName);
+    if (name.trim().length < 3) {
+      // The name box is at the top of a long screen: take the person there and open the keyboard.
+      scroller.current?.scrollTo({ y: 0, animated: true });
+      setTimeout(() => nameBox.current?.focus(), 350);
+      return setError(w.needName);
+    }
     if (!place.district) return setError(w.needPlace);
     if (!photo) return setError(w.needPhoto);
     if (!consent) return setError(w.needConsent);
@@ -294,13 +311,13 @@ export function BecomeJournalistScreen({ navigation }: any) {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: th.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
+    <ScrollView ref={scroller} style={{ flex: 1, backgroundColor: th.bg }} contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
       <T bold size={22}>{w.become}</T>
       <T color={th.muted} style={{ marginTop: 6, lineHeight: 22 }}>{w.becomeHint}</T>
       <LevelsTable lang={lang} />
 
       <T bold style={styles.label}>{w.fullName} *</T>
-      <TextInput value={name} onChangeText={setName} placeholder={w.namePh} placeholderTextColor={th.muted} maxLength={80}
+      <TextInput ref={nameBox} value={name} onChangeText={(v) => { setName(v); if (error === w.needName) setError(''); }} placeholder={w.namePh} placeholderTextColor={th.muted} maxLength={80}
         style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card }]} accessibilityLabel={w.fullName} />
 
       <T bold style={styles.label}>{w.yourPlace} *</T>
