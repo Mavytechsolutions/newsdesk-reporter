@@ -268,14 +268,31 @@ http.createServer(async (req, res) => {
       const s = session(req); const v = s && Mb(s.member); if (!v || v.status !== 'approved' || !isLeader(v)) return send(res, 403, { error: 'Not allowed' });
       const a = await body(req), fmt = a.fmt === 'pdf' ? 'pdf' : 'xlsx', sc = scope(v);
       const ds = a.district ? [a.district].filter(d => sc.includes(d)) : sc; if (!ds.length) return send(res, 403, { error: 'Not allowed' });
-      const tok = crypto.randomBytes(16).toString('hex'); exportsQ.set(tok, { by: v.id, ds, fmt, at: Date.now() });
-      const name = (ds.length === 1 ? ds[0] : 'APBJA') + '-members.' + fmt;
+      const kind = a.kind === 'payments' ? 'payments' : 'members'; if (kind === 'payments' && !v.admin) return send(res, 403, { error: 'Only the admin can download payments' });
+      const tok = crypto.randomBytes(16).toString('hex'); exportsQ.set(tok, { by: v.id, ds, fmt, kind, at: Date.now() });
+      const name = kind === 'payments' ? 'APBJA-payments-' + new Date().toISOString().slice(0, 10) + '.' + fmt : (ds.length === 1 ? ds[0] : 'APBJA') + '-members.' + fmt;
       return send(res, 200, { url: '/download/list/' + tok + '/' + encodeURIComponent(name.replace(/\s+/g, '-')) });
     }
     if (url.pathname.startsWith('/download/list/')) {
       const tok = url.pathname.split('/')[3], q = exportsQ.get(tok);
       if (!q || Date.now() - q.at > 15 * 60000) { res.writeHead(410, { 'content-type': 'text/plain' }); return res.end('This download link has expired. Go back to the app and tap Download again.'); }
       const v = Mb(q.by); if (!v) { res.writeHead(403); return res.end(); }
+      if (q.kind === 'payments') { // every successful membership-fee payment, with member details
+        if (!v.admin) { res.writeHead(403); return res.end(); }
+        const paid = S.members.filter(m => m.paid && !m.admin).sort((a, b) => a.paid.at - b.paid.at);
+        const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
+        const dt = t => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
+        const mode = p => p.mode === 'cash' ? 'Cash (recorded by admin)' : p.mode === 'test' ? 'Online (TEST - no money)' : 'Online';
+        const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Status', 'Amount (Rs)', 'Paid on', 'Payment reference', 'Payment mode', 'Recorded by'];
+        const rows = paid.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.address, m.status === 'approved' ? 'Active' : m.status, m.paid.amount, dt(m.paid.at), m.paid.ref, mode(m.paid), m.paid.by ? (Mb(m.paid.by) || {}).name || '' : m.name]);
+        const total = paid.reduce((a, m) => a + (m.paid.amount || 0), 0);
+        const title = 'APBJA membership fee payments - ' + paid.length + ' payments - Rs ' + total;
+        const fname = 'APBJA-payments.' + q.fmt;
+        const buf = q.fmt === 'pdf' ? pdf(title, 'Downloaded by ' + v.name + ' on ' + dt(Date.now()), ['S.No', 'Membership no.', 'Name', 'District', 'Mobile', 'Amount', 'Paid on', 'Reference', 'Mode'], rows.map(r => [r[0], r[1], r[2], r[6], r[5], 'Rs ' + r[10], r[11], r[12], r[13]].map(String)), [26, 70, 130, 80, 70, 50, 110, 96, 150])
+          : xlsx(title, head, rows.concat([[], ['', '', 'TOTAL', '', '', '', '', '', '', '', total]]), [6, 15, 26, 22, 18, 13, 16, 16, 36, 10, 12, 22, 20, 26, 20]);
+        res.writeHead(200, { 'content-type': q.fmt === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="${fname}"`, 'cache-control': 'no-store' });
+        return res.end(buf);
+      }
       const list = approved().filter(m => q.ds.includes(m.district) && !m.admin).sort((a, b) => a.district.localeCompare(b.district) || rank(a) - rank(b) || a.name.localeCompare(b.name));
       const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
       const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Fee'];

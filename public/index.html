@@ -670,6 +670,7 @@ function drawer(){
   ${L?it('tab','send','send','Send message'):''}
   ${v.admin?it('open','approvals','check','Approvals',pc):isPres(v)?it('tab','members','check','Approvals',pc):''}
   ${L?it('tab','members','team',v.admin||v.head?'Districts':'My team'):''}
+  ${v.admin?it('open','payments','card','Payments'):''}
   ${v.admin?it('open','statecom','star','State committee'):''}
   ${v.admin?it('open','heads','check','Heads and In-charges'):''}
   ${it(L?'open':'tab','committees','team',v.admin||v.head?'Committees':'My committee')}
@@ -678,7 +679,18 @@ function drawer(){
   ${it('tab','idcard','card','My membership card')}${it('tab','me','me','My profile')}
   <button class="mi" data-act="logout">${ic('out')}<span>Log out</span></button></nav></aside>`;
 }
-const SCREENS={receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+function payments(){
+  const ps=S.members.filter(m=>m.paid&&!m.admin).sort((a,b)=>b.paid.at-a.paid.at),un=approved().filter(m=>!m.paid&&!m.admin).length;
+  const total=ps.reduce((a,m)=>a+(m.paid.amount||0),0),q=V.q.toLowerCase(),list=ps.filter(m=>!q||(m.name+' '+m.phone+' '+m.district+' '+m.mid+' '+m.paid.ref).toLowerCase().includes(q));
+  return bar('Payments','Membership fee ₹'+FEE)+`<main>
+  <div class="stats"><div class="stat"><b>${ps.length}</b><span>Paid</span></div><div class="stat"><b>₹${total.toLocaleString('en-IN')}</b><span>Collected</span></div><div class="stat ${un?'hot':''}"><b>${un}</b><span>Not paid</span></div></div>
+  <div class="card" style="margin-top:12px"><b>Download payments</b><p class="mut" style="margin:2px 0 10px">Every successful payment with member and payment details</p>
+  <div class="row"><button class="btn sm" data-act="export" data-kind="payments" data-fmt="xlsx" style="flex:1;background:#1d6f42">${ic('dl')} Excel</button><button class="btn sm" data-act="export" data-kind="payments" data-fmt="pdf" style="flex:1">${ic('dl')} PDF</button></div></div>
+  ${ps.some(m=>m.paid.mode==='test')?'<div class="hint">Payments marked <b>TEST</b> were made in test mode: no money was actually received.</div>':''}
+  <h3>Payments <small>${list.length}</small></h3><input data-q placeholder="Search name, mobile, district, reference" value="${esc(V.q)}" aria-label="Search payments">
+  <div class="list">${list.slice(0,200).map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${fmt(m.paid.at)}</span><span class="mut" style="font-size:12.5px">${esc(m.paid.ref)} · ${m.paid.mode==='cash'?'Cash':m.paid.mode==='test'?'Online (test)':'Online'}</span></span><b style="color:#137a3f;flex:none">₹${m.paid.amount}</b></button>`).join('')||'<p class="mut" style="margin-top:10px">No payments yet.</p>'}</div></main>`;
+}
+const SCREENS={payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -713,7 +725,7 @@ app.addEventListener('click',async e=>{
   else if(a==='approve'){const m=Mb(t.dataset.id);if(await act({type:'approve',id:m.id})){const n=Mb(m.id)||{};toast(n.status==='pending_admin'?'✓ '+m.name+' approved — sent to admin for final approval':'✓ '+m.name+' approved — membership no. APBJA-'+n.mid);render(true)}}
   else if(a==='reject'){const m=Mb(t.dataset.id);if(await act({type:'reject',id:m.id},m.name+' rejected'))render(true)}
   else if(a==='hdset'){V.hd=t.dataset.k==='rs'?[...RAYALASEEMA]:[];if(t.dataset.k==='rs'&&!V.ht)V.ht='Rayalaseema In-charge';render(true)}
-  else if(a==='export'){if(busy)return;busy=true;toast('Preparing the file…');try{const j=await api('export',{fmt:t.dataset.fmt,district:t.dataset.d||''});location.href=j.url}catch(err){toast(err.message)}finally{busy=false}}
+  else if(a==='export'){if(busy)return;busy=true;toast('Preparing the file…');try{const j=await api('export',{fmt:t.dataset.fmt,district:t.dataset.d||'',kind:t.dataset.kind||''});location.href=j.url}catch(err){toast(err.message)}finally{busy=false}}
   else if(a==='delok'){const m=Mb(t.dataset.id);if(await act({type:'delok',id:m.id},m.name+' removed')){if(V.view==='member'){V.view=V.stack.pop()||'home'}render(true)}}
   else if(a==='delno'){const m=Mb(t.dataset.id);if(await act({type:'delno',id:m.id},m.name+' kept'))render(true)}
   else if(a==='delcancel'){if(await act({type:'delcancel',id:t.dataset.id},'Request cancelled'))render(true)}
