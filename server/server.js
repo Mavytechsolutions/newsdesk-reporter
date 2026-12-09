@@ -4,11 +4,11 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || '/data';
 const PUB = path.join(__dirname, '..', 'public');
-const DBF = path.join(DATA, 'db.json'), PHOTOS = path.join(DATA, 'photos'), BACK = path.join(DATA, 'backups');
+const DBF = path.join(DATA, 'db.json'), PHOTOS = path.join(DATA, 'photos'), BACK = path.join(DATA, 'backups'), MEDIA = path.join(DATA, 'media');
 const { xlsx, pdf } = require('./export');
 const OTP = process.env.TEST_OTP || '1234';
 const ADMIN_PHONE = process.env.ADMIN_PHONE || '9959959524';
-for (const d of [DATA, PHOTOS, BACK]) fs.mkdirSync(d, { recursive: true });
+for (const d of [DATA, PHOTOS, BACK, MEDIA]) fs.mkdirSync(d, { recursive: true });
 
 const DISTRICTS = ['Alluri Sitharama Raju', 'Anakapalli', 'Anantapuramu', 'Annamayya', 'Bapatla', 'Chittoor', 'East Godavari', 'Eluru', 'Guntur', 'Kakinada', 'Konaseema', 'Krishna', 'Kurnool', 'Markapuram', 'NTR', 'Nandyal', 'Nellore', 'Palnadu', 'Parvathipuram Manyam', 'Polavaram', 'Prakasam', 'Sri Sathya Sai', 'Srikakulam', 'Tirupati', 'Visakhapatnam', 'Vizianagaram', 'West Godavari', 'YSR Kadapa'];
 const POSTS = [['Honorary President',1],['General Secretary',1],['Treasurer',1],['Publicity Secretary',1],['Vice President',3],['Joint Secretary',3],['Executive Committee Member',8]];
@@ -109,7 +109,8 @@ function view(v) {
   msgs.forEach(x => { put(Mb(x.from)); x.to.forEach(id => { if (x.kind === 'dm') put(Mb(id)); }); });
   const ab = Mb(v.approvedBy); if (ab) put(ab);
   put(v, true);
-  return { me: v.id, members: [...vis.values()], msgs };
+  const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
+  return { me: v.id, members: [...vis.values()], msgs, posts };
 }
 
 /* ---------- actions ---------- */
@@ -201,6 +202,19 @@ function act(sess, a) {
       const o = Mb(a.to); need(o && dmPeople(v).some(m => m.id === o.id)); const body = clean(a.body, 3000); if (!body) throw new Error('Write a message');
       S.msgs.push({ id: 'd' + Date.now() + crypto.randomBytes(2).toString('hex'), kind: 'dm', from: v.id, to: [o.id], body, ts: Date.now(), read: [] }); return;
     }
+    case 'news': { // News: admin only
+      need(v.admin); const title = clean(a.title, 150), body = clean(a.body, 8000);
+      if (!title) throw new Error('Write a headline');
+      const media = (a.media || []).filter(u => typeof u === 'string' && /^\/m\/[\w-]+\.(jpg|png|webp|mp4|webm|mov|3gp)$/.test(u)).slice(0, 10);
+      const yt = (String(a.yt || '').match(/(?:youtu\.be\/|v=|shorts\/|live\/|embed\/)([\w-]{11})/) || [])[1] || '';
+      if (a.id) { const x = (S.posts || []).find(p => p.id === a.id); if (!x) throw new Error('Post not found'); Object.assign(x, { title, body, media, yt, edited: Date.now() }); return; }
+      S.posts = S.posts || []; S.posts.push({ id: 'p' + Date.now() + crypto.randomBytes(2).toString('hex'), by: v.id, ts: Date.now(), title, body, media, yt }); return;
+    }
+    case 'delnews': {
+      need(v.admin); const x = (S.posts || []).find(p => p.id === a.id); if (!x) throw new Error('Post not found');
+      S.posts = S.posts.filter(p => p.id !== a.id);
+      x.media.forEach(u => { if (!S.posts.some(p => p.media.includes(u))) fs.rm(path.join(MEDIA, path.basename(u)), () => {}); }); return;
+    }
     case 'reset': { need(v.admin); const keep = S.sessions; S = seed(); S.sessions = keep; return; }
   }
   throw new Error('Unknown action');
@@ -261,6 +275,29 @@ http.createServer(async (req, res) => {
       return res.end(buf);
     }
     if (url.pathname === '/api/logout' && req.method === 'POST') { const t = (req.headers.authorization || '').replace(/^Bearer /, ''); delete S.sessions[t]; save(); return send(res, 200, { ok: true }); }
+    if (url.pathname === '/api/upload' && req.method === 'POST') { // admin uploads a news photo or video
+      const s2 = session(req), v = s2 && Mb(s2.member); if (!v || !v.admin) return send(res, 403, { error: 'Only the admin can post news' });
+      const ct = String(req.headers['content-type'] || ''), ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'video/mp4': 'mp4', 'video/webm': 'webm', 'video/quicktime': 'mov', 'video/3gpp': '3gp' }[ct.split(';')[0]];
+      if (!ext) return send(res, 400, { error: 'Use a JPG/PNG photo or an MP4 video' });
+      const LIMIT = 150 * 1024 * 1024, name = Date.now().toString(36) + '-' + crypto.randomBytes(6).toString('hex') + '.' + ext, fp = path.join(MEDIA, name);
+      if (+(req.headers['content-length'] || 0) > LIMIT) return send(res, 413, { error: 'File too large (max 150 MB)' });
+      let n = 0, failed = false; const out = fs.createWriteStream(fp);
+      req.on('data', c => { n += c.length; if (n > LIMIT && !failed) { failed = true; req.unpipe(out); out.destroy(); fs.rm(fp, () => {}); send(res, 413, { error: 'File too large (max 150 MB)' }); req.destroy(); } });
+      req.pipe(out); out.on('finish', () => { if (!failed) send(res, 200, { url: '/m/' + name }); });
+      out.on('error', () => { if (!failed) { failed = true; send(res, 500, { error: 'Could not save the file' }); } });
+      return;
+    }
+    if (url.pathname.startsWith('/m/')) { // news media, with range support so videos can seek
+      const f = path.join(MEDIA, path.basename(url.pathname));
+      if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }
+      const size = fs.statSync(f).size, type = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp', mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', '3gp': 'video/3gpp' }[path.extname(f).slice(1)] || 'application/octet-stream';
+      const r = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
+      if (r) { let st = r[1] ? +r[1] : size - +r[2], en = r[1] && r[2] ? +r[2] : size - 1; if (!r[1]) en = size - 1; en = Math.min(en, size - 1);
+        if (st >= size || st > en) { res.writeHead(416, { 'content-range': 'bytes */' + size }); return res.end(); }
+        res.writeHead(206, { 'content-type': type, 'content-range': `bytes ${st}-${en}/${size}`, 'accept-ranges': 'bytes', 'content-length': en - st + 1, 'cache-control': 'public, max-age=31536000, immutable' });
+        return fs.createReadStream(f, { start: st, end: en }).pipe(res); }
+      res.writeHead(200, { 'content-type': type, 'content-length': size, 'accept-ranges': 'bytes', 'cache-control': 'public, max-age=31536000, immutable' }); return fs.createReadStream(f).pipe(res);
+    }
     if (url.pathname.startsWith('/p/')) {
       const f = path.join(PHOTOS, path.basename(url.pathname));
       if (!fs.existsSync(f)) { res.writeHead(404); return res.end(); }

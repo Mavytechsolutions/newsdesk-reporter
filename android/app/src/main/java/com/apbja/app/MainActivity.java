@@ -87,14 +87,31 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient() {
+            private View full;
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback cb) {
+                full = view;
+                ((android.view.ViewGroup) getWindow().getDecorView()).addView(view, new android.widget.FrameLayout.LayoutParams(-1, -1));
+                view.setBackgroundColor(Color.BLACK);
+            }
+            @Override
+            public void onHideCustomView() {
+                if (full != null) { ((android.view.ViewGroup) getWindow().getDecorView()).removeView(full); full = null; }
+            }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (pending != null) pending.onReceiveValue(null);
                 pending = cb;
                 Intent i = new Intent(Intent.ACTION_GET_CONTENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
-                i.setType("image/*");
-                try { startActivityForResult(Intent.createChooser(i, "Choose photo"), PICK); }
+                boolean video = false;
+                for (String t : p.getAcceptTypes()) if (t != null && t.contains("video")) video = true;
+                if (video) {
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+                } else i.setType("image/*");
+                if (p.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE) i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                try { startActivityForResult(Intent.createChooser(i, video ? "Choose photos or video" : "Choose photo"), PICK); }
                 catch (ActivityNotFoundException ex) { pending = null; return false; }
                 return true;
             }
@@ -119,7 +136,13 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent data) {
         if (req == PICK && pending != null) {
             Uri[] r = null;
-            if (res == RESULT_OK && data != null && data.getData() != null) r = new Uri[]{ data.getData() };
+            if (res == RESULT_OK && data != null) {
+                if (data.getClipData() != null) {
+                    int n = data.getClipData().getItemCount();
+                    r = new Uri[n];
+                    for (int k = 0; k < n; k++) r[k] = data.getClipData().getItemAt(k).getUri();
+                } else if (data.getData() != null) r = new Uri[]{ data.getData() };
+            }
             pending.onReceiveValue(r);
             pending = null;
             return;

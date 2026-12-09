@@ -140,6 +140,27 @@ nav.tabs svg{padding:3px 12px;width:48px;height:30px;box-sizing:border-box}
 .app{border-top:env(safe-area-inset-top,0px) solid var(--red)}
 nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
 .composer{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+
+/* news */
+.news{display:block;width:100%;text-align:left;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;padding:0;margin-bottom:12px;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.nmedia{position:relative;aspect-ratio:16/9;background:#15171c;overflow:hidden}
+.nmedia img,.nmedia video{width:100%;height:100%;object-fit:cover;display:block}
+.play{position:absolute;inset:0;display:grid;place-items:center}.play span{width:58px;height:58px;border-radius:50%;background:rgba(214,0,28,.92);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.play svg{width:26px;height:26px;margin-left:3px}
+.nb{padding:12px 14px 14px}.nb h4{font:800 19px/1.2 var(--F);font-stretch:104%;margin:6px 0 6px;text-wrap:balance}
+.nb .clamp{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;color:var(--mut);font-size:15px;margin:0}
+.nmeta{display:flex;gap:8px;align-items:center;font-size:12.5px;color:var(--mut)}.nmeta .tag{font-size:11.5px}
+.news.sm{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px}.news.sm .nmedia{width:96px;flex:none;aspect-ratio:4/3;border-radius:10px}
+.news.sm .nb{padding:0}.news.sm h4{font-size:15.5px;margin:3px 0 0}.news.sm .play span{width:34px;height:34px}.news.sm .play svg{width:16px;height:16px}
+.article h2{font-size:26px;margin:8px 0 10px}.article .txt{white-space:pre-wrap;font-size:17px;line-height:1.6}
+.article img,.article video{width:100%;border-radius:14px;display:block;margin:12px 0;background:#15171c}
+.thumbs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0}
+.thumb{position:relative;aspect-ratio:1;border-radius:12px;overflow:hidden;background:#15171c}.thumb img,.thumb video{width:100%;height:100%;object-fit:cover}
+.thumb button{position:absolute;top:4px;right:4px;width:30px;height:30px;border-radius:50%;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:16px;cursor:pointer}
+.thumb .pg{position:absolute;inset:auto 0 0 0;background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:3px 6px;text-align:center}
+.addm{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--line);border-radius:14px;padding:16px;color:var(--mut);font-weight:700;cursor:pointer;margin-top:6px}
+.addm input{display:none}.addm svg{width:22px;height:22px;flex:none}
+.article .nmedia{border-radius:14px;margin:12px 0}.article .nmedia img{margin:0;border-radius:0}
 </style>
 </head>
 <body>
@@ -172,7 +193,7 @@ async function api(p,data){
   if(r.status===401&&p!=='login'){TOKEN='';try{localStorage.removeItem(TK)}catch(e){}V.me=null;V.view='login';render()}
   if(!r.ok)throw new Error(j.error||'Something went wrong');return j;
 }
-function setState(st){S=st||{me:null,members:[],msgs:[]};V.me=S.me}
+function setState(st){S=st||{me:null,members:[],msgs:[],posts:[]};S.posts=S.posts||[];V.me=S.me}
 let busy=false;
 async function act(a,okMsg){if(busy)return false;busy=true;document.body.style.cursor='progress';
   try{const j=await api('act',a);setState(j.state);if(okMsg)toast(okMsg);return true}catch(e){toast(e.message);return false}finally{busy=false;document.body.style.cursor=''}}
@@ -241,7 +262,7 @@ function givePost(m,key){
 }
 
 /* ---------- icons ---------- */
-const IC={phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',wa:'<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1z"/><path d="M9 8.6c.2-.4.5-.5.8-.5h.5l.9 2-.6.8c.5 1 1.3 1.8 2.3 2.3l.8-.6 2 .9v.5c0 .3-.1.6-.5.8-.5.3-1.4.4-2.6-.2a8 8 0 01-3.4-3.4c-.6-1.2-.5-2.1-.2-2.6z"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',inbox:'<path d="M4 5h16v14H4zM4 13h5l1 2h4l1-2h5"/>',send:'<path d="M3 11l18-8-8 18-2-8z"/>',team:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3.5-6 7-6s7 2 7 6M15 14c3 0 6 1.5 6 5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>',map:'<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
+const IC={playf:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',plus:'<path d="M12 5v14M5 12h14"/>',news:'<path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',wa:'<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1z"/><path d="M9 8.6c.2-.4.5-.5.8-.5h.5l.9 2-.6.8c.5 1 1.3 1.8 2.3 2.3l.8-.6 2 .9v.5c0 .3-.1.6-.5.8-.5.3-1.4.4-2.6-.2a8 8 0 01-3.4-3.4c-.6-1.2-.5-2.1-.2-2.6z"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',inbox:'<path d="M4 5h16v14H4zM4 13h5l1 2h4l1-2h5"/>',send:'<path d="M3 11l18-8-8 18-2-8z"/>',team:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3.5-6 7-6s7 2 7 6M15 14c3 0 6 1.5 6 5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>',map:'<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
 const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${IC[k]}</svg>`;
 const bar=(t,s,back=true)=>`<header class="bar">${back?'<button class="back" data-act="back" aria-label="Back">‹</button>':`<img class="logo" src="${LOGO}" alt="">`}<div><h1>${esc(t)}</h1>${s?`<small>${esc(s)}</small>`:''}</div></header>`;
 function tabs(){
@@ -307,6 +328,9 @@ function home(){
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
   ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
   ${pend.length?`<button class="act alert" data-act="tab" data-v="members"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
+  ${S.posts.length||v.admin?`<div class="sec" style="display:flex;justify-content:space-between;align-items:center">LATEST NEWS ${S.posts.length?`<a href="#" data-act="open" data-v="news" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>
+  ${v.admin?`<button class="btn ghost" data-act="compose" style="margin:0 0 12px">${ic('plus')} Post news</button>`:''}
+  ${S.posts.slice(0,1).map(x=>newsCard(x)).join('')}${S.posts.slice(1,4).map(x=>newsCard(x,true)).join('')}`:''}
   <div class="sec">QUICK ACTIONS</div><div class="grid2">
   ${L?`<button class="tile" data-act="tab" data-v="send"><span class="ic">${ic('send')}</span><span><b>Send message</b><span class="mut" style="display:block;margin-top:3px">${v.admin||v.head?'Districts, Presidents or people':'Your team or chosen people'}</span></span></button>
   <button class="tile" data-act="tab" data-v="members"><span class="ic">${ic('team')}</span><span><b>${v.admin||v.head?'Districts':'My team'}</b><span class="mut" style="display:block;margin-top:3px">${v.admin?'Presidents, designations':'Approve and give posts'}</span></span></button>
@@ -540,7 +564,47 @@ function statepick(){
   <input data-q placeholder="Name, district, channel or mobile" value="${esc(V.q)}" aria-label="Search">
   <div class="list">${pool.slice(0,60).map(m=>person(m,'','pickstate')).join('')||'<p class="mut" style="margin-top:10px">Nobody found.</p>'}</div></main>`;
 }
-const SCREENS={statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+const ytId=x=>x.yt||'';
+const isVid=u=>/\.(mp4|webm|mov|3gp)$/i.test(u);
+function nmedia(x,big){const m=x.media[0];
+  if(m&&!isVid(m))return `<div class="nmedia"><img src="${m}" alt="" loading="lazy"></div>`;
+  if(m)return `<div class="nmedia"><video src="${m}#t=0.5" preload="metadata" muted playsinline></video><div class="play"><span>${ic('playf')}</span></div></div>`;
+  if(ytId(x))return `<div class="nmedia"><img src="https://img.youtube.com/vi/${ytId(x)}/hqdefault.jpg" alt="" loading="lazy"><div class="play"><span>${ic('playf')}</span></div></div>`;
+  return big?'':`<div class="nmedia" style="display:grid;place-items:center;background:var(--redsoft);color:var(--red)">${ic('news').replace('<svg','<svg width="34" height="34"')}</div>`;}
+const nmeta=x=>`<span class="nmeta"><span class="tag">NEWS</span>${fdate(x.ts)}${x.media.length>1?' · '+x.media.length+' photos/videos':''}</span>`;
+const newsCard=(x,sm)=>`<button class="news ${sm?'sm':''}" data-act="post" data-id="${x.id}">${nmedia(x,!sm)}<div class="nb">${nmeta(x)}<h4>${esc(x.title)}</h4>${sm?'':`<p class="clamp">${esc(x.body)}</p>`}</div></button>`;
+function newsList(){
+  const v=me(),ps=S.posts;
+  return bar('News','From APBJA')+`<main>${v.admin?`<button class="btn" data-act="compose" style="margin:0 0 14px">${ic('plus')} Post news</button>`:''}
+  ${ps.map(x=>newsCard(x)).join('')||'<div class="card"><p class="mut" style="margin:0">No news yet.</p></div>'}</main>`;
+}
+function postView(){
+  const v=me(),x=S.posts.find(p=>p.id===V.sel);if(!x){return bar('News','')+'<main><p class="mut">This post was removed.</p></main>'}
+  const by=Mb(x.by);
+  return bar('News',fdate(x.ts))+`<main class="article">${nmeta(x)}<h2>${esc(x.title)}</h2>
+  ${x.media.map(m=>isVid(m)?`<video src="${m}" controls playsinline preload="metadata"></video>`:`<img src="${m}" alt="">`).join('')}
+  ${ytId(x)?`<a class="nmedia" href="https://www.youtube.com/watch?v=${ytId(x)}" target="_blank" rel="noopener" style="display:block" aria-label="Watch on YouTube"><img src="https://img.youtube.com/vi/${ytId(x)}/hqdefault.jpg" alt=""><span class="play"><span>${ic('playf')}</span></span></a><p class="mut" style="margin-top:-4px">Tap to watch on YouTube</p>`:''}
+  <div class="txt">${esc(x.body)}</div>
+  <p class="mut" style="margin-top:16px">Posted by ${esc(by?by.name:'APBJA')}${x.edited?' · edited':''}</p>
+  ${v.admin?`<div class="row" style="gap:8px;margin-top:8px"><button class="btn ghost sm" data-act="compose" data-id="${x.id}" style="flex:1">Edit</button><button class="btn danger sm" data-act="delpost" data-id="${x.id}" style="flex:1">${ic('trash')} Delete</button></div>`:''}</main>`;
+}
+function compose(){
+  const d=V.draft;
+  return bar(d.id?'Edit news':'Post news','Everyone will see it on Home')+`<main><form data-form="news">
+  <label class="f" for="nt">Headline</label><input id="nt" name="title" data-dk="title" value="${esc(d.title)}" maxlength="150" placeholder="e.g. APBJA district meeting held in Anantapur" required>
+  <label class="f" for="nb">News matter</label><textarea id="nb" name="body" data-dk="body" style="min-height:180px" placeholder="Write the full news here">${esc(d.body)}</textarea>
+  <label class="f">Photos and videos</label>
+  <div class="thumbs">${d.media.map((m,i)=>`<div class="thumb">${m.url&&!isVid(m.url)||m.kind==='image'?`<img src="${m.preview||m.url}" alt="">`:`<video src="${m.url||m.preview}" muted playsinline preload="metadata"></video>`}${m.pct!=null&&!m.url?`<span class="pg">${m.pct}%</span>`:''}<button type="button" data-act="rmmedia" data-i="${i}" aria-label="Remove">×</button></div>`).join('')}</div>
+  <label class="addm"><input type="file" accept="image/*,video/*" multiple data-newsfile>${ic('plus')} Add photos or a video</label>
+  <p class="mut" style="margin-top:6px">Photos are made smaller automatically. Videos up to 150 MB (MP4 works best).</p>
+  <label class="f" for="ny">YouTube link (optional)</label><input id="ny" name="yt" data-dk="yt" value="${esc(d.yt)}" placeholder="https://youtu.be/…">
+  <button class="btn" ${d.media.some(m=>!m.url)?'disabled':''}>${d.media.some(m=>!m.url)?'Uploading…':d.id?'Save changes':'Publish news'}</button></form></main>`;
+}
+function uploadFile(blob,type,onp){return new Promise((ok,bad)=>{const x=new XMLHttpRequest();x.open('POST','/api/upload');x.setRequestHeader('authorization','Bearer '+TOKEN);x.setRequestHeader('content-type',type);
+  x.upload.onprogress=e=>{if(e.lengthComputable)onp(Math.round(e.loaded*100/e.total))};
+  x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(j.url):bad(new Error(j.error||'Upload failed'))};x.onerror=()=>bad(new Error('Upload failed. Check internet.'));x.send(blob)})}
+function shrinkImage(file){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>ok({blob:b,preview:c.toDataURL('image/jpeg',.6)}),'image/jpeg',.85)};img.onerror=()=>ok(null);img.src=r.result};r.readAsDataURL(file)})}
+const SCREENS={news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]();window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -580,6 +644,10 @@ app.addEventListener('click',async e=>{
   else if(a==='spost'){V.slot={p:t.dataset.p,no:+t.dataset.n};open('statepick')}
   else if(a==='pickstate'){const m=Mb(t.dataset.id),{p,no}=V.slot;if(await act({type:'statepost',id:m.id,key:p+'|'+no},'✓ '+m.name+' is now State '+p+(no?' '+no:''))){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='sremove'){const m=Mb(t.dataset.id);if(await act({type:'statepost',id:m.id,key:'none'},m.name+' removed from the state committee')){V.view=V.stack.pop();V.q='';render()}}
+  else if(a==='post'){V.sel=t.dataset.id;open('post')}
+  else if(a==='compose'){const x=t.dataset.id&&S.posts.find(p=>p.id===t.dataset.id);V.draft=x?{id:x.id,title:x.title,body:x.body,yt:x.yt?'https://youtu.be/'+x.yt:'',media:x.media.map(u=>({url:u,kind:isVid(u)?'video':'image'}))}:{id:'',title:'',body:'',yt:'',media:[]};open('compose')}
+  else if(a==='rmmedia'){V.draft.media.splice(+t.dataset.i,1);render(true)}
+  else if(a==='delpost'){if(V.crp!==t.dataset.id){V.crp=t.dataset.id;toast('Tap Delete again to delete this news');setTimeout(()=>V.crp=null,4000);return}V.crp=null;if(await act({type:'delnews',id:t.dataset.id},'News deleted')){V.view=V.stack.pop()||'home';render()}}
   else if(a==='preset'){V.preset=t.dataset.k;open('headpick')}
   else if(a==='pickhead'){const r=ROLES.find(x=>x.k===V.preset),m=Mb(t.dataset.id);if(await act({type:'head',id:m.id,title:r.title,districts:r.districts,unique:true},'✓ '+m.name+' is now '+r.title)){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='mkhead'){V.sel=t.dataset.id;V.hd=null;V.ht=undefined;open('headedit')}
@@ -589,6 +657,13 @@ app.addEventListener('click',async e=>{
 });
 app.addEventListener('change',e=>{
   const el=e.target,d=el.dataset;
+  if(d.newsfile!==undefined){const files=[...el.files];el.value='';files.forEach(async f=>{
+      const isV=f.type.startsWith('video/'),item={kind:isV?'video':'image',pct:0,preview:''};
+      if(isV){if(f.size>150*1024*1024)return toast(f.name+' is larger than 150 MB');item.preview=URL.createObjectURL(f)}
+      V.draft.media.push(item);render(true);
+      try{let blob=f,type=f.type||'video/mp4';if(!isV){const r=await shrinkImage(f);if(!r)throw new Error('Could not read that photo');blob=r.blob;type='image/jpeg';item.preview=r.preview;render(true)}
+        item.url=await uploadFile(blob,type,p=>{item.pct=p;const tiles=document.querySelectorAll('.thumb .pg');const i=V.draft.media.indexOf(item);const tile=document.querySelectorAll('.thumb')[i];const pg=tile&&tile.querySelector('.pg');if(pg)pg.textContent=p+'%'});
+        render(true)}catch(err){V.draft.media=V.draft.media.filter(x=>x!==item);toast(err.message);render(true)}});return}
   if(d.dsel!==undefined){const w=el.form&&el.form.querySelector('[data-mwrap]');if(w){const id=w.querySelector('select').id;w.innerHTML=mandalField(id,el.value,'',w.querySelector('select').required)}return}
   if(d.mandal!==undefined){const o=el.parentNode.querySelector('[data-other]');if(o){o.style.display=el.value==='__other'?'block':'none';o.required=el.value==='__other';if(el.value==='__other')o.focus()}return}
   if(d.photo!==undefined&&el.files[0]){readPhoto(el.files[0],async url=>{V.photo=url;const ph=el.closest('label').querySelector('.ph');if(ph)ph.innerHTML='<img src="'+url+'" alt="">';
@@ -603,6 +678,7 @@ app.addEventListener('change',e=>{
 app.addEventListener('input',e=>{
   const el=e.target,d=el.dataset;
   if(d.keep)V[d.keep]=el.value;
+  else if(d.dk&&V.draft)V.draft[d.dk]=el.value;
   else if(d.otp!==undefined){el.value=el.value.replace(/\D/g,'');if(el.value&&el.nextElementSibling)el.nextElementSibling.focus();if([...document.querySelectorAll('[data-otp]')].every(i=>i.value))el.form.requestSubmit()}
   else if(d.q!==undefined||d.spq!==undefined){if(d.q!==undefined)V.q=el.value;else V.spq=el.value;const pos=el.selectionStart,sel=d.q!==undefined?'[data-q]':'[data-spq]';render(true);const i=document.querySelector(sel);if(i){i.focus();i.setSelectionRange(pos,pos)}}
 });
@@ -626,11 +702,13 @@ app.addEventListener('submit',async e=>{
   else if(k==='editm'){if(await act({type:'editm',id:V.sel,name:d.name,phone:(d.phone||'').replace(/\D/g,''),org:d.org,district:d.district,area:areaVal(d)},'Saved'))render(true)}
   else if(k==='head'){if(d.title.trim()===ROLES[0].title)return toast('Use the Head of all Presidents box for that role');if(await act({type:'head',id:V.sel,title:d.title,districts:V.hd||[]})){toast('✓ '+Mb(V.sel).name+' is now '+d.title);V.view=V.stack.pop();render()}}
   else if(k==='spost'){const m=Mb(V.sel);if(await act({type:'statepost',id:m.id,key:d.key},d.key==='none'?'State post removed':'✓ '+m.name+' is now '+stateName(Mb(V.sel))))render(true)}
+  else if(k==='news'){const dr=V.draft;if(dr.media.some(m=>!m.url))return toast('Wait for the upload to finish');if(btn)btn.disabled=true;
+    if(await act({type:'news',id:dr.id||undefined,title:d.title,body:d.body,yt:d.yt,media:dr.media.map(m=>m.url)},dr.id?'News updated':'✓ News published for everyone')){V.draft=null;V.view=V.stack.pop()||'home';render()}else if(btn)btn.disabled=false}
   else if(k==='delreq'){const m=Mb(V.sel);if(await act({type:'delreq',id:m.id,reason:d.reason},'Sent to the In-charge for approval'))render(true)}
   else if(k==='profile'){if(await act({type:'profile',name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
 });
 async function refresh(){if(!TOKEN||!V.me||busy||document.hidden)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
-  try{const j=await api('state');setState(j.state);if(['home','inbox','members','district','waiting','thread'].includes(V.view)){if(V.view==='waiting'&&me()&&me().status==='approved')V.view='home';render(true)}}catch(e){}}
+  try{const j=await api('state');setState(j.state);if(['home','inbox','members','district','waiting','thread','news'].includes(V.view)){if(V.view==='waiting'&&me()&&me().status==='approved')V.view='home';render(true)}}catch(e){}}
 setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
 (async()=>{
   if(TOKEN){app.innerHTML=`<div class="login-hero" style="min-height:100dvh;display:grid;place-content:center"><img src="${LOGO}" alt=""><h1>APBJA</h1><p>Loading…</p></div>`;
