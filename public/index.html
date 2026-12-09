@@ -447,10 +447,12 @@ function heads(){
   return bar('Heads and In-charges','Chosen by the admin')+`<main>
   <div class="card" style="${top?'':'border:2px dashed var(--line)'}"><span class="mut">${esc(ROLES[0].sub)}</span><h3 style="margin:2px 0 10px">${esc(ROLES[0].title)}</h3>
     ${top?`<div class="row">${av(top)}<div class="grow"><b>${esc(top.name)}</b><div class="mut">${esc(top.org)} · ${pt(top.phone)}</div></div></div>`:'<p class="mut" style="margin:0">Not selected yet</p>'}
-    <button class="btn ${top?'ghost':''}" data-act="preset" data-k="all">${top?'Change person':'Choose person'}</button></div>
+    ${top?`<div class="row" style="margin-top:14px;gap:8px"><button class="btn ghost sm" data-act="preset" data-k="all" style="flex:1">Change person</button><button class="btn danger sm" data-act="rmh" data-id="${top.id}" style="flex:1">${ic('trash')} Remove</button></div>`:`<button class="btn" data-act="preset" data-k="all">Choose person</button>`}</div>
   <h3>In-charges <small>${inch.length}</small></h3>
   <p class="mut">An In-charge looks after the districts you give them: messages, and approving a President's request to remove a member.</p>
-  ${inch.map(m=>`<button class="act" data-act="mkhead" data-id="${m.id}">${av(m)}<span class="grow"><b>${esc(m.head.title)}</b><span class="mut">${esc(m.name)} · ${m.head.districts.length===DISTRICTS.length?'All districts':esc(m.head.districts.length<=3?m.head.districts.join(', '):m.head.districts.length+' districts')}</span></span><span class="chev">›</span></button>`).join('')||'<div class="card"><p class="mut" style="margin:0">No In-charges yet.</p></div>'}
+  ${inch.map(m=>{const ds=m.head.districts;return `<div class="card"><div class="row">${av(m)}<div class="grow"><b>${esc(m.head.title)}</b><div class="mut">${esc(m.name)} · ${pt(m.phone)}</div></div></div>
+    <div class="chips" style="margin:10px 0 0">${(ds.length===DISTRICTS.length?['All districts']:ds).map(d=>`<span class="tag g" style="font-size:13px;padding:4px 10px">${esc(d)}</span>`).join('')}</div>
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn ghost sm" data-act="mkhead" data-id="${m.id}" style="flex:1">Edit districts</button><button class="btn danger sm" data-act="rmh" data-id="${m.id}" style="flex:1">${ic('trash')} Remove</button></div></div>`}).join('')||'<div class="card"><p class="mut" style="margin:0">No In-charges yet.</p></div>'}
   <h3>Add an In-charge</h3><p class="mut">Search the person, tap the name, then choose the districts.</p>
   <input data-q placeholder="Name or mobile number" value="${esc(V.q)}" aria-label="Search person">
   <div class="list">${V.q?approved().filter(m=>!m.admin&&(m.name+' '+m.phone+' '+m.org).toLowerCase().includes(V.q.toLowerCase())).slice(0,20).map(m=>person(m,'','mkhead')).join('')||'<p class="mut">Nobody found.</p>':''}</div></main>`;
@@ -581,6 +583,7 @@ app.addEventListener('click',async e=>{
   else if(a==='preset'){V.preset=t.dataset.k;open('headpick')}
   else if(a==='pickhead'){const r=ROLES.find(x=>x.k===V.preset),m=Mb(t.dataset.id);if(await act({type:'head',id:m.id,title:r.title,districts:r.districts,unique:true},'✓ '+m.name+' is now '+r.title)){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='mkhead'){V.sel=t.dataset.id;V.hd=null;V.ht=undefined;open('headedit')}
+  else if(a==='rmh'){const m=Mb(t.dataset.id);if(V.crh!==m.id){V.crh=m.id;toast('Tap Remove again to remove '+m.name+' as '+m.head.title);setTimeout(()=>V.crh=null,4000);return}V.crh=null;const ttl=m.head.title;if(await act({type:'rmhead',id:m.id},'✓ '+m.name+' is no longer '+ttl))render(true)}
   else if(a==='rmhead'){if(await act({type:'rmhead',id:V.sel},'Head role removed')){V.view=V.stack.pop();render()}}
   else if(a==='reset'){if(V.cr){V.cr=false;if(await act({type:'reset'},'Reset done'))tab('home')}else{V.cr=true;toast('Tap Reset again to confirm');setTimeout(()=>V.cr=false,4000)}}
 });
