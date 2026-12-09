@@ -323,10 +323,11 @@ function register(){
   <label class="photo-pick"><input type="file" accept="image/*" data-photo="reg"><span class="ph">${V.photo?`<img src="${V.photo}" alt="">`:'+'}</span><span><b>Your photo</b><br><span class="mut">Tap to add. It will be on your membership card.</span></span></label>
   <label class="f" for="r1">Full name</label><input id="r1" name="name" value="${esc(m?m.name:'')}" required>
   <label class="f" for="r2">Working in (channel / paper)</label><input id="r2" name="org" value="${esc(m?m.org:'')}" placeholder="e.g. MAVY NEWS" required>
-  <label class="f" for="r3">Designation</label><select id="r3" name="job">${JOBS.map(x=>`<option ${m&&m.job===x?'selected':''}>${x}</option>`).join('')}</select>
+  ${m&&m.admin?'':`  <label class="f" for="r3">Designation</label><select id="r3" name="job">${JOBS.map(x=>`<option ${m&&m.job===x?'selected':''}>${x}</option>`).join('')}</select>
   <label class="f" for="r4">District</label><select id="r4" name="district" data-dsel required ${m&&m.district?'disabled':''}><option value="">Choose district</option>${DISTRICTS.map(d=>`<option ${(m?m.district:'')===d?'selected':''}>${d}</option>`).join('')}</select>
   <div data-mwrap>${mandalField('r5',m?m.district:'',m?m.area:'',true)}</div>
   <label class="f" for="r6">Address</label><textarea id="r6" name="address" required>${esc(m?m.address:'')}</textarea>
+`}
   <button class="btn">${edit?'Save and continue':'Send for approval'}</button></form></main>`;
 }
 function waiting(){

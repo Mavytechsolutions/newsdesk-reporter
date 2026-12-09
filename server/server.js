@@ -9,6 +9,8 @@ const { xlsx, pdf } = require('./export');
 const OTP = process.env.TEST_OTP || '1234';
 const FEE = 110; // membership fee in rupees
 const ADMIN_PHONE = process.env.ADMIN_PHONE || '9959959524';
+// Every number here is an admin. Add or remove numbers and push; the server applies it on restart.
+const ADMIN_PHONES = ['9959959524', '9494368838'];
 for (const d of [DATA, PHOTOS, BACK, MEDIA]) fs.mkdirSync(d, { recursive: true });
 
 const DISTRICTS = ['Alluri Sitharama Raju', 'Anakapalli', 'Anantapuramu', 'Annamayya', 'Bapatla', 'Chittoor', 'East Godavari', 'Eluru', 'Guntur', 'Kakinada', 'Konaseema', 'Krishna', 'Kurnool', 'Markapuram', 'NTR', 'Nandyal', 'Nellore', 'Palnadu', 'Parvathipuram Manyam', 'Polavaram', 'Prakasam', 'Sri Sathya Sai', 'Srikakulam', 'Tirupati', 'Visakhapatnam', 'Vizianagaram', 'West Godavari', 'YSR Kadapa'];
@@ -47,6 +49,15 @@ function save() {
     fs.readdirSync(BACK).sort().slice(0, -30).forEach(f => fs.unlinkSync(path.join(BACK, f))); } catch {} }
 }
 load();
+(function ensureAdmins() {
+  let changed = false;
+  ADMIN_PHONES.forEach(ph => {
+    let m = S.members.find(x => x.phone === ph);
+    if (!m) { m = blank({ id: 'm' + (S.seq++), phone: ph, admin: true, org: 'APBJA', area: 'Andhra Pradesh', mid: '000' + (S.members.filter(x => x.admin).length + 1), approvedAt: Date.now() }); S.members.push(m); changed = true; console.log('admin account created for', ph); }
+    else if (!m.admin || m.status !== 'approved') { m.admin = true; m.status = 'approved'; m.delReq = null; changed = true; console.log('made admin:', ph); }
+  });
+  if (changed) save();
+})();
 function escalationCheck() {
   let changed = false;
   S.members.filter(m => escalated(m) && !m.escalatedAt).forEach(m => {
