@@ -241,17 +241,17 @@ const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-w
 const bar=(t,s,back=true)=>`<header class="bar">${back?'<button class="back" data-act="back" aria-label="Back">‹</button>':`<img class="logo" src="${LOGO}" alt="">`}<div><h1>${esc(t)}</h1>${s?`<small>${esc(s)}</small>`:''}</div></header>`;
 function tabs(){
   const v=me(),u=unread(v),pc=pendingFor(v).length,L=isLeader(v);
-  const T=L?[['home','Home','home'],['inbox','Inbox','inbox'],['send','Send','send'],['members',v.admin||v.head?'Districts':'My team','team'],['me','Me','me']]:[['home','Home','home'],['inbox','Inbox','inbox'],['committees','Committees','team'],['idcard','ID card','card'],['me','Me','me']];
+  const T=L?[['home','Home','home'],['inbox','Inbox','inbox'],['send','Send','send'],['members',v.admin||v.head?'Districts':'My team','team'],['me','Me','me']]:[['home','Home','home'],['inbox','Inbox','inbox'],['committees','Committee','team'],['idcard','Card','card'],['me','Me','me']];
   return `<nav class="tabs">${T.map(([k,l,i])=>`<button data-act="tab" data-v="${k}" class="${V.view===k||(k==='members'&&['district'].includes(V.view))?'on':''}">${ic(i)}${l}${k==='inbox'&&u?`<span class="badge">${u}</span>`:''}${k==='members'&&pc?`<span class="badge">${pc}</span>`:''}</button>`).join('')}</nav>`;
 }
 const person=(m,extra='',act='member')=>`<button class="it" data-act="${act}" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name||'(name not added)')}</b><span class="mut">${esc(role(m))}${m.org?' · '+esc(m.org):''}</span>${extra}</span><span class="chev">›</span></button>`;
 
 function idCard(m){
   const ok=m.status==='approved',by=Mb(m.approvedBy);
-  return `<div class="idc"><div class="idc-top"><img src="${LOGO}" alt=""><div><b>${ASSOC}</b><span>Member identity card</span></div></div>
+  return `<div class="idc"><div class="idc-top"><img src="${LOGO}" alt=""><div><b>${ASSOC}</b><span>Membership card</span></div></div>
   <div class="idc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):postName(m))}</div>
   ${ok?'<span class="ver"><i>✓</i>Verified member</span>':'<span class="ver pend"><i>…</i>Waiting for approval</span>'}</div></div>
-  <dl><div><dt>Member ID</dt><dd>${m.mid?'APBJA-'+esc(m.mid):'—'}</dd></div><div><dt>Mobile</dt><dd>${esc(ph5(m.phone))||'—'}</dd></div>
+  <dl><div><dt>Membership no.</dt><dd>${m.mid?'APBJA-'+esc(m.mid):'—'}</dd></div><div><dt>Mobile</dt><dd>${esc(ph5(m.phone))||'—'}</dd></div>
   <div><dt>Channel</dt><dd>${esc(m.org)||'—'}</dd></div><div><dt>District</dt><dd>${esc(m.district)||'—'}</dd></div>
   ${m.job?`<div><dt>Designation</dt><dd>${esc(m.job)}</dd></div>`:''}<div><dt>Mandal</dt><dd>${esc(m.area)||'—'}</dd></div>
   ${m.address?`<div class="w"><dt>Address</dt><dd>${esc(m.address)}</dd></div>`:''}</dl>
@@ -273,9 +273,9 @@ function otp(){
 function register(){
   const m=me(),edit=!!m;
   return bar(edit?'Complete your profile':'Join APBJA','+91 '+ph5(V.phone))+`<main><h2>${edit?'Add your details':'Tell us about yourself'}</h2>
-  <p class="mut">${edit?'These details go on your member ID card.':'Your district President will check and approve your profile.'}</p>
+  <p class="mut">${edit?'These details go on your membership card.':'Your district President will check and approve your profile.'}</p>
   <form data-form="reg">
-  <label class="photo-pick"><input type="file" accept="image/*" data-photo="reg"><span class="ph">${V.photo?`<img src="${V.photo}" alt="">`:'+'}</span><span><b>Your photo</b><br><span class="mut">Tap to add. It will be on your ID card.</span></span></label>
+  <label class="photo-pick"><input type="file" accept="image/*" data-photo="reg"><span class="ph">${V.photo?`<img src="${V.photo}" alt="">`:'+'}</span><span><b>Your photo</b><br><span class="mut">Tap to add. It will be on your membership card.</span></span></label>
   <label class="f" for="r1">Full name</label><input id="r1" name="name" value="${esc(m?m.name:'')}" required>
   <label class="f" for="r2">Working in (channel / paper)</label><input id="r2" name="org" value="${esc(m?m.org:'')}" placeholder="e.g. MAVY NEWS" required>
   <label class="f" for="r3">Designation</label><select id="r3" name="job">${JOBS.map(x=>`<option ${m&&m.job===x?'selected':''}>${x}</option>`).join('')}</select>
@@ -297,17 +297,17 @@ function home(){
   const lead=leaders(v);
   return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><img class="logo" src="${LOGO}" alt="APBJA"></div></div>
   <main style="padding-top:0"><div class="lift">${L?`<div class="stats"><button class="stat" data-act="tab" data-v="members"><b>${members.length}</b><span>${v.admin?'All members':'Members'}</span></button><button class="stat ${pend.length?'hot':''}" data-act="tab" data-v="members"><b>${pend.length}</b><span>To approve</span></button><button class="stat" data-act="tab" data-v="inbox"><b>${unread(v)}</b><span>Unread</span></button></div>`
-  :`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My member ID card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
+  :`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
   <div style="margin-top:16px">
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
-  ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your ID card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
+  ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
   ${pend.length?`<button class="act alert" data-act="tab" data-v="members"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
   <div class="sec">QUICK ACTIONS</div><div class="grid2">
   ${L?`<button class="tile" data-act="tab" data-v="send"><span class="ic">${ic('send')}</span><span><b>Send message</b><span class="mut" style="display:block;margin-top:3px">${v.admin||v.head?'Districts, Presidents or people':'Your team or chosen people'}</span></span></button>
   <button class="tile" data-act="tab" data-v="members"><span class="ic">${ic('team')}</span><span><b>${v.admin||v.head?'Districts':'My team'}</b><span class="mut" style="display:block;margin-top:3px">${v.admin?'Presidents, designations':'Approve and give posts'}</span></span></button>
   ${v.admin?`<button class="tile" data-act="open" data-v="statecom"><span class="ic">${ic('star')}</span><span><b>State committee</b><span class="mut" style="display:block;margin-top:3px">Pick state office-bearers</span></span></button><button class="tile" data-act="open" data-v="heads"><span class="ic">${ic('check')}</span><span><b>Heads and In-charges</b><span class="mut" style="display:block;margin-top:3px">Choose who leads</span></span></button>`:''}`:''}
-  <button class="tile" data-act="${L?'open':'tab'}" data-v="committees"><span class="ic">${ic('team')}</span><span><b>Committees</b><span class="mut" style="display:block;margin-top:3px">Every district’s office-bearers</span></span></button>
-  ${L?`<button class="tile" data-act="tab" data-v="idcard"><span class="ic">${ic('card')}</span><span><b>My ID card</b><span class="mut" style="display:block;margin-top:3px">APBJA-${esc(v.mid)}</span></span></button>`:''}
+  <button class="tile" data-act="${L?'open':'tab'}" data-v="committees"><span class="ic">${ic('team')}</span><span><b>${v.admin||v.head?'Committees':'My committee'}</b><span class="mut" style="display:block;margin-top:3px">${v.admin?'Every district’s office-bearers':v.head?'Your districts’ office-bearers':'Your district and state'}</span></span></button>
+  ${L?`<button class="tile" data-act="tab" data-v="idcard"><span class="ic">${ic('card')}</span><span><b>My membership card</b><span class="mut" style="display:block;margin-top:3px">APBJA-${esc(v.mid)}</span></span></button>`:''}
   ${!L?`<button class="tile" data-act="tab" data-v="inbox"><span class="ic">${ic('inbox')}</span><span><b>Notices</b><span class="mut" style="display:block;margin-top:3px">${unread(v)?unread(v)+' unread':'All messages'}</span></span></button>`:''}
   </div>
   </div>
@@ -464,12 +464,12 @@ function committees(){
   const ds=DISTRICTS.map(d=>({d,list:off.filter(m=>m.district===d).sort((a,b)=>rank(a)-rank(b))})).filter(x=>x.list.length&&(!q||x.d.toLowerCase().includes(q)||x.list.some(match)));
   const row=(m,head)=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><span class="mut" style="font-size:12.5px">${esc(head?m.head.title+(m.district?' · '+m.district:''):postName(m))}</span><b>${esc(m.name||'(name not added)')}</b><span class="mut">${[m.org&&esc(m.org),m.phone&&pt(m.phone)].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`;
   const L=isLeader(v);
-  return bar('District committees','Presidents and office-bearers',L)+`<main>
+  return bar(v.admin||v.head?'District committees':'My committee',v.admin?'All districts':v.head?'Your districts':v.district+' district and state',L)+`<main>
   <input data-q placeholder="Search name, district, post, channel" value="${esc(V.q)}" aria-label="Search committees">
   ${(()=>{const sc2=approved().filter(m=>m.state&&match(m)).sort((a,b)=>srank(a)-srank(b));return sc2.length?`<h3>State committee <small>${sc2.length}</small></h3><div class="card list" style="padding:2px 14px">${sc2.map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><span class="mut" style="font-size:12.5px">${esc(stateName(m))}</span><b>${esc(m.name)}</b><span class="mut">${[m.district&&esc(m.district),m.phone&&pt(m.phone)].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`).join('')}</div>`:''})()}
   ${hs.length?`<h3>State leaders</h3><div class="card list" style="padding:2px 14px">${hs.map(m=>row(m,true)).join('')}</div>`:''}
   ${ds.map(x=>`<h3>${esc(x.d)} <small>${x.list.length} ${x.list.length===1?'office-bearer':'office-bearers'}</small></h3><div class="card list" style="padding:2px 14px">${(q&&!x.d.toLowerCase().includes(q)?x.list.filter(match):x.list).map(m=>row(m)).join('')}</div>`).join('')||'<p class="mut" style="margin-top:12px">Nothing found.</p>'}
-  <p class="mut" style="margin-top:14px">Districts appear here once their President is selected.</p></main>`+(L?'':tabs());
+  ${v.admin||v.head?'<p class="mut" style="margin-top:14px">Districts appear here once their President is selected.</p>':''}</main>`+(L?'':tabs());
 }
 function headedit(){
   const m=Mb(V.sel),h=m.head||{title:'Rayalaseema In-charge',districts:[...RAYALASEEMA]};
@@ -497,13 +497,13 @@ function newdm(){
 }
 function idcard(){
   const v=me();
-  return bar('My ID card','Show this when asked',!isLeader(v)?false:true)+`<main style="background:var(--bg)">${idCard(v)}
+  return bar('My membership card','Your APBJA membership',!isLeader(v)?false:true)+`<main style="background:var(--bg)">${idCard(v)}
   <label class="btn ghost photo-pick" style="justify-content:center"><input type="file" accept="image/*" data-photo="me">${ic('camera')} ${v.photo?'Change my photo':'Add my photo'}<span class="ph" style="display:none"></span></label></main>`+(isLeader(v)?'':tabs());
 }
 function meView(){
   const v=me();
   return bar('My profile',role(v),false)+`<main>
-  <label class="photo-pick"><input type="file" accept="image/*" data-photo="me"><span class="ph">${v.photo?`<img src="${v.photo}" alt="">`:'+'}</span><span><b>${v.photo?'Change photo':'Add your photo'}</b><br><span class="mut">Shown on your ID card</span></span></label>
+  <label class="photo-pick"><input type="file" accept="image/*" data-photo="me"><span class="ph">${v.photo?`<img src="${v.photo}" alt="">`:'+'}</span><span><b>${v.photo?'Change photo':'Add your photo'}</b><br><span class="mut">Shown on your membership card</span></span></label>
   <form data-form="profile">
   <label class="f" for="p1">Name</label><input id="p1" name="name" value="${esc(v.name)}" required>
   <label class="f" for="p2">Working in (channel)</label><input id="p2" name="org" value="${esc(v.org)}">
@@ -512,7 +512,7 @@ function meView(){
   <label class="f" for="p5">Address</label><textarea id="p5" name="address">${esc(v.address)}</textarea>
   <p class="mut" style="margin-top:8px">Mobile +91 ${esc(ph5(v.phone))}${v.district?' · '+esc(v.district):''}</p>
   <button class="btn">Save profile</button></form>
-  ${isLeader(v)?'<button class="btn ghost" data-act="tab" data-v="idcard">My ID card</button>':''}
+  ${isLeader(v)?'<button class="btn ghost" data-act="tab" data-v="idcard">My membership card</button>':''}
   <button class="btn ghost" data-act="logout">Log out</button>
   ${v.admin?`<button class="btn danger" data-act="reset">Reset to the original Anantapur list</button>`:''}</main>`+tabs();
 }
@@ -562,7 +562,7 @@ app.addEventListener('click',async e=>{
   else if(a==='thread'){V.sel=t.dataset.id;if(V.view==='newdm'){V.view='thread';render()}else open('thread')}
   else if(a==='slot'){V.slot={p:t.dataset.p,no:+t.dataset.n};open('slotpick')}
   else if(a==='pickslot'){const m=Mb(t.dataset.id),key=V.slot.p+'|'+V.slot.no;if(await act({type:'post',id:m.id,key},'✓ '+m.name+' is now '+V.slot.p+(V.slot.no?' '+V.slot.no:''))){V.view=V.stack.pop();V.q='';render()}}
-  else if(a==='approve'){const m=Mb(t.dataset.id);if(await act({type:'approve',id:m.id})){toast('✓ '+m.name+' approved — ID card APBJA-'+(Mb(m.id)||{}).mid);render(true)}}
+  else if(a==='approve'){const m=Mb(t.dataset.id);if(await act({type:'approve',id:m.id})){toast('✓ '+m.name+' approved — membership no. APBJA-'+(Mb(m.id)||{}).mid);render(true)}}
   else if(a==='reject'){const m=Mb(t.dataset.id);if(await act({type:'reject',id:m.id},m.name+' rejected'))render(true)}
   else if(a==='hdset'){V.hd=t.dataset.k==='rs'?[...RAYALASEEMA]:[];if(t.dataset.k==='rs'&&!V.ht)V.ht='Rayalaseema In-charge';render(true)}
   else if(a==='export'){if(busy)return;busy=true;toast('Preparing the file…');try{const j=await api('export',{fmt:t.dataset.fmt,district:t.dataset.d||''});location.href=j.url}catch(err){toast(err.message)}finally{busy=false}}

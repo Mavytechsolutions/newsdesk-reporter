@@ -99,8 +99,12 @@ function view(v) {
     if (sc.length) S.members.filter(m => sc.includes(m.district)).forEach(m => put(m, true));
     leaders(v).forEach(m => put(m));
   }
-  // everyone sees every district's President, office-bearers and Heads
-  approved().filter(isOffice).forEach(m => put(m));
+  // Strict: a member sees only their OWN district's committee, plus the state committee,
+  // the admin and the Heads / In-charges who cover their district. Never another district's members or committee.
+  const sc = scope(v);
+  approved().filter(m => m.admin || m.state
+    || (m.head && (v.admin || m.head.districts.includes(v.district)))
+    || (isOffice(m) && (v.admin || m.district === v.district || sc.includes(m.district)))).forEach(m => put(m));
   const msgs = S.msgs.filter(x => x.from === v.id || x.to.includes(v.id)).map(x => x.kind === 'notice' && x.from !== v.id ? { ...x, to: [v.id], read: x.read.includes(v.id) ? [v.id] : [] } : x);
   msgs.forEach(x => { put(Mb(x.from)); x.to.forEach(id => { if (x.kind === 'dm') put(Mb(id)); }); });
   const ab = Mb(v.approvedBy); if (ab) put(ab);
