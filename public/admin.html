@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>ZENZIQ Admin</title><link rel="icon" href="/favicon.svg"><meta name="theme-color" content="#0A0E1A">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:#0A0E1A;color:#EEF1F8}
+main{max-width:860px;margin:0 auto;padding:20px 16px 60px}h1{font-size:22px;margin:0}h2{font-size:17px;margin:0 0 10px}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}
+.box{background:#141B30;border:1px solid #232C47;border-radius:16px;padding:18px;margin-bottom:16px}
+label{display:block;font-size:13px;color:#c3cadc;margin:10px 0 5px;font-weight:600}
+input,select{width:100%;background:#0c1222;border:1px solid #232C47;border-radius:10px;color:#fff;font:16px Inter,sans-serif;padding:12px}
+button{border:0;border-radius:11px;padding:12px 16px;font:600 15px Inter,sans-serif;cursor:pointer;background:linear-gradient(135deg,#FF3B47,#FFB020);color:#1a0a00;margin-top:12px}
+button.g{background:#232C47;color:#fff;margin:0}
+.msg{margin-top:10px;font-size:14px}.ok{color:#3bd47b}.bad{color:#ff8c94}
+.o{border-top:1px solid #232C47;padding:12px 0;display:grid;gap:3px}.o:first-child{border:0}
+.o .h{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.mu{color:#9AA4BF;font-size:13px}.st{font-size:12px;padding:2px 8px;border-radius:99px;background:#232C47}
+.st.paid{background:#123d26;color:#5fe39a}.st.delivered{background:#1d2f57;color:#9ab8ff}.st.in_progress{background:#4a3410;color:#ffc861}
+.sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}.sum div{background:#0c1222;border-radius:10px;padding:10px 12px}.sum b{display:block;font-size:18px}
+</style></head><body><main>
+<div class="top"><h1>ZENZIQ Admin</h1><button class="g" id="out" hidden>Log out</button></div>
+
+<div class="box" id="login">
+  <h2>Log in</h2>
+  <label>Admin password</label><input type="password" id="pw" autocomplete="current-password">
+  <button id="go">Log in</button><div class="msg bad" id="lm"></div>
+</div>
+
+<div id="app" hidden>
+  <div class="box">
+    <h2>Razorpay payment keys</h2>
+    <div class="mu" id="kstate"></div>
+    <label>Key ID</label><input id="kid" placeholder="rzp_live_…">
+    <label>Key Secret</label><input id="ksec" type="password" placeholder="Leave empty to keep the saved secret" autocomplete="off">
+    <button id="save">Save & test keys</button><div class="msg" id="km"></div>
+    <p class="mu" style="margin-top:12px">Get them from Razorpay Dashboard → Account & Settings → API Keys. Keys are checked with Razorpay before saving and stay on the server only.</p>
+  </div>
+  <div class="box">
+    <h2>Orders</h2>
+    <div class="sum" id="sum"></div>
+    <div id="orders" class="mu">Loading…</div>
+  </div>
+</div>
+
+<script>
+let T = sessionStorage.getItem('zt') || '';
+const $ = id => document.getElementById(id);
+const api = async (p, b) => { const r = await fetch(p, { method: b ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + T }, body: b ? JSON.stringify(b) : undefined }); const j = await r.json(); if (r.status === 401 && p !== '/api/admin/login') { logout(); } if (!r.ok) throw new Error(j.error); return j; };
+const inr = n => '₹' + (n||0).toLocaleString('en-IN');
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function logout(){ T=''; sessionStorage.removeItem('zt'); $('app').hidden = true; $('login').hidden = false; $('out').hidden = true; }
+$('out').onclick = logout;
+$('go').onclick = async () => { try { T = (await api('/api/admin/login', { password: $('pw').value })).token; sessionStorage.setItem('zt', T); start(); } catch (e) { $('lm').textContent = e.message; } };
+$('pw').onkeydown = e => { if (e.key === 'Enter') $('go').click(); };
+$('save').onclick = async () => { $('km').className = 'msg'; $('km').textContent = 'Checking with Razorpay…'; try { const r = await api('/api/admin/settings', { key_id: $('kid').value.trim(), key_secret: $('ksec').value.trim() }); $('ksec').value=''; $('km').className='msg ok'; $('km').textContent = `Saved ✓ – ${r.mode === 'live' ? 'LIVE payments are ON' : 'TEST mode (no real money)'}`; loadKeys(); } catch (e) { $('km').className='msg bad'; $('km').textContent = e.message; } };
+async function loadKeys(){ const k = await api('/api/admin/settings'); $('kid').value = k.key_id || ''; $('kstate').innerHTML = k.key_id && k.has_secret ? `<span class="ok">✓ Connected (${k.key_id.includes('_live_') ? 'live' : 'test'} mode) – customers can pay online.</span>` : '<span class="bad">Not connected – customers are sent to WhatsApp to order.</span>'; }
+async function loadOrders(){
+  const { orders } = await api('/api/admin/orders');
+  const paid = orders.filter(o => ['paid','in_progress','delivered'].includes(o.status));
+  $('sum').innerHTML = `<div><b>${paid.length}</b><span class="mu">Paid orders</span></div><div><b>${inr(paid.reduce((a,o)=>a+o.amount,0))}</b><span class="mu">Received</span></div><div><b>${orders.length - paid.length}</b><span class="mu">Not paid / abandoned</span></div>`;
+  $('orders').innerHTML = orders.length ? orders.map(o => `<div class="o"><div class="h"><span>${esc(o.product_name)} · ${inr(o.amount)}</span><span class="st ${o.status}">${o.status.replace('_',' ')}</span></div>
+    <div>${esc(o.name)} · <a style="color:#FFB020" href="https://wa.me/91${esc(o.phone)}" target="_blank">${esc(o.phone)}</a> ${o.email ? '· ' + esc(o.email) : ''}</div>
+    <div class="mu">${esc(o.channel || '')} ${o.notes ? '– ' + esc(o.notes) : ''}</div>
+    <div class="mu">${esc(o.receipt)} · ${new Date(o.created_at).toLocaleString('en-IN')} ${o.payment_id ? '· ' + esc(o.payment_id) : ''}</div>
+    ${o.status !== 'created' ? `<select data-r="${esc(o.receipt)}" style="max-width:200px;padding:7px;margin-top:6px">${['paid','in_progress','delivered'].map(s => `<option ${s===o.status?'selected':''} value="${s}">${s.replace('_',' ')}</option>`).join('')}</select>` : ''}
+  </div>`).join('') : 'No orders yet.';
+}
+$('orders').onchange = async e => { const s = e.target.closest('select'); if (s) { await api('/api/admin/order-status', { receipt: s.dataset.r, status: s.value }); loadOrders(); } };
+async function start(){ $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; await loadKeys(); await loadOrders(); }
+if (T) start().catch(logout);
+</script>
+</main></body></html>

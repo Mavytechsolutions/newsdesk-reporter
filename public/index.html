@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ZENZIQ – Everything your news channel needs</title>
+<meta name="description" content="News website ₹5,000 · Newsdesk Studio news editor ₹10,000 · Editor + Live ₹20,000 · Your own news mobile app ₹50,000. Ready to use, no setup, no restrictions.">
+<meta name="theme-color" content="#0A0E1A">
+<meta property="og:title" content="ZENZIQ – Media tools for journalists & news channels">
+<meta property="og:description" content="Website, news editor, live streaming and your own news app. Ready to use.">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Inter:wght@400;500;600;700&family=Noto+Sans+Telugu:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0A0E1A; --bg2:#111729; --card:#141B30; --line:#232C47; --text:#EEF1F8; --mute:#9AA4BF;
+  --red:#FF3B47; --amber:#FFB020; --teal:#19D3C5; --violet:#7C5CFF;
+  --grad:linear-gradient(135deg,#FF3B47 0%,#FF7A3D 45%,#FFB020 100%);
+  --r:18px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.55;-webkit-font-smoothing:antialiased;padding-bottom:84px}
+a{color:inherit;text-decoration:none}
+h1,h2,h3,.display{font-family:"Bricolage Grotesque",Inter,sans-serif;letter-spacing:-.02em;line-height:1.08}
+.wrap{max-width:1140px;margin:0 auto;padding:0 18px}
+.te{font-family:"Noto Sans Telugu",Inter,sans-serif}
+
+/* ticker */
+.ticker{background:#000;border-bottom:1px solid var(--line);display:flex;align-items:center;height:34px;overflow:hidden;font-size:13px;font-weight:600}
+.ticker .tag{background:var(--red);color:#fff;height:100%;display:flex;align-items:center;gap:6px;padding:0 12px;flex:none;letter-spacing:.06em;font-size:11px;z-index:1}
+.dot{width:7px;height:7px;border-radius:50%;background:#fff;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.track{display:flex;gap:48px;white-space:nowrap;animation:scroll 38s linear infinite;padding-left:24px;color:#dfe4f2}
+.track span b{color:var(--amber)}
+@keyframes scroll{to{transform:translateX(-50%)}}
+
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(10,14,26,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid rgba(35,44,71,.6)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:62px}
+.logo{display:flex;align-items:center;gap:10px;font-family:"Bricolage Grotesque",Inter,system-ui,sans-serif;font-weight:800;font-size:22px;letter-spacing:.02em}
+.logo svg{width:32px;height:32px}
+.nav nav{display:none;gap:28px;font-size:15px;color:var(--mute)}
+.nav nav a:hover{color:var(--text)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;font:600 15px Inter,sans-serif;padding:13px 20px;cursor:pointer;transition:transform .15s,box-shadow .2s,background .2s;-webkit-tap-highlight-color:transparent}
+.btn:active{transform:scale(.97)}
+.btn-hot{background:var(--grad);color:#1a0a00;box-shadow:0 10px 30px -10px rgba(255,80,60,.7)}
+.btn-ghost{background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--line)}
+.btn-wa{background:#1FAF5A;color:#fff}
+.btn-sm{padding:9px 14px;font-size:14px;border-radius:12px}
+.btn svg{width:18px;height:18px}
+
+/* hero */
+.hero{position:relative;overflow:hidden;padding:44px 0 30px}
+.hero:before{content:"";position:absolute;inset:-30% -20% auto auto;width:620px;height:620px;background:radial-gradient(circle,rgba(255,59,71,.28),transparent 62%);pointer-events:none}
+.hero:after{content:"";position:absolute;left:-200px;bottom:-260px;width:560px;height:560px;background:radial-gradient(circle,rgba(124,92,255,.22),transparent 62%);pointer-events:none}
+.hero-grid{display:grid;gap:34px;position:relative;z-index:1}
+.pill{display:inline-flex;align-items:center;gap:8px;background:rgba(255,59,71,.12);border:1px solid rgba(255,59,71,.35);color:#ffb3b8;font-size:12.5px;font-weight:600;padding:6px 12px;border-radius:99px;letter-spacing:.03em}
+.pill .dot{background:var(--red)}
+.hero h1{font-size:clamp(36px,9.5vw,68px);font-weight:800;margin:16px 0 12px}
+.hero h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p.lead{color:var(--mute);font-size:17px;max-width:540px}
+.hero .te{color:#cfd6ea;font-size:15px;margin-top:8px}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.trust{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:22px;font-size:13.5px;color:var(--mute)}
+.trust span{display:flex;align-items:center;gap:6px}
+.trust svg{width:16px;height:16px;color:var(--teal)}
+
+/* phone mock */
+.mock{position:relative;display:flex;justify-content:center;align-items:center;min-height:400px}
+.phone{width:230px;height:460px;border-radius:38px;background:#05070d;border:8px solid #1d2438;box-shadow:0 40px 80px -30px rgba(0,0,0,.8),0 0 0 1px #2c3553;overflow:hidden;position:relative;transform:rotate(-4deg)}
+.phone .bar{height:40px;background:var(--red);display:flex;align-items:center;justify-content:space-between;padding:0 12px;font:800 13px "Bricolage Grotesque",Inter,sans-serif;color:#fff}
+.phone .bar i{font-style:normal;font:600 9px Inter;background:#fff;color:var(--red);padding:2px 6px;border-radius:4px}
+.phone .shot{height:130px;margin:10px;border-radius:12px;background:linear-gradient(160deg,#2a3560,#121a33);position:relative;overflow:hidden}
+.phone .shot:after{content:"BREAKING";position:absolute;left:0;bottom:12px;background:var(--amber);color:#111;font:800 10px Inter;padding:3px 8px}
+.phone .shot b{position:absolute;inset:auto 0 0 0;height:12px;background:var(--red)}
+.phone .row{margin:8px 10px;display:flex;gap:8px}
+.phone .row .th{width:56px;height:44px;border-radius:8px;background:#1d2645;flex:none}
+.phone .row .ln{flex:1}
+.phone .row .ln s{display:block;height:7px;border-radius:4px;background:#2a3355;margin:5px 0;text-decoration:none}
+.phone .row .ln s:last-child{width:60%}
+.float{position:absolute;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:12px;box-shadow:0 20px 40px -20px rgba(0,0,0,.8)}
+.float b{display:block;font-size:14px}
+.f1{left:4%;top:16%}.f2{right:2%;top:46%}.f3{left:8%;bottom:8%}
+.float .live{color:var(--red);font-weight:700;display:flex;align-items:center;gap:6px}
+.float .live .dot{background:var(--red)}
+
+/* sections */
+section{padding:56px 0}
+.kicker{color:var(--amber);font-weight:700;font-size:13px;letter-spacing:.12em;text-transform:uppercase}
+.sec-h{font-size:clamp(28px,6.5vw,44px);margin:8px 0 10px}
+.sec-p{color:var(--mute);max-width:620px}
+
+/* products */
+.grid{display:grid;gap:16px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.card .ic{width:46px;height:46px;border-radius:13px;display:grid;place-items:center;margin-bottom:14px}
+.card .ic svg{width:24px;height:24px}
+.card h3{font-size:22px}
+.card .sub{color:var(--mute);font-size:14px;margin-top:4px}
+.price{display:flex;align-items:baseline;gap:6px;margin:16px 0 4px}
+.price b{font-family:"Bricolage Grotesque",Inter,system-ui,sans-serif;font-size:40px;font-weight:800}
+.price span{color:var(--mute);font-size:13px}
+.card ul{list-style:none;margin:14px 0 20px;display:grid;gap:9px;font-size:14.5px}
+.card li{display:flex;gap:9px;align-items:flex-start}
+.card li svg{width:17px;height:17px;flex:none;margin-top:2px;color:var(--teal)}
+.card .btn{margin-top:auto;width:100%}
+.card.star{border:1.5px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box}
+.ribbon{position:absolute;top:16px;right:16px;background:var(--grad);color:#1a0a00;font-size:11px;font-weight:800;padding:5px 10px;border-radius:99px;letter-spacing:.04em}
+.c1 .ic{background:rgba(25,211,197,.14);color:var(--teal)}
+.c2 .ic{background:rgba(124,92,255,.16);color:#a995ff}
+.c3 .ic{background:rgba(255,59,71,.15);color:#ff7c84}
+.c4 .ic{background:rgba(255,176,32,.16);color:var(--amber)}
+
+/* strip */
+.strip{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px}
+.strip div{background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:16px}
+.strip b{display:block;font-family:"Bricolage Grotesque",Inter,system-ui,sans-serif;font-size:18px;margin-bottom:2px}
+.strip span{color:var(--mute);font-size:13.5px}
+
+/* steps */
+.steps{display:grid;gap:12px;margin-top:26px;counter-reset:s}
+.step{display:flex;gap:14px;background:var(--bg2);border:1px solid var(--line);border-radius:16px;padding:18px}
+.step:before{counter-increment:s;content:counter(s);flex:none;width:36px;height:36px;border-radius:11px;background:var(--grad);color:#1a0a00;font:800 17px "Bricolage Grotesque",Inter,sans-serif;display:grid;place-items:center}
+.step b{display:block;font-size:16px}
+.step span{color:var(--mute);font-size:14px}
+
+/* faq */
+details{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-top:10px}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";font-size:22px;line-height:1;color:var(--amber);transition:transform .2s}
+details[open] summary:after{transform:rotate(45deg)}
+details p{color:var(--mute);margin-top:10px;font-size:14.5px}
+
+/* cta band */
+.band{background:linear-gradient(135deg,#1b1030,#2a0f19);border:1px solid #3a2240;border-radius:24px;padding:30px 22px;text-align:center}
+.band h2{font-size:clamp(26px,6vw,38px)}
+.band p{color:#c9c2d8;margin:8px auto 18px;max-width:520px}
+
+footer{border-top:1px solid var(--line);padding:34px 0 28px;color:var(--mute);font-size:14px}
+.fgrid{display:grid;gap:20px}
+footer .links{display:flex;flex-wrap:wrap;gap:10px 18px}
+footer a:hover{color:var(--text)}
+
+/* sticky mobile bar */
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:30;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:rgba(10,14,26,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;gap:10px}
+.dock .btn{flex:1;padding:14px}
+
+/* sheet */
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}
+.sheet-bg.on{display:flex}
+.sheet{background:var(--bg2);border:1px solid var(--line);border-radius:24px 24px 0 0;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:10px 20px calc(22px + env(safe-area-inset-bottom));animation:up .28s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.grab{width:44px;height:5px;border-radius:9px;background:#33405f;margin:4px auto 14px}
+.sheet h3{font-size:24px}
+.sel{display:flex;justify-content:space-between;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:14px 0}
+.sel b{font-family:"Bricolage Grotesque",Inter,system-ui,sans-serif;font-size:24px}
+label{display:block;font-size:13px;font-weight:600;color:#c3cadc;margin:12px 0 6px}
+input,textarea,select{width:100%;background:#0c1222;border:1px solid var(--line);border-radius:12px;color:var(--text);font:16px Inter,sans-serif;padding:13px 14px;outline:none}
+input:focus,textarea:focus,select:focus{border-color:#ff7a3d;box-shadow:0 0 0 3px rgba(255,122,61,.18)}
+.err{color:#ff8c94;font-size:14px;margin-top:10px;min-height:20px}
+.small{font-size:12.5px;color:var(--mute);margin-top:12px;text-align:center}
+.ok-ic{width:70px;height:70px;border-radius:50%;background:rgba(31,175,90,.15);color:#3bd47b;display:grid;place-items:center;margin:10px auto 14px}
+.ok-ic svg{width:36px;height:36px}
+.center{text-align:center}
+
+@media (min-width:760px){
+  body{padding-bottom:0}
+  .dock{display:none}
+  .nav nav{display:flex}
+  .hero{padding:80px 0 60px}
+  .hero-grid{grid-template-columns:1.15fr .85fr;align-items:center}
+  .grid{grid-template-columns:repeat(2,1fr)}
+  .strip{grid-template-columns:repeat(4,1fr)}
+  .steps{grid-template-columns:repeat(4,1fr)}
+  .step{flex-direction:column}
+  .fgrid{grid-template-columns:2fr 1fr 1fr}
+  .sheet-bg{align-items:center}
+  .sheet{border-radius:24px}
+  .band{padding:46px}
+}
+@media (min-width:1080px){ .grid{grid-template-columns:repeat(4,1fr)} }
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+
+<div class="ticker" aria-hidden="true">
+  <div class="tag"><span class="dot"></span>BREAKING</div>
+  <div class="track">
+    <span>Your own <b>news website</b> from just ₹5,000</span>
+    <span><b>Newsdesk Studio</b> news editor – ₹10,000</span>
+    <span>Go <b>LIVE on YouTube</b> without OBS – ₹20,000</span>
+    <span>Your own <b>news mobile app</b> with everything – ₹50,000</span>
+    <span>Ready to use · No setup · No restrictions</span>
+    <span>Your own <b>news website</b> from just ₹5,000</span>
+    <span><b>Newsdesk Studio</b> news editor – ₹10,000</span>
+    <span>Go <b>LIVE on YouTube</b> without OBS – ₹20,000</span>
+    <span>Your own <b>news mobile app</b> with everything – ₹50,000</span>
+    <span>Ready to use · No setup · No restrictions</span>
+  </div>
+</div>
+
+<header>
+  <div class="wrap nav">
+    <a href="#" class="logo" aria-label="ZENZIQ home">
+      <svg viewBox="0 0 32 32" fill="none"><rect width="32" height="32" rx="9" fill="url(#g)"/><path d="M9 10h14L9 22h14" stroke="#1a0a00" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="25" cy="7" r="3" fill="#fff"/><defs><linearGradient id="g" x1="0" y1="0" x2="32" y2="32"><stop stop-color="#FF3B47"/><stop offset=".5" stop-color="#FF7A3D"/><stop offset="1" stop-color="#FFB020"/></linearGradient></defs></svg>
+      ZENZIQ
+    </a>
+    <nav><a href="#products">Products</a><a href="#how">How it works</a><a href="#faq">FAQ</a><a href="#contact">Contact</a></nav>
+    <a class="btn btn-ghost btn-sm" href="#products">See prices</a>
+  </div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="pill"><span class="dot"></span>For journalists & news channels</span>
+      <h1>Everything your news channel needs. <em>Ready to use.</em></h1>
+      <p class="lead">Website, news video editor, live streaming and your own mobile app – built for Telugu & Indian news. Pay once, we hand it over ready. No setup, no restrictions.</p>
+      <p class="te">మీ న్యూస్ ఛానల్‌కు కావాల్సినవన్నీ ఒకే చోట.</p>
+      <div class="hero-cta">
+        <a class="btn btn-hot" href="#products">View products & prices
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn btn-ghost" data-wa="Hi ZENZIQ, I want to know more about your news channel products.">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Zm5.8 14.2c-.2.7-1.4 1.3-2 1.4-.5 0-1.1.2-3.5-.8-3-1.2-4.9-4.2-5-4.4-.2-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.2-.3.3-.1.6.2.3.8 1.3 1.6 2.1 1.1 1 2 1.3 2.3 1.4.3.2.5.1.6 0l1-1.2c.2-.3.4-.2.7-.1l2 .9c.3.2.5.2.6.4.1.1.1.8-.1 1.5Z"/></svg>
+          Ask on WhatsApp</a>
+      </div>
+      <div class="trust">
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg>Secure payment by Razorpay</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg>UPI, cards, net banking</span>
+        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M5 12l5 5L20 7"/></svg>Made in Anantapur, AP</span>
+      </div>
+    </div>
+    <div class="mock" aria-hidden="true">
+      <div class="phone">
+        <div class="bar">YOUR NEWS <i>LIVE</i></div>
+        <div class="shot"><b></b></div>
+        <div class="row"><div class="th"></div><div class="ln"><s></s><s></s><s></s></div></div>
+        <div class="row"><div class="th"></div><div class="ln"><s></s><s></s><s></s></div></div>
+        <div class="row"><div class="th"></div><div class="ln"><s></s><s></s><s></s></div></div>
+        <div class="row"><div class="th"></div><div class="ln"><s></s><s></s><s></s></div></div>
+      </div>
+      <div class="float f1"><span class="live"><span class="dot"></span>LIVE</span><b>On YouTube</b>No OBS needed</div>
+      <div class="float f2">Reporter news<b>Approved ✓</b>by editor</div>
+      <div class="float f3">Your brand<b>Your logo</b>everywhere</div>
+    </div>
+  </div>
+</section>
+
+<section id="products">
+  <div class="wrap">
+    <div class="kicker">Products & prices</div>
+    <h2 class="sec-h">Pick what your channel needs</h2>
+    <p class="sec-p">One-time price. Your name and logo, not ours. We set everything up and hand it over ready to use.</p>
+    <div class="grid" id="cards"></div>
+
+    <div class="strip">
+      <div><b>No setup</b><span>We install and configure it for you</span></div>
+      <div><b>Your brand</b><span>Your channel name & logo everywhere</span></div>
+      <div><b>No restrictions</b><span>Post unlimited news & videos</span></div>
+      <div><b>Real support</b><span>WhatsApp help from our team</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="kicker">How it works</div>
+    <h2 class="sec-h">Live in four simple steps</h2>
+    <div class="steps">
+      <div class="step"><div><b>Choose & pay</b><span>Pick a product and pay securely with UPI, card or net banking.</span></div></div>
+      <div class="step"><div><b>Send your details</b><span>Share your channel name, logo and colours on WhatsApp.</span></div></div>
+      <div class="step"><div><b>We set it up</b><span>Our team builds it with your branding and tests everything.</span></div></div>
+      <div class="step"><div><b>Start publishing</b><span>We hand it over and show you how to use it. You go live.</span></div></div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <div class="kicker">Questions</div>
+    <h2 class="sec-h">Good to know</h2>
+    <details><summary>Is this a one-time payment?</summary><p>Yes. The price shown is what you pay for the product. If something extra is needed for your setup (for example a domain name you don't have yet), we tell you before we start.</p></details>
+    <details><summary>Will my channel name and logo be used?</summary><p>Yes. Everything is branded with your channel's name and logo. Our branding is not shown to your viewers.</p></details>
+    <details><summary>What does the ₹50,000 mobile app include?</summary><p>Your own news app with your name and logo, plus the news website and Newsdesk Studio with live streaming – everything a news channel needs, in one package.</p></details>
+    <details><summary>Can my reporters send news from their phones?</summary><p>Yes. Reporters send news from their phones and it goes on air only after an admin or editor approves it.</p></details>
+    <details><summary>How do I go live without OBS?</summary><p>With Newsdesk Studio + Live you paste your YouTube stream key and go live straight from the editor, with your breaking-news bars, ticker and logo on screen.</p></details>
+    <details><summary>How soon will I get it?</summary><p>After payment, send us your details on WhatsApp. We'll confirm the handover date for your product at that time.</p></details>
+  </div>
+</section>
+
+<section>
+  <div class="wrap">
+    <div class="band">
+      <h2>Start your news channel the right way</h2>
+      <p>Talk to us on WhatsApp – we'll help you pick the right product for your channel.</p>
+      <a class="btn btn-wa" data-wa="Hi ZENZIQ, please help me choose the right product for my news channel.">Chat on WhatsApp</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer id="contact">
+  <div class="wrap fgrid">
+    <div>
+      <div class="logo" style="margin-bottom:10px">ZENZIQ</div>
+      <p>Media tools for journalists and news channels.<br>By MAVY TECH SOLUTIONS PVT LTD</p>
+      <p style="margin-top:10px">10-225-2, First Floor, Adimurthy Nagar,<br>Anantapur, Andhra Pradesh 515001</p>
+      <p style="margin-top:10px">WhatsApp / Phone: <a href="tel:+918886688864">+91 88866 88864</a></p>
+    </div>
+    <div><b style="color:var(--text)">Products</b>
+      <div class="links" style="flex-direction:column;margin-top:10px">
+        <a href="#products">News Website</a><a href="#products">Newsdesk Studio</a><a href="#products">Studio + Live</a><a href="#products">Own Mobile App</a>
+      </div>
+    </div>
+    <div><b style="color:var(--text)">Policies</b>
+      <div class="links" style="flex-direction:column;margin-top:10px">
+        <a href="/terms">Terms & Conditions</a><a href="/privacy">Privacy Policy</a><a href="/refund">Refund & Cancellation</a><a href="/terms#delivery">Delivery Policy</a>
+      </div>
+    </div>
+  </div>
+  <div class="wrap" style="margin-top:24px;font-size:12.5px">© <span id="yr"></span> ZENZIQ · MAVY TECH SOLUTIONS PVT LTD. All rights reserved.</div>
+</footer>
+
+<div class="dock">
+  <a class="btn btn-wa" data-wa="Hi ZENZIQ, I want to know more about your news channel products.">WhatsApp</a>
+  <a class="btn btn-hot" href="#products">Buy now</a>
+</div>
+
+<!-- checkout sheet -->
+<div class="sheet-bg" id="sheetBg" role="dialog" aria-modal="true">
+  <div class="sheet" id="sheet">
+    <div class="grab"></div>
+    <div id="formView">
+      <h3>Complete your order</h3>
+      <div class="sel"><div><div style="font-size:13px;color:var(--mute)">You're buying</div><div id="selName" style="font-weight:600"></div></div><b id="selPrice"></b></div>
+      <form id="orderForm" novalidate>
+        <label for="f-name">Your name *</label><input id="f-name" name="name" autocomplete="name" required>
+        <label for="f-phone">Mobile number (WhatsApp) *</label><input id="f-phone" name="phone" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="10-digit number">
+        <label for="f-email">Email</label><input id="f-email" name="email" type="email" autocomplete="email" placeholder="For your receipt">
+        <label for="f-channel">Channel / business name</label><input id="f-channel" name="channel" placeholder="e.g. Anantapur Today">
+        <label for="f-notes">Anything we should know?</label><textarea id="f-notes" name="notes" rows="2"></textarea>
+        <div class="err" id="err"></div>
+        <button class="btn btn-hot" id="payBtn" style="width:100%;margin-top:6px" type="submit">Pay securely</button>
+        <a class="btn btn-ghost" id="waBtn" style="width:100%;margin-top:10px">Order on WhatsApp instead</a>
+        <p class="small">Payments are processed securely by Razorpay. By paying you agree to our <a href="/terms" style="text-decoration:underline">terms</a> and <a href="/refund" style="text-decoration:underline">refund policy</a>.</p>
+      </form>
+    </div>
+    <div id="okView" class="center" hidden>
+      <div class="ok-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7"/></svg></div>
+      <h3>Payment successful</h3>
+      <p style="color:var(--mute);margin:8px 0 4px" id="okText"></p>
+      <p style="font-size:13px;color:var(--mute)">Order ID: <b id="okId" style="color:var(--text)"></b></p>
+      <a class="btn btn-wa" id="okWa" style="width:100%;margin-top:18px">Send my details on WhatsApp</a>
+      <button class="btn btn-ghost" style="width:100%;margin-top:10px" onclick="closeSheet()">Done</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script>
+const WA = '918886688864';
+const wa = (t) => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`;
+document.querySelectorAll('[data-wa]').forEach(a => { a.href = wa(a.dataset.wa); a.target = '_blank'; a.rel = 'noopener'; });
+document.getElementById('yr').textContent = new Date().getFullYear();
+
+const tick = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M5 12l5 5L20 7"/></svg>';
+const ICONS = {
+  website: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></svg>',
+  editor: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M3 14h18M8 21h8M12 17v4"/></svg>',
+  live: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="2.5"/><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M5 5a10 10 0 0 0 0 14M19 5a10 10 0 0 1 0 14"/></svg>',
+  app: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>',
+};
+const PRODUCTS = [
+  { id:'website', cls:'c1', name:'News Website', sub:'Your own news website, ready to publish', price:5000,
+    f:['Your channel name & logo','Mobile-friendly, fast design','Easy admin panel to post news','Categories, photos & YouTube videos','Share to WhatsApp & social media'] },
+  { id:'editor', cls:'c2', name:'Newsdesk Studio', sub:'News video editor for your channel', price:10000,
+    f:['Breaking-news bars & scrolling ticker','Your logo on every video','Voice-over for news items','Reporters send news from phones','Admin / editor approval before air'] },
+  { id:'live', cls:'c3', name:'Studio + Live', sub:'Editor with direct YouTube live', price:20000, tag:'LIVE',
+    f:['Everything in Newsdesk Studio','Go live on YouTube directly','No OBS or extra software','Ticker, bars & logo while live','Use your own YouTube stream key'] },
+  { id:'app', cls:'c4 star', name:'Own News App', sub:'Your own mobile app – the complete package', price:50000, tag:'EVERYTHING INCLUDED',
+    f:['Your own Android news app with your brand','Reporter, editor & admin logins','News website included','Newsdesk Studio + Live included','Just use it – no setup, no restrictions'] },
+];
+const inr = n => '₹' + n.toLocaleString('en-IN');
+document.getElementById('cards').innerHTML = PRODUCTS.map(p => `
+  <article class="card ${p.cls}">
+    ${p.tag ? `<span class="ribbon">${p.tag}</span>` : ''}
+    <div class="ic">${ICONS[p.id]}</div>
+    <h3>${p.name}</h3><div class="sub">${p.sub}</div>
+    <div class="price"><b>${inr(p.price)}</b><span>one-time</span></div>
+    <ul>${p.f.map(x => `<li>${tick}<span>${x}</span></li>`).join('')}</ul>
+    <button class="btn ${p.id==='app'?'btn-hot':'btn-ghost'}" data-buy="${p.id}">Buy ${p.name}</button>
+  </article>`).join('');
+
+let cfg = { payments:false }, current = null;
+fetch('/api/config').then(r => r.json()).then(c => { cfg = c; if (!cfg.payments) { document.getElementById('payBtn').textContent = 'Order on WhatsApp'; document.getElementById('waBtn').hidden = true; } }).catch(() => {});
+
+const bg = document.getElementById('sheetBg');
+function openSheet(id){
+  current = PRODUCTS.find(p => p.id === id);
+  document.getElementById('selName').textContent = current.name;
+  document.getElementById('selPrice').textContent = inr(current.price);
+  document.getElementById('formView').hidden = false; document.getElementById('okView').hidden = true;
+  document.getElementById('err').textContent = '';
+  document.getElementById('waBtn').href = wa(`Hi ZENZIQ, I want to order ${current.name} (${inr(current.price)}).`);
+  document.getElementById('waBtn').target = '_blank';
+  bg.classList.add('on'); document.body.style.overflow = 'hidden';
+}
+function closeSheet(){ bg.classList.remove('on'); document.body.style.overflow = ''; }
+bg.addEventListener('click', e => { if (e.target === bg) closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSheet(); });
+document.getElementById('cards').addEventListener('click', e => { const b = e.target.closest('[data-buy]'); if (b) openSheet(b.dataset.buy); });
+
+const form = document.getElementById('orderForm'), err = document.getElementById('err'), payBtn = document.getElementById('payBtn');
+form.addEventListener('submit', async e => {
+  e.preventDefault(); err.textContent = '';
+  const d = Object.fromEntries(new FormData(form)); d.product = current.id;
+  if (d.name.trim().length < 2) return err.textContent = 'Please enter your name.';
+  if (!/^[6-9]\d{9}$/.test(d.phone.replace(/\D/g,'').slice(-10))) return err.textContent = 'Please enter a valid 10-digit mobile number.';
+  if (!cfg.payments) { window.open(wa(`Hi ZENZIQ, I want to order ${current.name} (${inr(current.price)}).\nName: ${d.name}\nPhone: ${d.phone}\nChannel: ${d.channel||'-'}`), '_blank'); return; }
+  payBtn.disabled = true; payBtn.textContent = 'Opening payment…';
+  try {
+    const r = await fetch('/api/order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(d) });
+    const o = await r.json(); if (!r.ok) throw new Error(o.error);
+    const rzp = new Razorpay({
+      key: o.key_id, order_id: o.order_id, amount: o.amount, currency: 'INR',
+      name: 'ZENZIQ', description: o.product_name, prefill: o.prefill, theme: { color: '#FF5A3D' },
+      handler: async (p) => {
+        payBtn.textContent = 'Confirming…';
+        const v = await fetch('/api/verify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }).then(r => r.json());
+        if (!v.ok) { err.textContent = v.error || 'Could not confirm payment.'; return reset(); }
+        document.getElementById('formView').hidden = true; document.getElementById('okView').hidden = false;
+        document.getElementById('okText').textContent = `Thank you ${v.name}! We received ${inr(v.amount)} for ${v.product_name}.`;
+        document.getElementById('okId').textContent = v.receipt;
+        const w = document.getElementById('okWa'); w.href = wa(`Hi ZENZIQ, I paid for ${v.product_name}. Order ID: ${v.receipt}. Here are my channel details:`); w.target = '_blank';
+        form.reset(); reset();
+      },
+      modal: { ondismiss: reset },
+    });
+    rzp.on('payment.failed', (r) => { err.textContent = 'Payment failed: ' + (r.error?.description || 'please try again.'); });
+    rzp.open();
+  } catch (x) { err.textContent = x.message || 'Something went wrong. Please try again.'; reset(); }
+});
+function reset(){ payBtn.disabled = false; payBtn.textContent = cfg.payments ? 'Pay securely' : 'Order on WhatsApp'; }
+</script>
+</body>
+</html>
