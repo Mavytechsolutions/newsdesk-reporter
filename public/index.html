@@ -149,6 +149,8 @@ const RAYALASEEMA=['Anantapuramu','Sri Sathya Sai','Kurnool','Nandyal','YSR Kada
 const ROLES=[{k:'all',title:'Head of all Presidents',districts:DISTRICTS,sub:'Only one person · all '+DISTRICTS.length+' districts'}];
 const POSTS=[['Honorary President',1],['General Secretary',1],['Treasurer',1],['Publicity Secretary',1],['Vice President',3],['Joint Secretary',3],['Executive Committee Member',8]];
 const SLOTS=POSTS.flatMap(([p,c])=>Array.from({length:c},(_,i)=>({p,no:c>1?i+1:0,label:p+(c>1?' '+(i+1):'')})));
+const STATE_SLOTS=[{p:'Honorary President',no:0},{p:'President',no:0},...SLOTS.filter(x=>x.p!=='Honorary President')].map(x=>({...x,label:'State '+x.p+(x.no?' '+x.no:'')}));
+const stateName=m=>m&&m.state?'State '+m.state.p+(m.state.no?' '+m.state.no:''):'';
 const JOBS=['Reporter','Senior Reporter','Bureau Chief','Camera person','Anchor','Video editor','Stringer','Editor','Other'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
@@ -177,13 +179,16 @@ const me=()=>Mb(V.me);
 const approved=()=>S.members.filter(m=>m.status==='approved');
 const presOf=d=>approved().find(m=>m.district===d&&m.post==='President');
 const isPres=m=>m.post==='President';
+const isSec=m=>m.post==='General Secretary';
 const isLeader=v=>v.admin||!!v.head||isPres(v);
 const scope=v=>v.admin?DISTRICTS:[...new Set([...(v.head?v.head.districts:[]),...(isPres(v)?[v.district]:[])])];
 const postName=m=>m.post==='Member'?'Member':m.post+(m.no?' '+m.no:'');
+const srank=m=>m.state?STATE_SLOTS.findIndex(x=>x.p===m.state.p&&x.no===m.state.no):99;
 const rank=m=>m.post==='President'?0:m.post==='Member'?99:1+SLOTS.findIndex(s=>s.p===m.post&&s.no===m.no);
 function role(m){
   if(!m)return '';if(m.admin)return 'Association Admin';
   if(m.head)return m.head.title;
+  if(m.state)return stateName(m)+(m.district?' · '+m.district:'');
   return postName(m)+(m.district?', '+m.district:'');
 }
 const canManage=(v,m)=>v.admin||(isPres(v)&&v.district===m.district&&m.id!==v.id&&!m.admin);
@@ -244,7 +249,7 @@ const person=(m,extra='',act='member')=>`<button class="it" data-act="${act}" da
 function idCard(m){
   const ok=m.status==='approved',by=Mb(m.approvedBy);
   return `<div class="idc"><div class="idc-top"><img src="${LOGO}" alt=""><div><b>${ASSOC}</b><span>Member identity card</span></div></div>
-  <div class="idc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:postName(m))}</div>
+  <div class="idc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):postName(m))}</div>
   ${ok?'<span class="ver"><i>✓</i>Verified member</span>':'<span class="ver pend"><i>…</i>Waiting for approval</span>'}</div></div>
   <dl><div><dt>Member ID</dt><dd>${m.mid?'APBJA-'+esc(m.mid):'—'}</dd></div><div><dt>Mobile</dt><dd>${esc(ph5(m.phone))||'—'}</dd></div>
   <div><dt>Channel</dt><dd>${esc(m.org)||'—'}</dd></div><div><dt>District</dt><dd>${esc(m.district)||'—'}</dd></div>
@@ -300,9 +305,9 @@ function home(){
   <div class="sec">QUICK ACTIONS</div><div class="grid2">
   ${L?`<button class="tile" data-act="tab" data-v="send"><span class="ic">${ic('send')}</span><span><b>Send message</b><span class="mut" style="display:block;margin-top:3px">${v.admin||v.head?'Districts, Presidents or people':'Your team or chosen people'}</span></span></button>
   <button class="tile" data-act="tab" data-v="members"><span class="ic">${ic('team')}</span><span><b>${v.admin||v.head?'Districts':'My team'}</b><span class="mut" style="display:block;margin-top:3px">${v.admin?'Presidents, designations':'Approve and give posts'}</span></span></button>
-  ${v.admin?`<button class="tile" data-act="open" data-v="heads"><span class="ic">${ic('check')}</span><span><b>Heads and In-charges</b><span class="mut" style="display:block;margin-top:3px">Choose who leads</span></span></button>`:''}`:''}
-  <button class="tile" data-act="${L?'open':'tab'}" data-v="committees"><span class="ic">${ic('star')}</span><span><b>Committees</b><span class="mut" style="display:block;margin-top:3px">Every district’s office-bearers</span></span></button>
-  ${L&&!v.admin?`<button class="tile" data-act="tab" data-v="idcard"><span class="ic">${ic('card')}</span><span><b>My ID card</b><span class="mut" style="display:block;margin-top:3px">APBJA-${esc(v.mid)}</span></span></button>`:''}
+  ${v.admin?`<button class="tile" data-act="open" data-v="statecom"><span class="ic">${ic('star')}</span><span><b>State committee</b><span class="mut" style="display:block;margin-top:3px">Pick state office-bearers</span></span></button><button class="tile" data-act="open" data-v="heads"><span class="ic">${ic('check')}</span><span><b>Heads and In-charges</b><span class="mut" style="display:block;margin-top:3px">Choose who leads</span></span></button>`:''}`:''}
+  <button class="tile" data-act="${L?'open':'tab'}" data-v="committees"><span class="ic">${ic('team')}</span><span><b>Committees</b><span class="mut" style="display:block;margin-top:3px">Every district’s office-bearers</span></span></button>
+  ${L?`<button class="tile" data-act="tab" data-v="idcard"><span class="ic">${ic('card')}</span><span><b>My ID card</b><span class="mut" style="display:block;margin-top:3px">APBJA-${esc(v.mid)}</span></span></button>`:''}
   ${!L?`<button class="tile" data-act="tab" data-v="inbox"><span class="ic">${ic('inbox')}</span><span><b>Notices</b><span class="mut" style="display:block;margin-top:3px">${unread(v)?unread(v)+' unread':'All messages'}</span></span></button>`:''}
   </div>
   </div>
@@ -330,21 +335,22 @@ function recipients(){
   const office=m=>m.post!=='Member';
   switch(V.sm){
     case 'all':return pool;case 'presidents':return pool.filter(isPres);case 'office':return pool.filter(office);
-    case 'districts':{const p=pool.filter(m=>V.sd.includes(m.district));return V.sdo==='presidents'?p.filter(isPres):V.sdo==='office'?p.filter(office):p}
+    case 'secretaries':return pool.filter(isSec);case 'presec':return pool.filter(m=>isPres(m)||isSec(m));case 'state':return pool.filter(m=>m.state);
+    case 'districts':{const p=pool.filter(m=>V.sd.includes(m.district));return V.sdo==='presidents'?p.filter(isPres):V.sdo==='secretaries'?p.filter(isSec):V.sdo==='presec'?p.filter(m=>isPres(m)||isSec(m)):V.sdo==='office'?p.filter(office):p}
     case 'pick':return pool.filter(m=>V.sp.includes(m.id));
   }return [];
 }
-function audLabel(){const v=me();return {all:v.admin?'Everyone':isPres(v)&&!v.head?'Whole '+v.district+' team':'Everyone in my districts',presidents:'All district Presidents',office:'Office-bearers',districts:V.sd.join(', ')+(V.sdo==='presidents'?' — Presidents':V.sdo==='office'?' — office-bearers':''),pick:'Chosen people'}[V.sm]}
+function audLabel(){const v=me();return {all:v.admin?'Everyone':isPres(v)&&!v.head?'Whole '+v.district+' team':'Everyone in my districts',presidents:'All district Presidents',secretaries:'All General Secretaries',presec:'Presidents and Secretaries',state:'State committee',office:'Office-bearers',districts:V.sd.join(', ')+(V.sdo==='secretaries'?' — Secretaries':V.sdo==='presec'?' — Presidents and Secretaries':V.sdo==='presidents'?' — Presidents':V.sdo==='office'?' — office-bearers':''),pick:'Chosen people'}[V.sm]}
 function send(){
   const v=me(),big=v.admin||!!v.head,sc=scope(v);
-  const O=big?[['all',v.admin?'Everyone':'Everyone in my districts',v.admin?'All members of every district':sc.length+' districts'],['presidents','All district Presidents','Only the Presidents'],['districts','Choose districts','Pick one or more districts'],['pick','Choose people','Search and tick names']]
+  const O=big?[['all',v.admin?'Everyone':'Everyone in my districts',v.admin?'All members of every district':sc.length+' districts'],['presidents','All district Presidents','Only the Presidents'],['secretaries','All General Secretaries','Only the district General Secretaries'],['presec','Presidents and Secretaries','Both, in every district'],...(v.admin?[['state','State committee','Everyone on the state committee']]:[]),['districts','Choose districts','Pick one or more districts'],['pick','Choose people','Search and tick names']]
     :[['all','My whole team','Everyone in '+v.district],['office','Office-bearers only','People with a designation'],['pick','Choose people','Search and tick names']];
   const pool=approved().filter(m=>m.id!==v.id&&(v.admin||sc.includes(m.district)));
   const q=V.spq.toLowerCase(),distCounts=d=>approved().filter(m=>m.district===d).length;
   let extra='';
   if(V.sm==='districts')extra=`<label class="f">Districts</label><div class="chips">${sc.filter(d=>distCounts(d)||V.sd.includes(d)).concat(v.admin?[]:[]).map(d=>`<label class="${V.sd.includes(d)?'on':''}"><input type="checkbox" data-sd="${esc(d)}" ${V.sd.includes(d)?'checked':''}>${esc(d)} <span class="mut">${distCounts(d)}</span></label>`).join('')}</div>
     ${sc.some(d=>!distCounts(d))?`<p class="mut">Districts with no members yet are hidden.</p>`:''}
-    <label class="f">Who in those districts</label><div class="seg">${[['all','Everyone'],['presidents','Presidents'],['office','Office']].map(([k,l])=>`<button type="button" data-act="sdo" data-t="${k}" class="${V.sdo===k?'on':''}">${l}</button>`).join('')}</div>`;
+    <label class="f">Who in those districts</label><div class="seg">${[['all','All'],['presidents','Presidents'],['secretaries','Secretaries'],['office','Office']].map(([k,l])=>`<button type="button" data-act="sdo" data-t="${k}" class="${V.sdo===k?'on':''}">${l}</button>`).join('')}</div>`;
   if(V.sm==='pick')extra=`<label class="f" for="spq">Search people</label><input id="spq" data-spq value="${esc(V.spq)}" placeholder="Name, channel, district, post">
     ${V.sp.length?`<div class="chips">${V.sp.map(id=>Mb(id)).filter(Boolean).map(m=>`<label class="on"><input type="checkbox" data-sp="${m.id}" checked>${esc(m.name)}</label>`).join('')}</div>`:''}
     <div class="list" id="spl">${pool.filter(m=>!V.sp.includes(m.id)&&(!q||(m.name+' '+m.org+' '+m.district+' '+role(m)).toLowerCase().includes(q))).sort((a,b)=>rank(a)-rank(b)).slice(0,40).map(m=>`<label class="it">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(role(m))}</span></span><input type="checkbox" data-sp="${m.id}" style="width:24px;height:24px;min-height:0;accent-color:var(--red)"></label>`).join('')}</div>`;
@@ -405,6 +411,7 @@ function member(){
     ${v.admin?`<option value="President" ${cur==='President'?'selected':''}>District President${presOf(m.district)&&!isPres(m)?' — replaces '+esc(presOf(m.district).name):''}</option>`:''}
     ${SLOTS.map(s=>{const t=taken(s),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(s.label)}${t?' — replaces '+esc(t.name):''}</option>`}).join('')}</select>
     <button class="btn">Save designation</button></form>`:''}
+  ${v.admin&&m.id!==v.id&&!m.admin?`<h3>State committee post</h3><form data-form="spost"><select name="key" aria-label="State committee post"><option value="none">No state post</option>${STATE_SLOTS.map(s=>{const h=approved().find(x=>x.state&&x.state.p===s.p&&x.state.no===s.no&&x.id!==m.id),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${m.state&&m.state.p===s.p&&m.state.no===s.no?'selected':''}>${esc(s.label)}${h?' — replaces '+esc(h.name):''}</option>`}).join('')}</select><button class="btn ghost">Save state post</button></form>`:''}
   ${v.admin&&m.id!==v.id?`<h3>Admin</h3><button class="btn ghost" data-act="mkhead" data-id="${m.id}" style="margin-top:0">${m.head?'Edit Head role':'Make this person a Head'}</button>
     <form data-form="editm" class="card" style="margin-top:12px"><b>Edit details</b>
     <label class="f" for="e1">Name</label><input id="e1" name="name" value="${esc(m.name)}">
@@ -459,6 +466,7 @@ function committees(){
   const L=isLeader(v);
   return bar('District committees','Presidents and office-bearers',L)+`<main>
   <input data-q placeholder="Search name, district, post, channel" value="${esc(V.q)}" aria-label="Search committees">
+  ${(()=>{const sc2=approved().filter(m=>m.state&&match(m)).sort((a,b)=>srank(a)-srank(b));return sc2.length?`<h3>State committee <small>${sc2.length}</small></h3><div class="card list" style="padding:2px 14px">${sc2.map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><span class="mut" style="font-size:12.5px">${esc(stateName(m))}</span><b>${esc(m.name)}</b><span class="mut">${[m.district&&esc(m.district),m.phone&&pt(m.phone)].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`).join('')}</div>`:''})()}
   ${hs.length?`<h3>State leaders</h3><div class="card list" style="padding:2px 14px">${hs.map(m=>row(m,true)).join('')}</div>`:''}
   ${ds.map(x=>`<h3>${esc(x.d)} <small>${x.list.length} ${x.list.length===1?'office-bearer':'office-bearers'}</small></h3><div class="card list" style="padding:2px 14px">${(q&&!x.d.toLowerCase().includes(q)?x.list.filter(match):x.list).map(m=>row(m)).join('')}</div>`).join('')||'<p class="mut" style="margin-top:12px">Nothing found.</p>'}
   <p class="mut" style="margin-top:14px">Districts appear here once their President is selected.</p></main>`+(L?'':tabs());
@@ -509,7 +517,23 @@ function meView(){
   ${v.admin?`<button class="btn danger" data-act="reset">Reset to the original Anantapur list</button>`:''}</main>`+tabs();
 }
 
-const SCREENS={removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+function statecom(){
+  const v=me(),hold=s=>approved().find(m=>m.state&&m.state.p===s.p&&m.state.no===s.no);
+  return bar('State committee',v.admin?'Only the admin chooses':'APBJA state office-bearers')+`<main>
+  <p class="mut">${v.admin?'Pick anyone from any district for each state post. Tap a post to choose or change the person.':'The association’s state-level office-bearers.'}</p>
+  <div class="card list" style="padding:2px 14px">${STATE_SLOTS.map(s=>{const h=hold(s);return h?`<button class="slot" data-act="${v.admin?'spost':'member'}" data-id="${h.id}" data-p="${esc(s.p)}" data-n="${s.no}"><span><span class="p">${esc(s.label)}</span><b>${esc(h.name)}</b><span class="p">${esc(h.district||'')}${h.org?' · '+esc(h.org):''}</span></span>${av(h,'sm')}</button>`
+    :v.admin?`<button class="slot vac" data-act="spost" data-p="${esc(s.p)}" data-n="${s.no}"><span><span class="p">${esc(s.label)}</span><b>Vacant — tap to choose</b></span><span class="chev">+</span></button>`:''}).join('')}</div></main>`;
+}
+function statepick(){
+  const {p,no}=V.slot,lbl='State '+p+(no?' '+no:''),q=V.q.toLowerCase(),cur=approved().find(m=>m.state&&m.state.p===p&&m.state.no===no);
+  const pool=approved().filter(m=>!m.admin&&(!q||(m.name+' '+m.phone+' '+m.org+' '+m.district+' '+postName(m)).toLowerCase().includes(q))).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
+  return bar(lbl,cur?'Now: '+cur.name:'Vacant')+`<main>
+  ${cur?`<div class="card"><div class="row">${av(cur)}<div class="grow"><b>${esc(cur.name)}</b><div class="mut">${esc(role(cur))}</div></div></div><button class="btn danger" data-act="sremove" data-id="${cur.id}">Remove from this post</button></div>`:''}
+  <p class="mut">Search anyone from any district, then tap the name. District Presidents and office-bearers are shown first.</p>
+  <input data-q placeholder="Name, district, channel or mobile" value="${esc(V.q)}" aria-label="Search">
+  <div class="list">${pool.slice(0,60).map(m=>person(m,'','pickstate')).join('')||'<p class="mut" style="margin-top:10px">Nobody found.</p>'}</div></main>`;
+}
+const SCREENS={statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]();window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -546,6 +570,9 @@ app.addEventListener('click',async e=>{
   else if(a==='delno'){const m=Mb(t.dataset.id);if(await act({type:'delno',id:m.id},m.name+' kept'))render(true)}
   else if(a==='delcancel'){if(await act({type:'delcancel',id:t.dataset.id},'Request cancelled'))render(true)}
   else if(a==='remove'){if(V.cr2!==t.dataset.id){V.cr2=t.dataset.id;toast('Tap Remove again to confirm');setTimeout(()=>V.cr2=null,4000);return}V.cr2=null;const m=Mb(t.dataset.id);if(await act({type:'remove',id:m.id},m.name+' removed')){V.view=V.stack.pop()||'home';render()}}
+  else if(a==='spost'){V.slot={p:t.dataset.p,no:+t.dataset.n};open('statepick')}
+  else if(a==='pickstate'){const m=Mb(t.dataset.id),{p,no}=V.slot;if(await act({type:'statepost',id:m.id,key:p+'|'+no},'✓ '+m.name+' is now State '+p+(no?' '+no:''))){V.view=V.stack.pop();V.q='';render()}}
+  else if(a==='sremove'){const m=Mb(t.dataset.id);if(await act({type:'statepost',id:m.id,key:'none'},m.name+' removed from the state committee')){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='preset'){V.preset=t.dataset.k;open('headpick')}
   else if(a==='pickhead'){const r=ROLES.find(x=>x.k===V.preset),m=Mb(t.dataset.id);if(await act({type:'head',id:m.id,title:r.title,districts:r.districts,unique:true},'✓ '+m.name+' is now '+r.title)){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='mkhead'){V.sel=t.dataset.id;V.hd=null;V.ht=undefined;open('headedit')}
@@ -590,6 +617,7 @@ app.addEventListener('submit',async e=>{
   else if(k==='post'){const m=Mb(V.sel);if(await act({type:'post',id:m.id,key:d.post})){toast('✓ '+m.name+': '+postName(Mb(V.sel)));render(true)}}
   else if(k==='editm'){if(await act({type:'editm',id:V.sel,name:d.name,phone:(d.phone||'').replace(/\D/g,''),org:d.org,district:d.district,area:areaVal(d)},'Saved'))render(true)}
   else if(k==='head'){if(d.title.trim()===ROLES[0].title)return toast('Use the Head of all Presidents box for that role');if(await act({type:'head',id:V.sel,title:d.title,districts:V.hd||[]})){toast('✓ '+Mb(V.sel).name+' is now '+d.title);V.view=V.stack.pop();render()}}
+  else if(k==='spost'){const m=Mb(V.sel);if(await act({type:'statepost',id:m.id,key:d.key},d.key==='none'?'State post removed':'✓ '+m.name+' is now '+stateName(Mb(V.sel))))render(true)}
   else if(k==='delreq'){const m=Mb(V.sel);if(await act({type:'delreq',id:m.id,reason:d.reason},'Sent to the In-charge for approval'))render(true)}
   else if(k==='profile'){if(await act({type:'profile',name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
 });

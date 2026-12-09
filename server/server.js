@@ -87,9 +87,9 @@ function givePost(m, key) {
 
 /* what one member may see */
 const PUBLIC = m => ({ ...m });
-const SLIM = m => ({ id:m.id, name:m.name, phone:m.phone, org:m.org, job:m.job, district:m.district, area:m.area, photo:m.photo, post:m.post, no:m.no, status:m.status, admin:m.admin, head:m.head, mid:m.mid, approvedAt:m.approvedAt, approvedBy:m.approvedBy, address:'', note:'' });
+const SLIM = m => ({ state:m.state||null, id:m.id, name:m.name, phone:m.phone, org:m.org, job:m.job, district:m.district, area:m.area, photo:m.photo, post:m.post, no:m.no, status:m.status, admin:m.admin, head:m.head, mid:m.mid, approvedAt:m.approvedAt, approvedBy:m.approvedBy, address:'', note:'' });
 const OFFICE = m => ({ ...SLIM(m), address: m.address });
-const isOffice = m => m.post !== 'Member' || !!m.head || m.admin;
+const isOffice = m => m.post !== 'Member' || !!m.head || !!m.state || m.admin;
 function view(v) {
   const vis = new Map();
   const put = (m, full) => { if (m && (!vis.has(m.id) || full)) vis.set(m.id, full ? PUBLIC(m) : isOffice(m) ? OFFICE(m) : SLIM(m)); };
@@ -164,6 +164,13 @@ function act(sess, a) {
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
     case 'rmhead': { need(v.admin); tgt().head = null; return; }
+    case 'statepost': { // State committee: admin only, any member from any district
+      need(v.admin); const m = tgt(); need(!m.admin && m.status === 'approved');
+      if (a.key === 'none') { m.state = null; return; }
+      const [p, no] = String(a.key).split('|'); if (!SLOTS.some(x => x.p === p && x.no === +no) && p !== 'President') throw new Error('Unknown post');
+      S.members.forEach(x => { if (x.id !== m.id && x.state && x.state.p === p && x.state.no === +no) x.state = null; });
+      m.state = { p, no: +no }; return;
+    }
     case 'memberphoto': { const m = tgt(); need(canManage(v, m)); savePhoto(m, a.photo); return; }
     case 'delreq': { // President asks; an In-charge of that district (or admin) must approve
       const m = tgt(); need(isPres(v) && v.district === m.district && m.id !== v.id && m.status === 'approved');
@@ -175,7 +182,7 @@ function act(sess, a) {
       if (a.type === 'remove') need(v.admin); else need(m.delReq && canApproveRemoval(v, m));
       const by = m.delReq ? m.delReq.by : v.id;
       m.status = 'removed'; m.removed = { by, approvedBy: v.id, at: Date.now(), reason: m.delReq ? m.delReq.reason : clean(a.reason, 200) };
-      m.delReq = null; m.post = 'Member'; m.no = 0; m.head = null;
+      m.delReq = null; m.post = 'Member'; m.no = 0; m.head = null; m.state = null;
       for (const [k, s2] of Object.entries(S.sessions)) if (s2.member === m.id) delete S.sessions[k];
       return;
     }
