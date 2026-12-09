@@ -173,6 +173,9 @@ nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
 .mi:active,.mi.on{background:var(--redsoft)}.mi svg{width:22px;height:22px;color:var(--red);flex:none}.mi .badge{margin-left:auto}
 .msep{height:1px;background:var(--line);margin:6px 10px}
 @media(prefers-reduced-motion:no-preference){.drawer{animation:slin .2s ease}@keyframes slin{from{transform:translateX(40px);opacity:0}}}
+
+.spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--redsoft);border-top-color:var(--red);margin:0 auto;animation:spn .8s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}
+@media(max-width:380px){.row>.btn.grow{font-size:14px;padding:12px 4px;gap:4px}.row>.btn.grow svg{width:18px;height:18px}}
 </style>
 </head>
 <body>
@@ -189,6 +192,8 @@ const POSTS=[['Honorary President',1],['General Secretary',1],['Treasurer',1],['
 const SLOTS=POSTS.flatMap(([p,c])=>Array.from({length:c},(_,i)=>({p,no:c>1?i+1:0,label:p+(c>1?' '+(i+1):'')})));
 const STATE_SLOTS=[{p:'Honorary President',no:0},{p:'President',no:0},...SLOTS.filter(x=>x.p!=='Honorary President')].map(x=>({...x,label:'State '+x.p+(x.no?' '+x.no:'')}));
 const stateName=m=>m&&m.state?'State '+m.state.p+(m.state.no?' '+m.state.no:''):'';
+const FEE=110;
+const needsFee=v=>!v.admin&&v.status==='approved'&&!v.paid;
 const JOBS=['Reporter','Senior Reporter','Bureau Chief','Camera person','Anchor','Video editor','Stringer','Editor','Other'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
@@ -293,7 +298,7 @@ function idCard(m){
   <div><dt>Channel</dt><dd>${esc(m.org)||'—'}</dd></div><div><dt>District</dt><dd>${esc(m.district)||'—'}</dd></div>
   ${m.job?`<div><dt>Designation</dt><dd>${esc(m.job)}</dd></div>`:''}<div><dt>Mandal</dt><dd>${esc(m.area)||'—'}</dd></div>
   ${m.address?`<div class="w"><dt>Address</dt><dd>${esc(m.address)}</dd></div>`:''}</dl>
-  <div class="idc-foot"><span>${ok?(by?'Approved by '+esc(by.name):'Verified by APBJA')+(m.approvedAt?' · '+fdate(m.approvedAt):''):'Not yet approved'}</span><b>APBJA</b></div></div>`;
+  <div class="idc-foot"><span>${ok&&m.paid?'Fee paid · ':''}${ok?(by?'Approved by '+esc(by.name):'Verified by APBJA')+(m.approvedAt?' · '+fdate(m.approvedAt):''):'Not yet approved'}</span><b>APBJA</b></div></div>`;
 }
 
 /* ---------- screens ---------- */
@@ -335,8 +340,9 @@ function home(){
   const lead=leaders(v);
   return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button></div></div>
   <main style="padding-top:0"><div class="lift">${L?`<div class="stats"><button class="stat" data-act="tab" data-v="members"><b>${members.length}</b><span>${v.admin?'All members':'Members'}</span></button><button class="stat ${pend.length?'hot':''}" data-act="tab" data-v="members"><b>${pend.length}</b><span>To approve</span></button><button class="stat" data-act="tab" data-v="inbox"><b>${unread(v)}</b><span>Unread</span></button></div>`
-  :`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
+  :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>Pay ₹${FEE} membership fee</b><span class="mut" style="display:block">Pay once to get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
   <div style="margin-top:16px">
+  ${L&&needsFee(v)?`<button class="act alert" data-act="tab" data-v="idcard"><span class="ic">₹</span><span class="grow"><b>Pay ₹${FEE} membership fee</b><span class="mut">Pay once to get your membership card</span></span><span class="chev">›</span></button>`:''}
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
   ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
   ${pend.length?`<button class="act alert" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
@@ -444,6 +450,8 @@ function member(){
     ${v.admin?`<option value="President" ${cur==='President'?'selected':''}>District President${presOf(m.district)&&!isPres(m)?' — replaces '+esc(presOf(m.district).name):''}</option>`:''}
     ${SLOTS.map(s=>{const t=taken(s),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(s.label)}${t?' — replaces '+esc(t.name):''}</option>`}).join('')}</select>
     <button class="btn">Save designation</button></form>`:''}
+  ${v.admin&&!m.admin&&m.status==='approved'?`<h3>Membership fee</h3><div class="card row"><span class="grow">${m.paid?`<b style="color:#137a3f">✓ Paid ₹${m.paid.amount}</b><span class="mut" style="display:block">${m.paid.mode==='cash'?'Recorded by admin':m.paid.mode==='test'?'Test payment':'Online'} · ${fdate(m.paid.at)} · ${esc(m.paid.ref)}</span>`:`<b style="color:var(--red)">Not paid</b><span class="mut" style="display:block">Card is locked until the ₹${FEE} fee is paid</span>`}</span>
+    <button class="btn sm ${m.paid?'ghost':''}" data-act="markpaid" data-id="${m.id}" data-undo="${m.paid?1:''}">${m.paid?'Undo':'Mark paid (cash)'}</button></div>`:''}
   ${v.admin&&m.id!==v.id&&!m.admin?`<h3>State committee post</h3><form data-form="spost"><select name="key" aria-label="State committee post"><option value="none">No state post</option>${STATE_SLOTS.map(s=>{const h=approved().find(x=>x.state&&x.state.p===s.p&&x.state.no===s.no&&x.id!==m.id),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${m.state&&m.state.p===s.p&&m.state.no===s.no?'selected':''}>${esc(s.label)}${h?' — replaces '+esc(h.name):''}</option>`}).join('')}</select><button class="btn ghost">Save state post</button></form>`:''}
   ${v.admin&&m.id!==v.id?`<h3>Admin</h3><button class="btn ghost" data-act="mkhead" data-id="${m.id}" style="margin-top:0">${m.head?'Edit Head role':'Make this person a Head'}</button>
     <form data-form="editm" class="card" style="margin-top:12px"><b>Edit details</b>
@@ -513,7 +521,7 @@ function committees(){
   const v=me(),q=V.q.toLowerCase(),off=approved().filter(m=>!m.admin&&m.post!=='Member');
   const match=m=>!q||(m.name+' '+m.org+' '+m.phone+' '+m.district+' '+postName(m)).toLowerCase().includes(q);
   const hs=approved().filter(m=>m.head&&match(m)).sort((a,b)=>b.head.districts.length-a.head.districts.length);
-  const ds=DISTRICTS.map(d=>({d,list:off.filter(m=>m.district===d).sort((a,b)=>rank(a)-rank(b))})).filter(x=>x.list.length&&(!q||x.d.toLowerCase().includes(q)||x.list.some(match)));
+  const ds=(v.admin?DISTRICTS:v.head?scope(v):[v.district]).map(d=>({d,list:off.filter(m=>m.district===d).sort((a,b)=>rank(a)-rank(b))})).filter(x=>x.list.length&&(!q||x.d.toLowerCase().includes(q)||x.list.some(match)));
   const row=(m,head)=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><span class="mut" style="font-size:12.5px">${esc(head?m.head.title+(m.district?' · '+m.district:''):postName(m))}</span><b>${esc(m.name||'(name not added)')}</b><span class="mut">${[m.org&&esc(m.org),m.phone&&pt(m.phone)].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`;
   const L=isLeader(v);
   return bar(v.admin||v.head?'District committees':'My committee',v.admin?'All districts':v.head?'Your districts':v.district+' district and state',L)+`<main>
@@ -548,9 +556,37 @@ function newdm(){
   <div class="list">${ps.slice(0,60).map(m=>person(m,'','thread')).join('')||'<p class="mut">Nobody found.</p>'}</div></main>`;
 }
 function idcard(){
-  const v=me();
-  return bar('My membership card','Your APBJA membership',!isLeader(v)?false:true)+`<main style="background:var(--bg)">${idCard(v)}
-  <label class="btn ghost photo-pick" style="justify-content:center"><input type="file" accept="image/*" data-photo="me">${ic('camera')} ${v.photo?'Change my photo':'Add my photo'}<span class="ph" style="display:none"></span></label></main>`+(isLeader(v)?'':tabs());
+  const v=me(),L=isLeader(v);
+  if(needsFee(v))return payScreen();
+  return bar('My membership card','Your APBJA membership',L)+`<main style="background:var(--bg)">${V.justPaid?`<div class="card" style="border:2px solid #1f9d55;background:#f1faf4"><b style="color:#137a3f">✓ Payment successful</b><p class="mut" style="margin:4px 0 0">₹${v.paid.amount} received · Ref ${esc(v.paid.ref)} · ${fmt(v.paid.at)}</p></div>`:''}${idCard(v)}
+  <label class="btn ghost photo-pick" style="justify-content:center"><input type="file" accept="image/*" data-photo="me">${ic('camera')} ${v.photo?'Change my photo':'Add my photo'}<span class="ph" style="display:none"></span></label>
+  ${v.paid?`<button class="btn ghost" data-act="receipt">${ic('check')} Payment receipt</button>`:''}</main>`+(L?'':tabs());
+}
+function payScreen(){
+  const v=me(),L=isLeader(v),st=V.pay||'start';
+  if(st==='processing')return bar('Membership fee','Processing…',L)+`<main style="display:grid;place-items:center;min-height:60vh;text-align:center"><div><div class="spin"></div><h2 style="margin-top:18px">Processing payment…</h2><p class="mut">Please don't close the app.</p></div></main>`;
+  return bar('Membership fee','One-time payment to get your card',L)+`<main>
+  <div class="card" style="text-align:center;padding:22px 16px"><img src="${LOGO}" alt="" style="width:64px;height:64px;border-radius:50%"><h2 style="margin:12px 0 4px">APBJA membership</h2>
+  <p class="mut" style="margin:0">${esc(v.name)} · ${esc(v.district)}</p>
+  <div style="font:800 46px/1 var(--F);font-stretch:110%;margin:18px 0 4px">₹${FEE}</div><p class="mut" style="margin:0">Membership fee</p></div>
+  <div class="card"><b>After you pay you get</b><div class="mut" style="margin-top:6px;line-height:1.8">✓ Your verified APBJA membership card<br>✓ Your membership number<br>✓ A payment receipt</div></div>
+  <label class="f">Pay with</label>
+  ${[['upi','UPI (Google Pay, PhonePe, Paytm)'],['card','Debit / credit card'],['nb','Net banking']].map(([k,l])=>`<label class="opt ${ (V.pm||'upi')===k?'on':''}"><input type="radio" name="pm" value="${k}" data-pm ${(V.pm||'upi')===k?'checked':''}><span><b>${l}</b></span></label>`).join('')}
+  <div class="hint" style="margin-top:12px"><b>Test mode:</b> no money is taken yet. Tapping Pay marks the fee as paid so you can see how it works.</div>
+  <button class="btn" data-act="pay">Pay ₹${FEE}</button></main>`+(L?'':tabs());
+}
+function receipt(){
+  const v=me(),p=v.paid;if(!p)return idcard();
+  return bar('Payment receipt','APBJA membership fee')+`<main><div class="card" style="padding:20px 16px">
+  <div class="row"><img src="${LOGO}" alt="" style="width:52px;height:52px;border-radius:50%"><div class="grow"><b>${ASSOC}</b><div class="mut">Membership fee receipt</div></div></div>
+  <div style="text-align:center;margin:18px 0"><div style="width:56px;height:56px;border-radius:50%;background:#1f9d55;color:#fff;display:grid;place-items:center;margin:0 auto;font-size:28px">✓</div><div style="font:800 34px var(--F);margin-top:8px">₹${p.amount}</div><div class="mut">${p.mode==='cash'?'Paid in person':'Paid'}${p.mode==='test'?' (test payment)':''}</div></div>
+  <dl style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0;font-size:15px">
+  <dt class="mut">Name</dt><dd style="margin:0;font-weight:700">${esc(v.name)}</dd>
+  <dt class="mut">Membership no.</dt><dd style="margin:0;font-weight:700">APBJA-${esc(v.mid)}</dd>
+  <dt class="mut">District</dt><dd style="margin:0;font-weight:700">${esc(v.district)}</dd>
+  <dt class="mut">Reference</dt><dd style="margin:0;font-weight:700">${esc(p.ref)}</dd>
+  <dt class="mut">Date</dt><dd style="margin:0;font-weight:700">${fmt(p.at)}</dd></dl></div>
+  <button class="btn" data-act="tab" data-v="idcard">${ic('card')} View my membership card</button></main>`;
 }
 function meView(){
   const v=me();
@@ -642,7 +678,7 @@ function drawer(){
   ${it('tab','idcard','card','My membership card')}${it('tab','me','me','My profile')}
   <button class="mi" data-act="logout">${ic('out')}<span>Log out</span></button></nav></aside>`;
 }
-const SCREENS={approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+const SCREENS={receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -689,6 +725,9 @@ app.addEventListener('click',async e=>{
   else if(a==='compose'){const x=t.dataset.id&&S.posts.find(p=>p.id===t.dataset.id);V.draft=x?{id:x.id,title:x.title,body:x.body,yt:x.yt?'https://youtu.be/'+x.yt:'',media:x.media.map(u=>({url:u,kind:isVid(u)?'video':'image'}))}:{id:'',title:'',body:'',yt:'',media:[]};open('compose')}
   else if(a==='rmmedia'){V.draft.media.splice(+t.dataset.i,1);render(true)}
   else if(a==='delpost'){if(V.crp!==t.dataset.id){V.crp=t.dataset.id;toast('Tap Delete again to delete this news');setTimeout(()=>V.crp=null,4000);return}V.crp=null;if(await act({type:'delnews',id:t.dataset.id},'News deleted')){V.view=V.stack.pop()||'home';render()}}
+  else if(a==='pay'){V.pay='processing';render();await new Promise(r=>setTimeout(r,1600));const ok=await act({type:'pay',method:V.pm||'upi'});V.pay=null;if(ok){V.justPaid=true;V.view='receipt';V.stack=['idcard'];render();setTimeout(()=>V.justPaid=false,60000)}else render()}
+  else if(a==='receipt'){open('receipt')}
+  else if(a==='markpaid'){const m=Mb(t.dataset.id);if(await act({type:'markpaid',id:m.id,undo:!!t.dataset.undo},t.dataset.undo?'Payment removed':'✓ Fee marked as paid for '+m.name))render(true)}
   else if(a==='preset'){V.preset=t.dataset.k;open('headpick')}
   else if(a==='pickhead'){const r=ROLES.find(x=>x.k===V.preset),m=Mb(t.dataset.id);if(await act({type:'head',id:m.id,title:r.title,districts:r.districts,unique:true},'✓ '+m.name+' is now '+r.title)){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='mkhead'){V.sel=t.dataset.id;V.hd=null;V.ht=undefined;open('headedit')}
@@ -710,6 +749,7 @@ app.addEventListener('change',e=>{
   if(d.photo!==undefined&&el.files[0]){readPhoto(el.files[0],async url=>{V.photo=url;const ph=el.closest('label').querySelector('.ph');if(ph)ph.innerHTML='<img src="'+url+'" alt="">';
     if(d.photo==='me'&&await act({type:'photo',photo:url},'✓ Photo saved'))render(true);
     if(d.photo==='member'&&await act({type:'memberphoto',id:V.sel,photo:url},'✓ Photo saved'))render(true)});return}
+  if(d.pm!==undefined){V.pm=el.value;render(true);return}
   if(d.sm!==undefined){V.sm=el.value;render(true)}
   else if(d.sd){V.sd=el.checked?[...V.sd,d.sd]:V.sd.filter(x=>x!==d.sd);render(true)}
   else if(d.sp){V.sp=el.checked?[...V.sp,d.sp]:V.sp.filter(x=>x!==d.sp);render(true)}

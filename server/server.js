@@ -7,6 +7,7 @@ const PUB = path.join(__dirname, '..', 'public');
 const DBF = path.join(DATA, 'db.json'), PHOTOS = path.join(DATA, 'photos'), BACK = path.join(DATA, 'backups'), MEDIA = path.join(DATA, 'media');
 const { xlsx, pdf } = require('./export');
 const OTP = process.env.TEST_OTP || '1234';
+const FEE = 110; // membership fee in rupees
 const ADMIN_PHONE = process.env.ADMIN_PHONE || '9959959524';
 for (const d of [DATA, PHOTOS, BACK, MEDIA]) fs.mkdirSync(d, { recursive: true });
 
@@ -87,7 +88,7 @@ function givePost(m, key) {
 
 /* what one member may see */
 const PUBLIC = m => ({ ...m });
-const SLIM = m => ({ state:m.state||null, id:m.id, name:m.name, phone:m.phone, org:m.org, job:m.job, district:m.district, area:m.area, photo:m.photo, post:m.post, no:m.no, status:m.status, admin:m.admin, head:m.head, mid:m.mid, approvedAt:m.approvedAt, approvedBy:m.approvedBy, address:'', note:'' });
+const SLIM = m => ({ paid:null, state:m.state||null, id:m.id, name:m.name, phone:m.phone, org:m.org, job:m.job, district:m.district, area:m.area, photo:m.photo, post:m.post, no:m.no, status:m.status, admin:m.admin, head:m.head, mid:m.mid, approvedAt:m.approvedAt, approvedBy:m.approvedBy, address:'', note:'' });
 const OFFICE = m => ({ ...SLIM(m), address: m.address });
 const isOffice = m => m.post !== 'Member' || !!m.head || !!m.state || m.admin;
 function view(v) {
@@ -173,6 +174,14 @@ function act(sess, a) {
     }
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
+    case 'pay': { // TEST payment: no money is collected yet. Replace with a real gateway (e.g. Razorpay) before launch.
+      need(v.status === 'approved' && !v.paid);
+      v.paid = { amount: FEE, at: Date.now(), ref: 'TEST-' + crypto.randomBytes(4).toString('hex').toUpperCase(), mode: 'test' }; return;
+    }
+    case 'markpaid': { // admin records a fee paid by cash/UPI outside the app
+      need(v.admin); const m = tgt(); need(m.status === 'approved');
+      m.paid = a.undo ? null : { amount: FEE, at: Date.now(), ref: 'CASH-' + crypto.randomBytes(3).toString('hex').toUpperCase(), mode: 'cash', by: v.id }; return;
+    }
     case 'rmhead': { need(v.admin); tgt().head = null; return; }
     case 'statepost': { // State committee: admin only, any member from any district
       need(v.admin); const m = tgt(); need(!m.admin && m.status === 'approved');
@@ -269,13 +278,13 @@ http.createServer(async (req, res) => {
       const v = Mb(q.by); if (!v) { res.writeHead(403); return res.end(); }
       const list = approved().filter(m => q.ds.includes(m.district) && !m.admin).sort((a, b) => a.district.localeCompare(b.district) || rank(a) - rank(b) || a.name.localeCompare(b.name));
       const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
-      const head = ['S.No', 'Member ID', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Area', 'Address'];
-      const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address]);
+      const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Fee'];
+      const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address, m.paid ? 'Paid' : 'Not paid']);
       const title = 'APBJA members - ' + (q.ds.length === 1 ? q.ds[0] : q.ds.length === DISTRICTS.length ? 'all districts' : q.ds.length + ' districts');
       const sub = list.length + ' members - downloaded by ' + v.name + ' on ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
       const fname = decodeURIComponent(url.pathname.split('/')[4] || 'members.' + q.fmt).replace(/[^\w.-]/g, '');
-      const buf = q.fmt === 'pdf' ? pdf(title, sub, head, rows.map(r => r.map(String)), [28, 66, 124, 112, 88, 66, 74, 74, 150])
-        : xlsx(title, head, rows, [6, 13, 28, 26, 20, 13, 16, 18, 45]);
+      const buf = q.fmt === 'pdf' ? pdf(title, sub, head, rows.map(r => r.map(String)), [26, 64, 118, 106, 84, 64, 70, 70, 132, 48])
+        : xlsx(title, head, rows, [6, 15, 28, 26, 20, 13, 16, 18, 45, 10]);
       res.writeHead(200, { 'content-type': q.fmt === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="${fname}"`, 'cache-control': 'no-store' });
       return res.end(buf);
     }
