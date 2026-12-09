@@ -250,7 +250,9 @@ const wa=p=>'https://wa.me/91'+p;
 const pt=p=>p?`<span class="pt">${ic('phone')}${esc(ph5(p))}</span>`:'';
 const contactBtns=(m,v,big)=>{const dm=v&&m.id!==v.id&&dmPeople(v).some(x=>x.id===m.id);if(!big)return (m.phone?`<a class="ib call" href="tel:+91${esc(m.phone)}" aria-label="Call ${esc(m.name)}">${ic('phone')}</a><a class="ib wa" href="${wa(m.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(m.name)}">${ic('wa')}</a>`:'')+(dm?`<button class="ib" data-act="thread" data-id="${m.id}" aria-label="Message ${esc(m.name)} in the app">${ic('msg')}</button>`:'');
   return (m.phone?`<a class="btn grow ghost" href="tel:+91${esc(m.phone)}">${ic('phone')} Call</a><a class="btn grow wa" href="${wa(m.phone)}" target="_blank" rel="noopener">${ic('wa')} WhatsApp</a>`:'')+(dm?`<button class="btn grow" data-act="thread" data-id="${m.id}">${ic('msg')} Message</button>`:'')};
-const canApprove=(v,m)=>v.admin?(m.status==='pending'||m.status==='pending_admin'):(isPres(v)&&v.district===m.district&&m.status==='pending');
+const ESC=6*3600e3,waited=m=>Date.now()-(m.sentBackAt||m.registeredAt||0),overdue=m=>m.status==='pending'&&(!presOf(m.district)||waited(m)>ESC);
+const hrs=ms=>{const h=Math.floor(ms/3600e3),mi=Math.floor(ms%3600e3/60e3);return h?h+'h '+mi+'m':mi+'m'};
+const canApprove=(v,m)=>v.admin?(m.status==='pending_admin'||overdue(m)):(isPres(v)&&v.district===m.district&&m.status==='pending');
 const pendingFor=v=>S.members.filter(m=>(m.status==='pending'||m.status==='pending_admin')&&canApprove(v,m));
 function leaders(v){
   const out=new Map();
@@ -467,20 +469,32 @@ function member(){
 }
 function apCard(m,v){
   const pa=m.status==='pending_admin',pr=Mb(m.presApprovedBy),dp=presOf(m.district);
-  const stage=pa?`<span class="tag v" style="margin-bottom:8px">✓ Approved by President${pr?' '+esc(pr.name):''}</span>`:v.admin?`<span class="tag g" style="margin-bottom:8px">${dp?'Waiting for President '+esc(dp.name):'No President in '+esc(m.district)+' — you approve'}</span>`:'';
+  const sb=!v.admin&&m.sentBackAt?`<span class="tag" style="margin-bottom:8px">Sent back by admin · please decide</span>`:'';
+  const stage=sb||(pa?`<span class="tag v" style="margin-bottom:8px">✓ Approved by President${pr?' '+esc(pr.name):''}</span>`:v.admin?`<span class="tag g" style="margin-bottom:8px">${dp?'Waiting for President '+esc(dp.name):'No President in '+esc(m.district)+' — you approve'}</span>`:'');
   return `<div class="card" style="border:2px solid ${pa||!v.admin?'var(--red)':'var(--line)'}">${stage}<div class="row">${av(m)}<div class="grow"><b style="font-size:18px">${esc(m.name)}</b><div class="mut">${esc(m.job)} · ${esc(m.org)}</div></div></div>
     <p class="mut" style="margin:10px 0 0">${pt(m.phone)} · ${esc(m.district)} · ${esc(m.area)}<br>${esc(m.address)}</p>
     <div class="row" style="margin-top:12px"><button class="btn sm grow" data-act="approve" data-id="${m.id}" style="flex:2">${ic('check')} ${v.admin?(pa?'Final approve':'Approve'):'Approve'}</button><button class="btn sm ghost grow" data-act="reject" data-id="${m.id}">Reject</button></div>
-    ${!v.admin?'<p class="mut" style="margin:8px 0 0;font-size:13px">After you approve, the admin gives the final approval.</p>':''}</div>`;
+    ${!v.admin?`<p class="mut" style="margin:8px 0 0;font-size:13px">After you approve, the admin gives the final approval.${m.status==='pending'?' If you don’t decide within '+hrs(Math.max(0,ESC-waited(m)))+', it goes to the admin.':''}</p>`:''}</div>`;
 }
 function approvals(){
-  const v=me(),fin=S.members.filter(m=>m.status==='pending_admin'),wait=S.members.filter(m=>m.status==='pending');
-  return bar('Approvals',fin.length+' ready for you')+`<main>
+  const v=me(),fin=S.members.filter(m=>m.status==='pending_admin'),od=S.members.filter(overdue),wait=S.members.filter(m=>m.status==='pending'&&!overdue(m));
+  return bar('Approvals',(fin.length+od.length)+' need you')+`<main>
   <h3 style="margin-top:4px">Approved by President <small>${fin.length}</small></h3>
   ${fin.map(m=>apCard(m,v)).join('')||'<div class="card"><p class="mut" style="margin:0">Nothing waiting for your final approval.</p></div>'}
-  <h3>Waiting for District President <small>${wait.length}</small></h3>
-  <p class="mut">You can also approve these directly, for example when a district has no President yet.</p>
-  ${wait.map(m=>apCard(m,v)).join('')||'<div class="card"><p class="mut" style="margin:0">None.</p></div>'}</main>`;
+  <h3>President didn't approve <small>${od.length}</small></h3>
+  <p class="mut">Waiting more than 6 hours, or the district has no President. Talk to the President, then approve, decline or send it back.</p>
+  ${od.map(m=>odCard(m)).join('')||'<div class="card"><p class="mut" style="margin:0">None.</p></div>'}
+  <h3>With District President <small>${wait.length}</small></h3>
+  ${wait.length?`<div class="card list" style="padding:2px 14px">${wait.map(m=>{const p=presOf(m.district);return `<div class="it" style="cursor:default">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · President ${esc(p?p.name||p.phone:'')}</span><span class="mut" style="font-size:12.5px">${m.sentBackAt?'Sent back · ':''}comes to you in ${hrs(ESC-waited(m))}</span></span></div>`}).join('')}</div>`:'<div class="card"><p class="mut" style="margin:0">None.</p></div>'}</main>`;
+}
+function odCard(m){
+  const p=presOf(m.district);
+  return `<div class="card" style="border:2px solid var(--red)"><span class="tag" style="margin-bottom:8px">${p?`President didn't approve · waiting ${hrs(waited(m))}`:'No President in '+esc(m.district)}</span>${m.sentBackCount?` <span class="tag g">Sent back ${m.sentBackCount}×</span>`:''}
+    <div class="row">${av(m)}<div class="grow"><b style="font-size:18px">${esc(m.name)}</b><div class="mut">${esc(m.job)} · ${esc(m.org)}</div></div></div>
+    <p class="mut" style="margin:10px 0 0">${pt(m.phone)} · ${esc(m.district)} · ${esc(m.area)}<br>${esc(m.address)}</p>
+    ${p?`<div class="row" style="margin-top:12px;gap:8px;align-items:center"><span class="grow mut" style="font-size:14px">President <b style="color:var(--ink)">${esc(p.name||'')}</b><br>${pt(p.phone)}</span>${contactBtns(p,me(),false)}</div>`:''}
+    <div class="row" style="margin-top:12px;gap:8px"><button class="btn sm" data-act="approve" data-id="${m.id}" style="flex:1">${ic('check')} Approve</button><button class="btn sm ghost" data-act="reject" data-id="${m.id}" style="flex:1">Decline</button></div>
+    ${p?`<button class="btn ghost" data-act="sendback" data-id="${m.id}" style="margin-top:8px">${ic('send')} Send back to President</button>`:''}</div>`;
 }
 function removals(){
   const v=me(),l=removalsFor(v);
@@ -740,6 +754,7 @@ app.addEventListener('click',async e=>{
   else if(a==='pay'){V.pay='processing';render();await new Promise(r=>setTimeout(r,1600));const ok=await act({type:'pay',method:V.pm||'upi'});V.pay=null;if(ok){V.justPaid=true;V.view='receipt';V.stack=['idcard'];render();setTimeout(()=>V.justPaid=false,60000)}else render()}
   else if(a==='receipt'){open('receipt')}
   else if(a==='markpaid'){const m=Mb(t.dataset.id);if(await act({type:'markpaid',id:m.id,undo:!!t.dataset.undo},t.dataset.undo?'Payment removed':'✓ Fee marked as paid for '+m.name))render(true)}
+  else if(a==='sendback'){const m=Mb(t.dataset.id),p=presOf(m.district);if(await act({type:'sendback',id:m.id},'Sent back to '+(p&&p.name||'the President')+' — they have 6 hours'))render(true)}
   else if(a==='preset'){V.preset=t.dataset.k;open('headpick')}
   else if(a==='pickhead'){const r=ROLES.find(x=>x.k===V.preset),m=Mb(t.dataset.id);if(await act({type:'head',id:m.id,title:r.title,districts:r.districts,unique:true},'✓ '+m.name+' is now '+r.title)){V.view=V.stack.pop();V.q='';render()}}
   else if(a==='mkhead'){V.sel=t.dataset.id;V.hd=null;V.ht=undefined;open('headedit')}

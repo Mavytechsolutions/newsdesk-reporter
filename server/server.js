@@ -47,6 +47,19 @@ function save() {
     fs.readdirSync(BACK).sort().slice(0, -30).forEach(f => fs.unlinkSync(path.join(BACK, f))); } catch {} }
 }
 load();
+function escalationCheck() {
+  let changed = false;
+  S.members.filter(m => escalated(m) && !m.escalatedAt).forEach(m => {
+    m.escalatedAt = Date.now(); changed = true;
+    const p = presOf(m.district), admins = S.members.filter(x => x.admin).map(x => x.id);
+    S.msgs.push({ id: 'n' + Date.now() + crypto.randomBytes(2).toString('hex'), kind: 'notice', from: admins[0], to: admins, label: 'Approval overdue',
+      title: 'President did not approve: ' + m.name,
+      body: p ? `${m.district} President ${p.name || p.phone} has not approved ${m.name} (${m.phone}) for 6 hours. Open Approvals to approve, decline or send it back to the President.`
+              : `${m.district} has no President, so ${m.name} (${m.phone}) is waiting for your approval. Open Approvals.`, ts: Date.now(), read: [] });
+  });
+  if (changed) save();
+}
+setInterval(escalationCheck, 5 * 60 * 1000); setTimeout(escalationCheck, 5000);
 
 /* ---------- rules (same as the app) ---------- */
 const Mb = id => S.members.find(m => m.id === id);
@@ -58,6 +71,9 @@ const scope = v => v.admin ? DISTRICTS : [...new Set([...(v.head ? v.head.distri
 const rank = m => m.post === 'President' ? 0 : m.post === 'Member' ? 99 : 1 + SLOTS.findIndex(s => s.p === m.post && s.no === m.no);
 const canManage = (v, m) => v.admin || (isPres(v) && v.district === m.district && m.id !== v.id && !m.admin);
 const canApproveRemoval = (v, m) => v.admin || (!!v.head && v.head.districts.includes(m.district) && !(m.delReq && m.delReq.by === v.id));
+const ESCALATE_MS = 6 * 3600 * 1000; // President has 6 hours, then it goes to the admin
+const waitedSince = m => m.sentBackAt || m.registeredAt || 0;
+const escalated = m => m.status === 'pending' && (!presOf(m.district) || Date.now() - waitedSince(m) > ESCALATE_MS);
 const canApprove = (v, m) => v.admin || (isPres(v) && v.district === m.district);
 function leaders(v) {
   if (v.admin) return [];
@@ -135,7 +151,7 @@ function act(sess, a) {
       if (v) { Object.assign(v, vals); if (!v.district && DISTRICTS.includes(a.district)) v.district = a.district; if (a.photo) savePhoto(v, a.photo); return; }
       if (!DISTRICTS.includes(a.district)) throw new Error('Choose a district');
       if (S.members.some(m => m.phone === sess.phone)) throw new Error('This number is already registered');
-      const m = blank({ id: 'm' + (S.seq++), phone: sess.phone, district: a.district, status: 'pending', ...vals });
+      const m = blank({ id: 'm' + (S.seq++), phone: sess.phone, district: a.district, status: 'pending', registeredAt: Date.now(), ...vals });
       if (a.photo) savePhoto(m, a.photo);
       S.members.push(m); sess.member = m.id; return;
     }
@@ -151,10 +167,10 @@ function act(sess, a) {
     case 'approve': { // step 1: district President; step 2 (final): admin
       const m = tgt();
       if (m.status === 'pending' && isPres(v) && !v.admin && v.district === m.district) { m.status = 'pending_admin'; m.presApprovedBy = v.id; m.presApprovedAt = Date.now(); return; }
-      need(v.admin && (m.status === 'pending' || m.status === 'pending_admin'));
+      need(v.admin && (m.status === 'pending_admin' || escalated(m)));
       m.status = 'approved'; m.mid = m.mid || nextMid(); m.approvedAt = Date.now(); m.approvedBy = v.id; m.post = 'Member'; m.no = 0; return;
     }
-    case 'reject': { const m = tgt(); need((m.status === 'pending' && canApprove(v, m)) || (m.status === 'pending_admin' && v.admin)); m.status = 'rejected'; m.rejectedBy = v.id; return; }
+    case 'reject': { const m = tgt(); need((m.status === 'pending' && (v.admin ? escalated(m) : canApprove(v, m))) || (m.status === 'pending_admin' && v.admin)); m.status = 'rejected'; m.rejectedBy = v.id; return; }
     case 'post': { const m = tgt(); need(canManage(v, m)); if (a.key === 'President') need(v.admin); givePost(m, a.key); return; }
     case 'setpres': {
       need(v.admin); const p = clean(a.phone, 10); if (!phoneOk(p)) throw new Error('Enter a 10-digit mobile number'); if (!DISTRICTS.includes(a.district)) throw new Error('Unknown district');
@@ -174,6 +190,14 @@ function act(sess, a) {
     }
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
+    case 'sendback': { // admin sends an overdue signup back to the district President
+      need(v.admin); const m = tgt(); need(m.status === 'pending' && escalated(m));
+      const p = presOf(m.district); if (!p) throw new Error('This district has no President yet. Set one first, or approve it yourself.');
+      m.sentBackAt = Date.now(); m.sentBackCount = (m.sentBackCount || 0) + 1; m.escalatedAt = null;
+      S.msgs.push({ id: 'n' + Date.now() + crypto.randomBytes(2).toString('hex'), kind: 'notice', from: v.id, to: [p.id], label: 'Approval reminder',
+        title: 'Please review: ' + m.name, body: `The admin sent ${m.name}'s membership application (${m.phone}, ${m.district}) back to you. Please approve or reject it from My team within 6 hours.`, ts: Date.now(), read: [] });
+      return;
+    }
     case 'pay': { // TEST payment: no money is collected yet. Replace with a real gateway (e.g. Razorpay) before launch.
       need(v.status === 'approved' && !v.paid);
       v.paid = { amount: FEE, at: Date.now(), ref: 'TEST-' + crypto.randomBytes(4).toString('hex').toUpperCase(), mode: 'test' }; return;
