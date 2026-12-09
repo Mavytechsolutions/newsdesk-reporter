@@ -10,7 +10,7 @@ const OTP = process.env.TEST_OTP || '1234';
 const ADMIN_PHONE = process.env.ADMIN_PHONE || '9959959524';
 for (const d of [DATA, PHOTOS, BACK]) fs.mkdirSync(d, { recursive: true });
 
-const DISTRICTS = ['Alluri Sitharama Raju','Anakapalli','Anantapuramu','Annamayya','Bapatla','Chittoor','East Godavari','Eluru','Guntur','Kakinada','Konaseema','Krishna','Kurnool','Nandyal','Nellore','NTR','Palnadu','Parvathipuram Manyam','Prakasam','Srikakulam','Sri Sathya Sai','Tirupati','Visakhapatnam','Vizianagaram','West Godavari','YSR Kadapa'];
+const DISTRICTS = ['Alluri Sitharama Raju', 'Anakapalli', 'Anantapuramu', 'Annamayya', 'Bapatla', 'Chittoor', 'East Godavari', 'Eluru', 'Guntur', 'Kakinada', 'Konaseema', 'Krishna', 'Kurnool', 'Markapuram', 'NTR', 'Nandyal', 'Nellore', 'Palnadu', 'Parvathipuram Manyam', 'Polavaram', 'Prakasam', 'Sri Sathya Sai', 'Srikakulam', 'Tirupati', 'Visakhapatnam', 'Vizianagaram', 'West Godavari', 'YSR Kadapa'];
 const POSTS = [['Honorary President',1],['General Secretary',1],['Treasurer',1],['Publicity Secretary',1],['Vice President',3],['Joint Secretary',3],['Executive Committee Member',8]];
 const SLOTS = POSTS.flatMap(([p,c]) => Array.from({length:c}, (_,i) => ({p, no: c>1 ? i+1 : 0})));
 
