@@ -147,8 +147,13 @@ function act(sess, a) {
   }
   need(v.status === 'approved');
   switch (a.type) {
-    case 'approve': { const m = tgt(); need(m.status === 'pending' && canApprove(v, m)); m.status = 'approved'; m.mid = m.mid || nextMid(); m.approvedAt = Date.now(); m.approvedBy = v.id; m.post = 'Member'; m.no = 0; return; }
-    case 'reject': { const m = tgt(); need(m.status === 'pending' && canApprove(v, m)); m.status = 'rejected'; return; }
+    case 'approve': { // step 1: district President; step 2 (final): admin
+      const m = tgt();
+      if (m.status === 'pending' && isPres(v) && !v.admin && v.district === m.district) { m.status = 'pending_admin'; m.presApprovedBy = v.id; m.presApprovedAt = Date.now(); return; }
+      need(v.admin && (m.status === 'pending' || m.status === 'pending_admin'));
+      m.status = 'approved'; m.mid = m.mid || nextMid(); m.approvedAt = Date.now(); m.approvedBy = v.id; m.post = 'Member'; m.no = 0; return;
+    }
+    case 'reject': { const m = tgt(); need((m.status === 'pending' && canApprove(v, m)) || (m.status === 'pending_admin' && v.admin)); m.status = 'rejected'; m.rejectedBy = v.id; return; }
     case 'post': { const m = tgt(); need(canManage(v, m)); if (a.key === 'President') need(v.admin); givePost(m, a.key); return; }
     case 'setpres': {
       need(v.admin); const p = clean(a.phone, 10); if (!phoneOk(p)) throw new Error('Enter a 10-digit mobile number'); if (!DISTRICTS.includes(a.district)) throw new Error('Unknown district');

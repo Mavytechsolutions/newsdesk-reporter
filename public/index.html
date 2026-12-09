@@ -161,6 +161,18 @@ nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
 .addm{display:flex;align-items:center;justify-content:center;gap:8px;border:2px dashed var(--line);border-radius:14px;padding:16px;color:var(--mut);font-weight:700;cursor:pointer;margin-top:6px}
 .addm input{display:none}.addm svg{width:22px;height:22px;flex:none}
 .article .nmedia{border-radius:14px;margin:12px 0}.article .nmedia img{margin:0;border-radius:0}
+
+.menub{width:44px;height:44px;border-radius:12px;border:0;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;position:relative;z-index:1}
+.menub svg{width:24px;height:24px}
+.scrim{position:fixed;inset:0;background:rgba(10,10,12,.45);z-index:20}
+.drawer{position:fixed;top:0;bottom:0;right:max(0px,calc(50vw - 220px));width:min(320px,84vw);background:var(--card);z-index:21;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(0,0,0,.25);border-left:env(safe-area-inset-right,0px) solid var(--card)}
+.drawer .dh{background:linear-gradient(160deg,#d6001c,#a30016);color:#fff;padding:calc(18px + env(safe-area-inset-top,0px)) 16px 16px;display:flex;gap:12px;align-items:center}
+.drawer .dh img{width:48px;height:48px;border-radius:50%;background:#fff;flex:none}.drawer .dh b{display:block;font-size:16px;line-height:1.2}.drawer .dh span{font-size:13px;opacity:.9}
+.drawer nav{flex:1;overflow-y:auto;padding:8px 8px calc(12px + env(safe-area-inset-bottom,0px))}
+.mi{display:flex;gap:14px;align-items:center;width:100%;border:0;background:none;color:var(--ink);font:600 16px var(--F);padding:12px 10px;border-radius:12px;cursor:pointer;text-align:left;min-height:50px}
+.mi:active,.mi.on{background:var(--redsoft)}.mi svg{width:22px;height:22px;color:var(--red);flex:none}.mi .badge{margin-left:auto}
+.msep{height:1px;background:var(--line);margin:6px 10px}
+@media(prefers-reduced-motion:no-preference){.drawer{animation:slin .2s ease}@keyframes slin{from{transform:translateX(40px);opacity:0}}}
 </style>
 </head>
 <body>
@@ -233,8 +245,8 @@ const wa=p=>'https://wa.me/91'+p;
 const pt=p=>p?`<span class="pt">${ic('phone')}${esc(ph5(p))}</span>`:'';
 const contactBtns=(m,v,big)=>{const dm=v&&m.id!==v.id&&dmPeople(v).some(x=>x.id===m.id);if(!big)return (m.phone?`<a class="ib call" href="tel:+91${esc(m.phone)}" aria-label="Call ${esc(m.name)}">${ic('phone')}</a><a class="ib wa" href="${wa(m.phone)}" target="_blank" rel="noopener" aria-label="WhatsApp ${esc(m.name)}">${ic('wa')}</a>`:'')+(dm?`<button class="ib" data-act="thread" data-id="${m.id}" aria-label="Message ${esc(m.name)} in the app">${ic('msg')}</button>`:'');
   return (m.phone?`<a class="btn grow ghost" href="tel:+91${esc(m.phone)}">${ic('phone')} Call</a><a class="btn grow wa" href="${wa(m.phone)}" target="_blank" rel="noopener">${ic('wa')} WhatsApp</a>`:'')+(dm?`<button class="btn grow" data-act="thread" data-id="${m.id}">${ic('msg')} Message</button>`:'')};
-const canApprove=(v,m)=>v.admin||(isPres(v)&&v.district===m.district);
-const pendingFor=v=>S.members.filter(m=>m.status==='pending'&&canApprove(v,m));
+const canApprove=(v,m)=>v.admin?(m.status==='pending'||m.status==='pending_admin'):(isPres(v)&&v.district===m.district&&m.status==='pending');
+const pendingFor=v=>S.members.filter(m=>(m.status==='pending'||m.status==='pending_admin')&&canApprove(v,m));
 function leaders(v){
   const out=new Map();
   approved().filter(x=>x.admin&&x.id!==v.id).forEach(x=>out.set(x.id,x));
@@ -262,9 +274,9 @@ function givePost(m,key){
 }
 
 /* ---------- icons ---------- */
-const IC={playf:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',plus:'<path d="M12 5v14M5 12h14"/>',news:'<path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',wa:'<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1z"/><path d="M9 8.6c.2-.4.5-.5.8-.5h.5l.9 2-.6.8c.5 1 1.3 1.8 2.3 2.3l.8-.6 2 .9v.5c0 .3-.1.6-.5.8-.5.3-1.4.4-2.6-.2a8 8 0 01-3.4-3.4c-.6-1.2-.5-2.1-.2-2.6z"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',inbox:'<path d="M4 5h16v14H4zM4 13h5l1 2h4l1-2h5"/>',send:'<path d="M3 11l18-8-8 18-2-8z"/>',team:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3.5-6 7-6s7 2 7 6M15 14c3 0 6 1.5 6 5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>',map:'<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
+const IC={menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',playf:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',plus:'<path d="M12 5v14M5 12h14"/>',news:'<path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',wa:'<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1z"/><path d="M9 8.6c.2-.4.5-.5.8-.5h.5l.9 2-.6.8c.5 1 1.3 1.8 2.3 2.3l.8-.6 2 .9v.5c0 .3-.1.6-.5.8-.5.3-1.4.4-2.6-.2a8 8 0 01-3.4-3.4c-.6-1.2-.5-2.1-.2-2.6z"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',inbox:'<path d="M4 5h16v14H4zM4 13h5l1 2h4l1-2h5"/>',send:'<path d="M3 11l18-8-8 18-2-8z"/>',team:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3.5-6 7-6s7 2 7 6M15 14c3 0 6 1.5 6 5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>',map:'<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
 const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${IC[k]}</svg>`;
-const bar=(t,s,back=true)=>`<header class="bar">${back?'<button class="back" data-act="back" aria-label="Back">‹</button>':`<img class="logo" src="${LOGO}" alt="">`}<div><h1>${esc(t)}</h1>${s?`<small>${esc(s)}</small>`:''}</div></header>`;
+const bar=(t,s,back=true)=>`<header class="bar">${back?'<button class="back" data-act="back" aria-label="Back">‹</button>':`<img class="logo" src="${LOGO}" alt="">`}<div class="grow"><h1>${esc(t)}</h1>${s?`<small>${esc(s)}</small>`:''}</div>${!back&&V.me&&me()&&me().status==='approved'?`<button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button>`:''}</header>`;
 function tabs(){
   const v=me(),u=unread(v),pc=pendingFor(v).length,L=isLeader(v);
   const T=L?[['home','Home','home'],['inbox','Inbox','inbox'],['send','Send','send'],['members',v.admin||v.head?'Districts':'My team','team'],['me','Me','me']]:[['home','Home','home'],['inbox','Inbox','inbox'],['committees','Committee','team'],['idcard','Card','card'],['me','Me','me']];
@@ -276,7 +288,7 @@ function idCard(m){
   const ok=m.status==='approved',by=Mb(m.approvedBy);
   return `<div class="idc"><div class="idc-top"><img src="${LOGO}" alt=""><div><b>${ASSOC}</b><span>Membership card</span></div></div>
   <div class="idc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):postName(m))}</div>
-  ${ok?'<span class="ver"><i>✓</i>Verified member</span>':'<span class="ver pend"><i>…</i>Waiting for approval</span>'}</div></div>
+  ${ok?'<span class="ver"><i>✓</i>Verified member</span>':`<span class="ver pend"><i>…</i>${m.status==='pending_admin'?'Waiting for admin approval':'Waiting for approval'}</span>`}</div></div>
   <dl><div><dt>Membership no.</dt><dd>${m.mid?'APBJA-'+esc(m.mid):'—'}</dd></div><div><dt>Mobile</dt><dd>${esc(ph5(m.phone))||'—'}</dd></div>
   <div><dt>Channel</dt><dd>${esc(m.org)||'—'}</dd></div><div><dt>District</dt><dd>${esc(m.district)||'—'}</dd></div>
   ${m.job?`<div><dt>Designation</dt><dd>${esc(m.job)}</dd></div>`:''}<div><dt>Mandal</dt><dd>${esc(m.area)||'—'}</dd></div>
@@ -313,7 +325,7 @@ function register(){
 function waiting(){
   const m=me(),rem=m.status==='removed',rej=m.status==='rejected'||rem,p=presOf(m.district);
   return bar('APBJA','Member app',false)+`<main><h2>${rem?'Membership removed':rej?'Profile not approved':'Sent for approval'}</h2>
-  <p>${rem?'Your membership has been removed by the association. Please contact your district President.':rej?'Your district President did not approve this profile. Please contact them.':`Your profile has gone to the ${esc(m.district)} district President${p?' <b>'+esc(p.name)+'</b>':''}. You can use the app as soon as it is approved.`}</p>
+  <p>${rem?'Your membership has been removed by the association. Please contact your district President.':rej?'Your district President did not approve this profile. Please contact them.':m.status==='pending_admin'?`Your district President approved you. Now waiting for the <b>admin's final approval</b>. You can use the app as soon as it is done.`:`Step 1 of 2: your profile has gone to the ${esc(m.district)} district President${p?' <b>'+esc(p.name)+'</b>':''}. After that, the admin gives the final approval.`}</p>
   ${idCard(m)}<button class="btn ghost" data-act="logout">Log out</button></main>`;
 }
 function home(){
@@ -321,24 +333,16 @@ function home(){
   const members=approved().filter(m=>sc.includes(m.district)&&m.id!==v.id);
   const sent=S.msgs.filter(x=>x.kind==='notice'&&x.from===v.id).length;
   const lead=leaders(v);
-  return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><img class="logo" src="${LOGO}" alt="APBJA"></div></div>
+  return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button></div></div>
   <main style="padding-top:0"><div class="lift">${L?`<div class="stats"><button class="stat" data-act="tab" data-v="members"><b>${members.length}</b><span>${v.admin?'All members':'Members'}</span></button><button class="stat ${pend.length?'hot':''}" data-act="tab" data-v="members"><b>${pend.length}</b><span>To approve</span></button><button class="stat" data-act="tab" data-v="inbox"><b>${unread(v)}</b><span>Unread</span></button></div>`
   :`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
   <div style="margin-top:16px">
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
   ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
-  ${pend.length?`<button class="act alert" data-act="tab" data-v="members"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
+  ${pend.length?`<button class="act alert" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
   ${S.posts.length||v.admin?`<div class="sec" style="display:flex;justify-content:space-between;align-items:center">LATEST NEWS ${S.posts.length?`<a href="#" data-act="open" data-v="news" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>
   ${v.admin?`<button class="btn ghost" data-act="compose" style="margin:0 0 12px">${ic('plus')} Post news</button>`:''}
   ${S.posts.slice(0,1).map(x=>newsCard(x)).join('')}${S.posts.slice(1,4).map(x=>newsCard(x,true)).join('')}`:''}
-  <div class="sec">QUICK ACTIONS</div><div class="grid2">
-  ${L?`<button class="tile" data-act="tab" data-v="send"><span class="ic">${ic('send')}</span><span><b>Send message</b><span class="mut" style="display:block;margin-top:3px">${v.admin||v.head?'Districts, Presidents or people':'Your team or chosen people'}</span></span></button>
-  <button class="tile" data-act="tab" data-v="members"><span class="ic">${ic('team')}</span><span><b>${v.admin||v.head?'Districts':'My team'}</b><span class="mut" style="display:block;margin-top:3px">${v.admin?'Presidents, designations':'Approve and give posts'}</span></span></button>
-  ${v.admin?`<button class="tile" data-act="open" data-v="statecom"><span class="ic">${ic('star')}</span><span><b>State committee</b><span class="mut" style="display:block;margin-top:3px">Pick state office-bearers</span></span></button><button class="tile" data-act="open" data-v="heads"><span class="ic">${ic('check')}</span><span><b>Heads and In-charges</b><span class="mut" style="display:block;margin-top:3px">Choose who leads</span></span></button>`:''}`:''}
-  <button class="tile" data-act="${L?'open':'tab'}" data-v="committees"><span class="ic">${ic('team')}</span><span><b>${v.admin||v.head?'Committees':'My committee'}</b><span class="mut" style="display:block;margin-top:3px">${v.admin?'Every district’s office-bearers':v.head?'Your districts’ office-bearers':'Your district and state'}</span></span></button>
-  ${L?`<button class="tile" data-act="tab" data-v="idcard"><span class="ic">${ic('card')}</span><span><b>My membership card</b><span class="mut" style="display:block;margin-top:3px">APBJA-${esc(v.mid)}</span></span></button>`:''}
-  ${!L?`<button class="tile" data-act="tab" data-v="inbox"><span class="ic">${ic('inbox')}</span><span><b>Notices</b><span class="mut" style="display:block;margin-top:3px">${unread(v)?unread(v)+' unread':'All messages'}</span></span></button>`:''}
-  </div>
   </div>
   ${lead.length?`<div class="sec">MY LEADERS</div><div class="card list" style="padding:2px 12px">${lead.map(x=>`<div class="it" style="cursor:default">${av(x,'sm')}<span class="tx"><b>${esc(x.name||'+91 '+ph5(x.phone))}</b><span class="mut">${esc(role(x))}</span>${x.phone?`<span class="mut">${pt(x.phone)}</span>`:''}</span><span class="row" style="gap:6px;flex:none">${contactBtns(x,v,false)}</span></div>`).join('')}</div>`:''}
   <div class="sec" style="display:flex;justify-content:space-between">LATEST NOTICES ${ns.length?`<a href="#" data-act="tab" data-v="inbox" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>${ns.length?ns.slice(0,3).map(noticeCard).join(''):'<p class="mut">No notices yet.</p>'}
@@ -408,13 +412,12 @@ function members(){
   ${q?'':`<div class="card" style="margin-top:12px"><b>Download members list</b><p class="mut" style="margin:2px 0 10px">${v.admin?'Every district':'All your districts'} in one file</p><div class="row"><button class="btn sm" data-act="export" data-fmt="xlsx" data-d="" style="flex:1;background:#1d6f42">${ic('dl')} Excel</button><button class="btn sm" data-act="export" data-fmt="pdf" data-d="" style="flex:1">${ic('dl')} PDF</button></div></div>`}</main>`+tabs();
 }
 function district(own){
-  const v=me(),d=V.d,p=presOf(d),ms=approved().filter(m=>m.district===d),pend=S.members.filter(m=>m.status==='pending'&&m.district===d&&canApprove(v,m));
+  const v=me(),d=V.d,p=presOf(d),ms=approved().filter(m=>m.district===d),pend=S.members.filter(m=>m.district===d&&canApprove(v,m)).sort((a,b)=>(b.status==='pending_admin')-(a.status==='pending_admin'));
   const q=V.q.toLowerCase(),plain=ms.filter(m=>m.post==='Member'&&(!q||(m.name+' '+m.org+' '+m.phone+' '+m.area).toLowerCase().includes(q)));
   const mgr=v.admin||(isPres(v)&&v.district===d);
   return bar(own?'My team':d,(own?d+' · ':'')+ms.length+(ms.length===1?' member':' members'),!own)+`<main>
-  ${pend.length?`<h3 style="margin-top:4px">Waiting for approval <small>${pend.length}</small></h3>`+pend.map(m=>`<div class="card" style="border:2px solid var(--red)"><div class="row">${av(m)}<div class="grow"><b style="font-size:18px">${esc(m.name)}</b><div class="mut">${esc(m.job)} · ${esc(m.org)}</div></div></div>
-    <p class="mut" style="margin:10px 0 0">${pt(m.phone)} · ${esc(m.area)}<br>${esc(m.address)}</p>
-    <div class="row" style="margin-top:12px"><button class="btn sm grow" data-act="approve" data-id="${m.id}" style="flex:2">${ic('check')} Approve</button><button class="btn sm ghost grow" data-act="reject" data-id="${m.id}">Reject</button></div></div>`).join(''):''}
+  ${pend.length?`<h3 style="margin-top:4px">Waiting for approval <small>${pend.length}</small></h3>`+pend.map(m=>apCard(m,v)).join(''):''}
+  ${isPres(v)&&!v.admin&&v.district===d&&S.members.some(m=>m.district===d&&m.status==='pending_admin')?`<h3>Sent to admin <small>waiting for final approval</small></h3><div class="card list" style="padding:2px 14px">${S.members.filter(m=>m.district===d&&m.status==='pending_admin').map(m=>`<div class="it" style="cursor:default">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.org)} · you approved ${m.presApprovedAt?fdate(m.presApprovedAt):''}</span></span><span class="tag g">With admin</span></div>`).join('')}</div>`:''}
   <h3 style="${pend.length?'':'margin-top:4px'}">District President</h3>
   <div class="card">${p?`<div class="row">${av(p)}<div class="grow"><b>${esc(p.name||'(name not added yet)')}</b><div class="mut">${pt(p.phone)}${p.org?' · '+esc(p.org):''}</div></div></div>`:`<p class="mut" style="margin:0">No President yet. New members of ${esc(d)} need a President to approve them.</p>`}
   ${v.admin?`<form data-form="setpres" style="margin-top:10px"><label class="f" for="pp">${p?'Change President — mobile number':'Make President — mobile number'}</label><div class="row"><input id="pp" name="ph" inputmode="numeric" maxlength="10" placeholder="10-digit number" required><button class="btn sm">Set</button></div><p class="mut" style="margin:6px 0 0">Works for anyone. If the number is new, they add their details at first login.</p></form>`:''}</div>
@@ -453,6 +456,23 @@ function member(){
     <button class="btn danger" data-act="remove" data-id="${m.id}" style="color:var(--red)">${ic('trash')} Remove this member</button>`:''}
   ${isPres(v)&&!v.admin&&mg&&!m.delReq?`<h3>Remove member</h3><form data-form="delreq" class="card"><p class="mut" style="margin-top:0">The In-charge for ${esc(m.district)} must approve before the member is removed.</p>
     <label class="f" for="dr">Reason</label><input id="dr" name="reason" placeholder="e.g. Left the profession" required><button class="btn danger">${ic('trash')} Ask to remove</button></form>`:''}</main>`;
+}
+function apCard(m,v){
+  const pa=m.status==='pending_admin',pr=Mb(m.presApprovedBy),dp=presOf(m.district);
+  const stage=pa?`<span class="tag v" style="margin-bottom:8px">✓ Approved by President${pr?' '+esc(pr.name):''}</span>`:v.admin?`<span class="tag g" style="margin-bottom:8px">${dp?'Waiting for President '+esc(dp.name):'No President in '+esc(m.district)+' — you approve'}</span>`:'';
+  return `<div class="card" style="border:2px solid ${pa||!v.admin?'var(--red)':'var(--line)'}">${stage}<div class="row">${av(m)}<div class="grow"><b style="font-size:18px">${esc(m.name)}</b><div class="mut">${esc(m.job)} · ${esc(m.org)}</div></div></div>
+    <p class="mut" style="margin:10px 0 0">${pt(m.phone)} · ${esc(m.district)} · ${esc(m.area)}<br>${esc(m.address)}</p>
+    <div class="row" style="margin-top:12px"><button class="btn sm grow" data-act="approve" data-id="${m.id}" style="flex:2">${ic('check')} ${v.admin?(pa?'Final approve':'Approve'):'Approve'}</button><button class="btn sm ghost grow" data-act="reject" data-id="${m.id}">Reject</button></div>
+    ${!v.admin?'<p class="mut" style="margin:8px 0 0;font-size:13px">After you approve, the admin gives the final approval.</p>':''}</div>`;
+}
+function approvals(){
+  const v=me(),fin=S.members.filter(m=>m.status==='pending_admin'),wait=S.members.filter(m=>m.status==='pending');
+  return bar('Approvals',fin.length+' ready for you')+`<main>
+  <h3 style="margin-top:4px">Approved by President <small>${fin.length}</small></h3>
+  ${fin.map(m=>apCard(m,v)).join('')||'<div class="card"><p class="mut" style="margin:0">Nothing waiting for your final approval.</p></div>'}
+  <h3>Waiting for District President <small>${wait.length}</small></h3>
+  <p class="mut">You can also approve these directly, for example when a district has no President yet.</p>
+  ${wait.map(m=>apCard(m,v)).join('')||'<div class="card"><p class="mut" style="margin:0">None.</p></div>'}</main>`;
 }
 function removals(){
   const v=me(),l=removalsFor(v);
@@ -605,9 +625,26 @@ function uploadFile(blob,type,onp){return new Promise((ok,bad)=>{const x=new XML
   x.upload.onprogress=e=>{if(e.lengthComputable)onp(Math.round(e.loaded*100/e.total))};
   x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(j.url):bad(new Error(j.error||'Upload failed'))};x.onerror=()=>bad(new Error('Upload failed. Check internet.'));x.send(blob)})}
 function shrinkImage(file){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>ok({blob:b,preview:c.toDataURL('image/jpeg',.6)}),'image/jpeg',.85)};img.onerror=()=>ok(null);img.src=r.result};r.readAsDataURL(file)})}
-const SCREENS={news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+function drawer(){
+  const v=me();if(!v)return '';const L=isLeader(v),pc=pendingFor(v).length,u=unread(v);
+  const it=(act,view,icon,label,badge)=>`<button class="mi ${V.view===view?'on':''}" data-act="mgo" data-a="${act}" data-v="${view}">${ic(icon)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`;
+  return `<div class="scrim" data-act="menu-close"></div><aside class="drawer" role="dialog" aria-label="Menu"><div class="dh"><img src="${LOGO}" alt=""><div class="grow"><b>${esc(v.name)}</b><span>${esc(role(v))}</span></div><button class="menub" data-act="menu-close" aria-label="Close menu" style="font-size:26px">×</button></div><nav>
+  ${it('tab','home','home','Home')}${it('open','news','news','News')}${it('tab','inbox','inbox','Inbox',u)}
+  <div class="msep"></div>
+  ${L?it('tab','send','send','Send message'):''}
+  ${v.admin?it('open','approvals','check','Approvals',pc):isPres(v)?it('tab','members','check','Approvals',pc):''}
+  ${L?it('tab','members','team',v.admin||v.head?'Districts':'My team'):''}
+  ${v.admin?it('open','statecom','star','State committee'):''}
+  ${v.admin?it('open','heads','check','Heads and In-charges'):''}
+  ${it(L?'open':'tab','committees','team',v.admin||v.head?'Committees':'My committee')}
+  ${removalsFor(v).length?it('open','removals','trash','Removal requests',removalsFor(v).length):''}
+  <div class="msep"></div>
+  ${it('tab','idcard','card','My membership card')}${it('tab','me','me','My profile')}
+  <button class="mi" data-act="logout">${ic('out')}<span>Log out</span></button></nav></aside>`;
+}
+const SCREENS={approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
-function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]();window.scrollTo(0,keepScroll?y:0)}
+function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
 function tab(view){V.stack=[];V.view=view;V.q='';render()}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
@@ -623,10 +660,13 @@ window.appBack=()=>{const b=document.querySelector('header .back');if(b){b.click
 app.addEventListener('click',async e=>{
   const t=e.target.closest('[data-act]');if(!t||!t.dataset.act)return;const a=t.dataset.act,v=me();
   if(t.tagName==='A'&&t.getAttribute('href')==='#')e.preventDefault();
+  if(a==='menu'){V.menu=true;render(true);return}
+  if(a==='menu-close'){V.menu=false;render(true);return}
+  if(a==='mgo'){V.menu=false;if(t.dataset.a==='tab')tab(t.dataset.v);else{V.stack=['home'];V.view=t.dataset.v;V.q='';render()}return}
   if(a==='tab')tab(t.dataset.v);
   else if(a==='open')open(t.dataset.v);
   else if(a==='back'){if(['otp','register'].includes(V.view)&&!(v&&v.status==='approved')){V.view='login';return render()}V.view=V.stack.pop()||'home';V.q='';render()}
-  else if(a==='logout'){api('logout',{}).catch(()=>{});TOKEN='';try{localStorage.removeItem(TK)}catch(e){}setState(null);V.phone='';V.stack=[];V.view='login';render()}
+  else if(a==='logout'){V.menu=false;api('logout',{}).catch(()=>{});TOKEN='';try{localStorage.removeItem(TK)}catch(e){}setState(null);V.phone='';V.stack=[];V.view='login';render()}
   else if(a==='seg'){V.tab=t.dataset.t;render()}
   else if(a==='sdo'){V.sdo=t.dataset.t;render(true)}
   else if(a==='district'){V.d=t.dataset.d;open('district')}
@@ -634,7 +674,7 @@ app.addEventListener('click',async e=>{
   else if(a==='thread'){V.sel=t.dataset.id;if(V.view==='newdm'){V.view='thread';render()}else open('thread')}
   else if(a==='slot'){V.slot={p:t.dataset.p,no:+t.dataset.n};open('slotpick')}
   else if(a==='pickslot'){const m=Mb(t.dataset.id),key=V.slot.p+'|'+V.slot.no;if(await act({type:'post',id:m.id,key},'✓ '+m.name+' is now '+V.slot.p+(V.slot.no?' '+V.slot.no:''))){V.view=V.stack.pop();V.q='';render()}}
-  else if(a==='approve'){const m=Mb(t.dataset.id);if(await act({type:'approve',id:m.id})){toast('✓ '+m.name+' approved — membership no. APBJA-'+(Mb(m.id)||{}).mid);render(true)}}
+  else if(a==='approve'){const m=Mb(t.dataset.id);if(await act({type:'approve',id:m.id})){const n=Mb(m.id)||{};toast(n.status==='pending_admin'?'✓ '+m.name+' approved — sent to admin for final approval':'✓ '+m.name+' approved — membership no. APBJA-'+n.mid);render(true)}}
   else if(a==='reject'){const m=Mb(t.dataset.id);if(await act({type:'reject',id:m.id},m.name+' rejected'))render(true)}
   else if(a==='hdset'){V.hd=t.dataset.k==='rs'?[...RAYALASEEMA]:[];if(t.dataset.k==='rs'&&!V.ht)V.ht='Rayalaseema In-charge';render(true)}
   else if(a==='export'){if(busy)return;busy=true;toast('Preparing the file…');try{const j=await api('export',{fmt:t.dataset.fmt,district:t.dataset.d||''});location.href=j.url}catch(err){toast(err.message)}finally{busy=false}}
