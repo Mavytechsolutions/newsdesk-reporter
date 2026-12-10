@@ -8,6 +8,17 @@ const DBF = path.join(DATA, 'db.json'), PHOTOS = path.join(DATA, 'photos'), BACK
 const { xlsx, pdf } = require('./export');
 const OTP = process.env.TEST_OTP || '1234';
 const FEE = 110; // membership fee in rupees
+const BLOODS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+const dobOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && +d.slice(0, 4) > 1920 && new Date(d) < new Date();
+const extra = a => ({ ...(dobOk(a.dob) ? { dob: a.dob } : {}), ...(BLOODS.includes(a.blood) ? { blood: a.blood } : {}) });
+const yearNow = () => +new Date().toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' });
+const payYear = p => p ? (p.year || +new Date(p.at).toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' })) : 0;
+const paidNow = m => payYear(m.paid) >= yearNow();
+function recordPayment(m, p) { // membership valid till 31 December of the year paid
+  const y = yearNow(); p.year = y; p.validTill = y + '-12-31';
+  m.payments = m.payments && m.payments.length ? m.payments : (m.paid ? [m.paid] : []);
+  m.payments.push(p); m.paid = p;
+}
 const ADMIN_PHONE = process.env.ADMIN_PHONE || '9959959524';
 // Every number here is an admin. Add or remove numbers and push; the server applies it on restart.
 const ADMIN_PHONES = ['9959959524', '9494368838'];
@@ -157,7 +168,7 @@ function act(sess, a) {
   const tgt = () => { const m = Mb(a.id); if (!m) throw new Error('Member not found'); return m; };
   switch (a.type) {
     case 'register': {
-      const vals = { name: clean(a.name, 80), org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) };
+      const vals = { name: clean(a.name, 80), org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300), ...extra(a) };
       if (!vals.name) throw new Error('Name is needed');
       if (v) { Object.assign(v, vals); if (!v.district && DISTRICTS.includes(a.district)) v.district = a.district; if (a.photo) savePhoto(v, a.photo); return; }
       if (!DISTRICTS.includes(a.district)) throw new Error('Choose a district');
@@ -169,7 +180,7 @@ function act(sess, a) {
   }
   need(v);
   switch (a.type) {
-    case 'profile': Object.assign(v, { name: clean(a.name, 80) || v.name, org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) }); return;
+    case 'profile': Object.assign(v, { name: clean(a.name, 80) || v.name, org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) }, extra(a)); if (a.dob === '') delete v.dob; if (a.blood === '') delete v.blood; return;
     case 'photo': savePhoto(v, a.photo); return;
     case 'read': S.msgs.forEach(x => { if ((a.ids || []).includes(x.id) && x.to.includes(v.id) && !x.read.includes(v.id)) x.read.push(v.id); }); return;
   }
@@ -196,7 +207,7 @@ function act(sess, a) {
       const dup = p && S.members.find(x => x.phone === p && x.id !== m.id); if (dup) throw new Error('Number already used by ' + dup.name);
       if (!DISTRICTS.includes(a.district)) throw new Error('Unknown district');
       if (m.district !== a.district && m.post !== 'Member') { m.post = 'Member'; m.no = 0; }
-      Object.assign(m, { name: clean(a.name, 80), phone: p, org: clean(a.org, 80), district: a.district, area: clean(a.area, 80) });
+      Object.assign(m, { name: clean(a.name, 80), phone: p, org: clean(a.org, 80), district: a.district, area: clean(a.area, 80) }, extra(a));
       if (p && /mobile/i.test(m.note)) m.note = ''; return;
     }
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
@@ -210,12 +221,13 @@ function act(sess, a) {
       return;
     }
     case 'pay': { // TEST payment: no money is collected yet. Replace with a real gateway (e.g. Razorpay) before launch.
-      need(v.status === 'approved' && !v.paid);
-      v.paid = { amount: FEE, at: Date.now(), ref: 'TEST-' + crypto.randomBytes(4).toString('hex').toUpperCase(), mode: 'test' }; return;
+      need(v.status === 'approved' && !paidNow(v));
+      recordPayment(v, { amount: FEE, at: Date.now(), ref: 'TEST-' + crypto.randomBytes(4).toString('hex').toUpperCase(), mode: 'test' }); return;
     }
     case 'markpaid': { // admin records a fee paid by cash/UPI outside the app
       need(v.admin); const m = tgt(); need(m.status === 'approved');
-      m.paid = a.undo ? null : { amount: FEE, at: Date.now(), ref: 'CASH-' + crypto.randomBytes(3).toString('hex').toUpperCase(), mode: 'cash', by: v.id }; return;
+      if (a.undo) { if (paidNow(m)) { m.payments = (m.payments || [m.paid]).filter(p => p !== m.paid && p.ref !== m.paid.ref); m.paid = m.payments[m.payments.length - 1] || null; } return; }
+      need(!paidNow(m)); recordPayment(m, { amount: FEE, at: Date.now(), ref: 'CASH-' + crypto.randomBytes(3).toString('hex').toUpperCase(), mode: 'cash', by: v.id }); return;
     }
     case 'rmhead': { need(v.admin); tgt().head = null; return; }
     case 'statepost': { // State committee: admin only, any member from any district
@@ -314,29 +326,29 @@ http.createServer(async (req, res) => {
       const v = Mb(q.by); if (!v) { res.writeHead(403); return res.end(); }
       if (q.kind === 'payments') { // every successful membership-fee payment, with member details
         if (!v.admin) { res.writeHead(403); return res.end(); }
-        const paid = S.members.filter(m => m.paid && !m.admin).sort((a, b) => a.paid.at - b.paid.at);
+        const paid = S.members.filter(m => !m.admin).flatMap(m => (m.payments && m.payments.length ? m.payments : m.paid ? [m.paid] : []).map(p => ({ ...m, paid: p }))).sort((a, b) => a.paid.at - b.paid.at);
         const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
         const dt = t => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
         const mode = p => p.mode === 'cash' ? 'Cash (recorded by admin)' : p.mode === 'test' ? 'Online (TEST - no money)' : 'Online';
-        const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Status', 'Amount (Rs)', 'Paid on', 'Payment reference', 'Payment mode', 'Recorded by'];
-        const rows = paid.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.address, m.status === 'approved' ? 'Active' : m.status, m.paid.amount, dt(m.paid.at), m.paid.ref, mode(m.paid), m.paid.by ? (Mb(m.paid.by) || {}).name || '' : m.name]);
+        const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Date of birth', 'Blood group', 'Status', 'Amount (Rs)', 'Membership year', 'Valid till', 'Paid on', 'Payment reference', 'Payment mode', 'Recorded by'];
+        const rows = paid.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', m.status === 'approved' ? 'Active' : m.status, m.paid.amount, payYear(m.paid), '31 Dec ' + payYear(m.paid), dt(m.paid.at), m.paid.ref, mode(m.paid), m.paid.by ? (Mb(m.paid.by) || {}).name || '' : m.name]);
         const total = paid.reduce((a, m) => a + (m.paid.amount || 0), 0);
         const title = 'APBJA membership fee payments - ' + paid.length + ' payments - Rs ' + total;
         const fname = 'APBJA-payments.' + q.fmt;
-        const buf = q.fmt === 'pdf' ? pdf(title, 'Downloaded by ' + v.name + ' on ' + dt(Date.now()), ['S.No', 'Membership no.', 'Name', 'District', 'Mobile', 'Amount', 'Paid on', 'Reference', 'Mode'], rows.map(r => [r[0], r[1], r[2], r[6], r[5], 'Rs ' + r[10], r[11], r[12], r[13]].map(String)), [26, 70, 130, 80, 70, 50, 110, 96, 150])
-          : xlsx(title, head, rows.concat([[], ['', '', 'TOTAL', '', '', '', '', '', '', '', total]]), [6, 15, 26, 22, 18, 13, 16, 16, 36, 10, 12, 22, 20, 26, 20]);
+        const buf = q.fmt === 'pdf' ? pdf(title, 'Downloaded by ' + v.name + ' on ' + dt(Date.now()), ['S.No', 'Membership no.', 'Name', 'District', 'Mobile', 'Amount', 'Paid on', 'Reference', 'Mode'], rows.map(r => [r[0], r[1], r[2], r[6], r[5], 'Rs ' + r[12], r[15], r[16], r[17]].map(String)), [26, 70, 130, 80, 70, 50, 110, 96, 150])
+          : xlsx(title, head, rows.concat([[], ['', '', 'TOTAL', '', '', '', '', '', '', '', '', '', total]]), [6, 15, 26, 22, 18, 13, 16, 16, 36, 13, 11, 10, 12, 14, 13, 22, 20, 26, 20]);
         res.writeHead(200, { 'content-type': q.fmt === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="${fname}"`, 'cache-control': 'no-store' });
         return res.end(buf);
       }
       const list = approved().filter(m => q.ds.includes(m.district) && !m.admin).sort((a, b) => a.district.localeCompare(b.district) || rank(a) - rank(b) || a.name.localeCompare(b.name));
       const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
-      const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Fee'];
-      const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address, m.paid ? 'Paid' : 'Not paid']);
+      const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'DOB', 'Blood', 'Fee'];
+      const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', paidNow(m) ? 'Paid ' + yearNow() : 'Not paid']);
       const title = 'APBJA members - ' + (q.ds.length === 1 ? q.ds[0] : q.ds.length === DISTRICTS.length ? 'all districts' : q.ds.length + ' districts');
       const sub = list.length + ' members - downloaded by ' + v.name + ' on ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
       const fname = decodeURIComponent(url.pathname.split('/')[4] || 'members.' + q.fmt).replace(/[^\w.-]/g, '');
-      const buf = q.fmt === 'pdf' ? pdf(title, sub, head, rows.map(r => r.map(String)), [26, 64, 118, 106, 84, 64, 70, 70, 132, 48])
-        : xlsx(title, head, rows, [6, 15, 28, 26, 20, 13, 16, 18, 45, 10]);
+      const buf = q.fmt === 'pdf' ? pdf(title, sub, head, rows.map(r => r.map(String)), [24, 60, 108, 92, 76, 60, 66, 62, 104, 52, 30, 50])
+        : xlsx(title, head, rows, [6, 15, 28, 26, 20, 13, 16, 18, 45, 12, 8, 12]);
       res.writeHead(200, { 'content-type': q.fmt === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="${fname}"`, 'cache-control': 'no-store' });
       return res.end(buf);
     }

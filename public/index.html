@@ -176,6 +176,30 @@ nav.tabs{padding-bottom:env(safe-area-inset-bottom,0px)}
 
 .spin{width:54px;height:54px;border-radius:50%;border:5px solid var(--redsoft);border-top-color:var(--red);margin:0 auto;animation:spn .8s linear infinite}@keyframes spn{to{transform:rotate(360deg)}}
 @media(max-width:380px){.row>.btn.grow{font-size:14px;padding:12px 4px;gap:4px}.row>.btn.grow svg{width:18px;height:18px}}
+
+/* official press card */
+.pc{display:flex;border-radius:16px;overflow:hidden;background:#fff;color:#15171c;box-shadow:0 14px 34px rgba(0,0,0,.18);border:1px solid #e3e0da;font-family:var(--F)}
+.pc-press{width:46px;flex:none;background:linear-gradient(180deg,#d6001c,#a30016);display:flex;align-items:center;justify-content:center;position:relative}
+.pc-press::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(255,255,255,.07) 0 6px,transparent 6px 12px)}
+.pc-press span{writing-mode:vertical-rl;transform:rotate(180deg);color:#fff;font:900 34px/1 var(--F);font-stretch:125%;letter-spacing:.32em;position:relative;z-index:1}
+.pc-body{flex:1;min-width:0}
+.pc-head{display:flex;gap:9px;align-items:center;padding:11px 12px 9px;border-bottom:2px solid #d6001c}
+.pc-head img{width:46px;height:46px;border-radius:50%;flex:none}
+.pc-head b{display:block;font-size:13.5px;line-height:1.15;font-weight:900;font-stretch:108%;letter-spacing:.01em}
+.pc-head span{display:block;font-size:11px;color:#4a4944;font-weight:600;line-height:1.3}
+.pc-title{display:flex;justify-content:space-between;background:#15171c;color:#fff;font-size:11.5px;font-weight:800;letter-spacing:.12em;padding:5px 12px}
+.pc-main{display:flex;gap:12px;padding:12px 12px 4px;align-items:center}
+.pc .ph{width:88px;height:106px;border-radius:8px;background:#f1efeb;display:grid;place-items:center;overflow:hidden;font:800 28px var(--F);color:#d6001c;flex:none;border:2px solid #d6001c}
+.pc .ph img{width:100%;height:100%;object-fit:cover}
+.pc .nm{font:800 19px/1.12 var(--F);font-stretch:106%}.pc .rl{font-size:13px;color:#d6001c;font-weight:800;margin-top:2px}
+.pc .ver{margin-top:6px}
+.pc-blood{margin-top:6px;font-size:12px;color:#4a4944}.pc-blood b{color:#d6001c;font-size:15px;margin-left:2px}
+.pc dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:7px 12px;margin:0;padding:8px 12px 10px}
+.pc dt{font-size:10.5px;color:#77756f;font-weight:700}.pc dd{margin:0;font-weight:700;font-size:13.5px;overflow-wrap:anywhere}.pc .w{grid-column:1/-1}
+.pc-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;padding:6px 12px 8px;border-top:1px dashed #d8d4cc}
+.pc-foot span{display:block;font-size:10.5px;color:#77756f;font-weight:700}.pc-foot b{font-size:14px}.pc-foot b.bad{color:#d6001c}
+.pc-sign{text-align:center;min-width:120px}.pc-sign i{display:block;height:26px;border-bottom:1.5px solid #15171c;margin-bottom:3px}
+.pc-note{background:#fbe9eb;color:#8a0012;font-size:10.5px;font-weight:700;text-align:center;padding:5px 8px}
 </style>
 </head>
 <body>
@@ -193,7 +217,12 @@ const SLOTS=POSTS.flatMap(([p,c])=>Array.from({length:c},(_,i)=>({p,no:c>1?i+1:0
 const STATE_SLOTS=[{p:'Honorary President',no:0},{p:'President',no:0},...SLOTS.filter(x=>x.p!=='Honorary President')].map(x=>({...x,label:'State '+x.p+(x.no?' '+x.no:'')}));
 const stateName=m=>m&&m.state?'State '+m.state.p+(m.state.no?' '+m.state.no:''):'';
 const FEE=110;
-const needsFee=v=>!v.admin&&v.status==='approved'&&!v.paid;
+const BLOODS=['A+','A-','B+','B-','AB+','AB-','O+','O-'];
+const yearNow=()=>+new Date().toLocaleString('en-CA',{timeZone:'Asia/Kolkata',year:'numeric'});
+const payYear=p=>p?(p.year||+new Date(p.at).toLocaleString('en-CA',{timeZone:'Asia/Kolkata',year:'numeric'})):0;
+const paidNow=m=>!!m&&payYear(m.paid)>=yearNow();
+const needsFee=v=>!v.admin&&v.status==='approved'&&!paidNow(v);
+const fdob=d=>{if(!d)return '';const [y,mo,da]=d.split('-');return da+'-'+mo+'-'+y};
 const JOBS=['Reporter','Senior Reporter','Bureau Chief','Camera person','Anchor','Video editor','Stringer','Editor','Other'];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=t=>new Date(t).toLocaleString('en-IN',{day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
@@ -292,15 +321,19 @@ function tabs(){
 const person=(m,extra='',act='member')=>`<button class="it" data-act="${act}" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name||'(name not added)')}</b><span class="mut">${esc(role(m))}${m.org?' · '+esc(m.org):''}</span>${extra}</span><span class="chev">›</span></button>`;
 
 function idCard(m){
-  const ok=m.status==='approved',by=Mb(m.approvedBy);
-  return `<div class="idc"><div class="idc-top"><img src="${LOGO}" alt=""><div><b>${ASSOC}</b><span>Membership card</span></div></div>
-  <div class="idc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div><div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):postName(m))}</div>
-  ${ok?'<span class="ver"><i>✓</i>Verified member</span>':`<span class="ver pend"><i>…</i>${m.status==='pending_admin'?'Waiting for admin approval':'Waiting for approval'}</span>`}</div></div>
-  <dl><div><dt>Membership no.</dt><dd>${m.mid?'APBJA-'+esc(m.mid):'—'}</dd></div><div><dt>Mobile</dt><dd>${esc(ph5(m.phone))||'—'}</dd></div>
-  <div><dt>Channel</dt><dd>${esc(m.org)||'—'}</dd></div><div><dt>District</dt><dd>${esc(m.district)||'—'}</dd></div>
-  ${m.job?`<div><dt>Designation</dt><dd>${esc(m.job)}</dd></div>`:''}<div><dt>Mandal</dt><dd>${esc(m.area)||'—'}</dd></div>
-  ${m.address?`<div class="w"><dt>Address</dt><dd>${esc(m.address)}</dd></div>`:''}</dl>
-  <div class="idc-foot"><span>${ok&&m.paid?'Fee paid · ':''}${ok?(by?'Approved by '+esc(by.name):'Verified by APBJA')+(m.approvedAt?' · '+fdate(m.approvedAt):''):'Not yet approved'}</span><b>APBJA</b></div></div>`;
+  const ok=m.status==='approved',paid=paidNow(m),y=payYear(m.paid);
+  const valid=!ok?'Not yet approved':m.admin?'Association Admin':paid?'31 Dec '+y:m.paid?'Expired — renew':'Fee not paid';
+  const f=(k,v,cls='')=>`<div class="${cls}"><dt>${k}</dt><dd>${v||'—'}</dd></div>`;
+  return `<div class="pc"><div class="pc-press" aria-hidden="true"><span>PRESS</span></div><div class="pc-body">
+  <div class="pc-head"><img src="${LOGO}" alt=""><div><b>AP BROADCAST JOURNALISTS ASSOCIATION</b><span>Recognised by Govt. of A.P.</span><span>Affiliated to NAJ</span></div></div>
+  <div class="pc-title"><span>MEMBERSHIP CARD</span><span>${m.mid?'APBJA-'+esc(m.mid):''}</span></div>
+  <div class="pc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div>
+    <div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):m.admin?'Association Admin':postName(m))}</div>
+    ${ok?'<span class="ver"><i>✓</i>Verified member</span>':`<span class="ver pend"><i>…</i>${m.status==='pending_admin'?'Waiting for admin approval':'Waiting for approval'}</span>`}
+    ${m.blood?`<div class="pc-blood">Blood group <b>${esc(m.blood)}</b></div>`:''}</div></div>
+  <dl>${f('Channel',esc(m.org))}${f('Designation',esc(m.job))}${f('District',esc(m.district))}${f('Mandal',esc(m.area))}${f('Mobile',esc(ph5(m.phone)))}${f('Date of birth',esc(fdob(m.dob)))}${m.address?f('Address',esc(m.address),'w'):''}</dl>
+  <div class="pc-foot"><div><span>Valid till</span><b class="${paid||m.admin?'':'bad'}">${valid}</b></div><div class="pc-sign"><i></i><span>Authorised Signatory</span></div></div>
+  <div class="pc-note">Valid for one year · Must be renewed every year · Not transferable</div></div></div>`;
 }
 
 /* ---------- screens ---------- */
@@ -322,6 +355,8 @@ function register(){
   <form data-form="reg">
   <label class="photo-pick"><input type="file" accept="image/*" data-photo="reg"><span class="ph">${V.photo?`<img src="${V.photo}" alt="">`:'+'}</span><span><b>Your photo</b><br><span class="mut">Tap to add. It will be on your membership card.</span></span></label>
   <label class="f" for="r1">Full name</label><input id="r1" name="name" value="${esc(m?m.name:'')}" required>
+  <div class="row" style="gap:10px"><div class="grow"><label class="f" for="rd">Date of birth</label><input id="rd" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}" value="${esc(m&&m.dob||'')}"></div>
+  <div style="width:120px"><label class="f" for="rb">Blood group</label><select id="rb" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option ${m&&m.blood===b?'selected':''}>${b}</option>`).join('')}</select></div></div>
   <label class="f" for="r2">Working in (channel / paper)</label><input id="r2" name="org" value="${esc(m?m.org:'')}" placeholder="e.g. MAVY NEWS" required>
   ${m&&m.admin?'':`  <label class="f" for="r3">Designation</label><select id="r3" name="job">${JOBS.map(x=>`<option ${m&&m.job===x?'selected':''}>${x}</option>`).join('')}</select>
   <label class="f" for="r4">District</label><select id="r4" name="district" data-dsel required ${m&&m.district?'disabled':''}><option value="">Choose district</option>${DISTRICTS.map(d=>`<option ${(m?m.district:'')===d?'selected':''}>${d}</option>`).join('')}</select>
@@ -343,9 +378,9 @@ function home(){
   const lead=leaders(v);
   return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button></div></div>
   <main style="padding-top:0"><div class="lift">${L?`<div class="stats"><button class="stat" data-act="tab" data-v="members"><b>${members.length}</b><span>${v.admin?'All members':'Members'}</span></button><button class="stat ${pend.length?'hot':''}" data-act="tab" data-v="members"><b>${pend.length}</b><span>To approve</span></button><button class="stat" data-act="tab" data-v="inbox"><b>${unread(v)}</b><span>Unread</span></button></div>`
-  :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>Pay ₹${FEE} membership fee</b><span class="mut" style="display:block">Pay once to get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
+  :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut" style="display:block">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
   <div style="margin-top:16px">
-  ${L&&needsFee(v)?`<button class="act alert" data-act="tab" data-v="idcard"><span class="ic">₹</span><span class="grow"><b>Pay ₹${FEE} membership fee</b><span class="mut">Pay once to get your membership card</span></span><span class="chev">›</span></button>`:''}
+  ${L&&needsFee(v)?`<button class="act alert" data-act="tab" data-v="idcard"><span class="ic">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:''}
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
   ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
   ${pend.length?`<button class="act alert" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
@@ -453,13 +488,15 @@ function member(){
     ${v.admin?`<option value="President" ${cur==='President'?'selected':''}>District President${presOf(m.district)&&!isPres(m)?' — replaces '+esc(presOf(m.district).name):''}</option>`:''}
     ${SLOTS.map(s=>{const t=taken(s),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${cur===k?'selected':''}>${esc(s.label)}${t?' — replaces '+esc(t.name):''}</option>`}).join('')}</select>
     <button class="btn">Save designation</button></form>`:''}
-  ${v.admin&&!m.admin&&m.status==='approved'?`<h3>Membership fee</h3><div class="card row"><span class="grow">${m.paid?`<b style="color:#137a3f">✓ Paid ₹${m.paid.amount}</b><span class="mut" style="display:block">${m.paid.mode==='cash'?'Recorded by admin':m.paid.mode==='test'?'Test payment':'Online'} · ${fdate(m.paid.at)} · ${esc(m.paid.ref)}</span>`:`<b style="color:var(--red)">Not paid</b><span class="mut" style="display:block">Card is locked until the ₹${FEE} fee is paid</span>`}</span>
-    <button class="btn sm ${m.paid?'ghost':''}" data-act="markpaid" data-id="${m.id}" data-undo="${m.paid?1:''}">${m.paid?'Undo':'Mark paid (cash)'}</button></div>`:''}
+  ${v.admin&&!m.admin&&m.status==='approved'?`<h3>Membership fee</h3><div class="card row"><span class="grow">${paidNow(m)?`<b style="color:#137a3f">✓ Paid ₹${m.paid.amount} for ${payYear(m.paid)}</b><span class="mut" style="display:block">${m.paid.mode==='cash'?'Recorded by admin':m.paid.mode==='test'?'Test payment':'Online'} · ${fdate(m.paid.at)} · ${esc(m.paid.ref)}</span>`:`<b style="color:var(--red)">Not paid for ${yearNow()}</b><span class="mut" style="display:block">Card is locked until the ₹${FEE} fee is paid${m.paid?' (last paid '+payYear(m.paid)+')':''}</span>`}</span>
+    <button class="btn sm ${paidNow(m)?'ghost':''}" data-act="markpaid" data-id="${m.id}" data-undo="${paidNow(m)?1:''}">${paidNow(m)?'Undo':'Mark paid (cash)'}</button></div>`:''}
   ${v.admin&&m.id!==v.id&&!m.admin?`<h3>State committee post</h3><form data-form="spost"><select name="key" aria-label="State committee post"><option value="none">No state post</option>${STATE_SLOTS.map(s=>{const h=approved().find(x=>x.state&&x.state.p===s.p&&x.state.no===s.no&&x.id!==m.id),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${m.state&&m.state.p===s.p&&m.state.no===s.no?'selected':''}>${esc(s.label)}${h?' — replaces '+esc(h.name):''}</option>`}).join('')}</select><button class="btn ghost">Save state post</button></form>`:''}
   ${v.admin&&m.id!==v.id?`<h3>Admin</h3><button class="btn ghost" data-act="mkhead" data-id="${m.id}" style="margin-top:0">${m.head?'Edit Head role':'Make this person a Head'}</button>
     <form data-form="editm" class="card" style="margin-top:12px"><b>Edit details</b>
     <label class="f" for="e1">Name</label><input id="e1" name="name" value="${esc(m.name)}">
     <label class="f" for="e2">Mobile</label><input id="e2" name="phone" inputmode="numeric" maxlength="10" value="${esc(m.phone)}">
+  <div class="row" style="gap:10px"><div class="grow"><label class="f" for="ed">Date of birth</label><input id="ed" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}" value="${esc(m&&m.dob||'')}"></div>
+  <div style="width:120px"><label class="f" for="eb">Blood group</label><select id="eb" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option ${m&&m.blood===b?'selected':''}>${b}</option>`).join('')}</select></div></div>
     <label class="f" for="e3">Channel</label><input id="e3" name="org" value="${esc(m.org)}">
     <label class="f" for="e4">District</label><select id="e4" name="district" data-dsel>${DISTRICTS.map(d=>`<option ${m.district===d?'selected':''}>${d}</option>`).join('')}</select>
     <div data-mwrap>${mandalField('e5',m.district,m.area,false)}</div>
@@ -575,16 +612,16 @@ function idcard(){
   if(needsFee(v))return payScreen();
   return bar('My membership card','Your APBJA membership',L)+`<main style="background:var(--bg)">${V.justPaid?`<div class="card" style="border:2px solid #1f9d55;background:#f1faf4"><b style="color:#137a3f">✓ Payment successful</b><p class="mut" style="margin:4px 0 0">₹${v.paid.amount} received · Ref ${esc(v.paid.ref)} · ${fmt(v.paid.at)}</p></div>`:''}${idCard(v)}
   <label class="btn ghost photo-pick" style="justify-content:center"><input type="file" accept="image/*" data-photo="me">${ic('camera')} ${v.photo?'Change my photo':'Add my photo'}<span class="ph" style="display:none"></span></label>
-  ${v.paid?`<button class="btn ghost" data-act="receipt">${ic('check')} Payment receipt</button>`:''}</main>`+(L?'':tabs());
+  ${paidNow(v)?`<button class="btn ghost" data-act="receipt">${ic('check')} Payment receipt</button>`:''}</main>`+(L?'':tabs());
 }
 function payScreen(){
   const v=me(),L=isLeader(v),st=V.pay||'start';
   if(st==='processing')return bar('Membership fee','Processing…',L)+`<main style="display:grid;place-items:center;min-height:60vh;text-align:center"><div><div class="spin"></div><h2 style="margin-top:18px">Processing payment…</h2><p class="mut">Please don't close the app.</p></div></main>`;
-  return bar('Membership fee','One-time payment to get your card',L)+`<main>
+  return bar(v.paid?'Renew membership':'Membership fee',v.paid?'Renew for '+yearNow()+' to use your card':'Pay to get your membership card',L)+`<main>
   <div class="card" style="text-align:center;padding:22px 16px"><img src="${LOGO}" alt="" style="width:64px;height:64px;border-radius:50%"><h2 style="margin:12px 0 4px">APBJA membership</h2>
   <p class="mut" style="margin:0">${esc(v.name)} · ${esc(v.district)}</p>
-  <div style="font:800 46px/1 var(--F);font-stretch:110%;margin:18px 0 4px">₹${FEE}</div><p class="mut" style="margin:0">Membership fee</p></div>
-  <div class="card"><b>After you pay you get</b><div class="mut" style="margin-top:6px;line-height:1.8">✓ Your verified APBJA membership card<br>✓ Your membership number<br>✓ A payment receipt</div></div>
+  <div style="font:800 46px/1 var(--F);font-stretch:110%;margin:18px 0 4px">₹${FEE}</div><p class="mut" style="margin:0">Membership for ${yearNow()} · valid till 31 Dec ${yearNow()}</p></div>
+  ${v.paid?`<div class="hint" style="margin-top:0">Your membership for ${payYear(v.paid)} has ended. Membership must be renewed every year.</div>`:''}<div class="card"><b>After you pay you get</b><div class="mut" style="margin-top:6px;line-height:1.8">✓ Your verified APBJA membership card<br>✓ Your membership number<br>✓ A payment receipt</div></div>
   <label class="f">Pay with</label>
   ${[['upi','UPI (Google Pay, PhonePe, Paytm)'],['card','Debit / credit card'],['nb','Net banking']].map(([k,l])=>`<label class="opt ${ (V.pm||'upi')===k?'on':''}"><input type="radio" name="pm" value="${k}" data-pm ${(V.pm||'upi')===k?'checked':''}><span><b>${l}</b></span></label>`).join('')}
   <div class="hint" style="margin-top:12px"><b>Test mode:</b> no money is taken yet. Tapping Pay marks the fee as paid so you can see how it works.</div>
@@ -599,6 +636,7 @@ function receipt(){
   <dt class="mut">Name</dt><dd style="margin:0;font-weight:700">${esc(v.name)}</dd>
   <dt class="mut">Membership no.</dt><dd style="margin:0;font-weight:700">APBJA-${esc(v.mid)}</dd>
   <dt class="mut">District</dt><dd style="margin:0;font-weight:700">${esc(v.district)}</dd>
+  <dt class="mut">Valid till</dt><dd style="margin:0;font-weight:700">31 Dec ${payYear(p)}</dd>
   <dt class="mut">Reference</dt><dd style="margin:0;font-weight:700">${esc(p.ref)}</dd>
   <dt class="mut">Date</dt><dd style="margin:0;font-weight:700">${fmt(p.at)}</dd></dl></div>
   <button class="btn" data-act="tab" data-v="idcard">${ic('card')} View my membership card</button></main>`;
@@ -609,6 +647,8 @@ function meView(){
   <label class="photo-pick"><input type="file" accept="image/*" data-photo="me"><span class="ph">${v.photo?`<img src="${v.photo}" alt="">`:'+'}</span><span><b>${v.photo?'Change photo':'Add your photo'}</b><br><span class="mut">Shown on your membership card</span></span></label>
   <form data-form="profile">
   <label class="f" for="p1">Name</label><input id="p1" name="name" value="${esc(v.name)}" required>
+  <div class="row" style="gap:10px"><div class="grow"><label class="f" for="pd">Date of birth</label><input id="pd" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}" value="${esc(v&&v.dob||'')}"></div>
+  <div style="width:120px"><label class="f" for="pb">Blood group</label><select id="pb" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option ${v&&v.blood===b?'selected':''}>${b}</option>`).join('')}</select></div></div>
   <label class="f" for="p2">Working in (channel)</label><input id="p2" name="org" value="${esc(v.org)}">
   <label class="f" for="p3">Designation</label><select id="p3" name="job"><option value="">Choose your designation</option>${JOBS.map(x=>`<option ${v.job===x?'selected':''}>${x}</option>`).join('')}</select>
   ${v.district?mandalField('p4',v.district,v.area,false):`<label class="f" for="p4">Area</label><input id="p4" name="area" value="${esc(v.area)}">`}
@@ -695,11 +735,11 @@ function drawer(){
   <button class="mi" data-act="logout">${ic('out')}<span>Log out</span></button></nav></aside>`;
 }
 function payments(){
-  const ps=S.members.filter(m=>m.paid&&!m.admin).sort((a,b)=>b.paid.at-a.paid.at),un=approved().filter(m=>!m.paid&&!m.admin).length;
+  const ps=S.members.filter(m=>paidNow(m)&&!m.admin).sort((a,b)=>b.paid.at-a.paid.at),un=approved().filter(m=>!paidNow(m)&&!m.admin).length;
   const total=ps.reduce((a,m)=>a+(m.paid.amount||0),0),q=V.q.toLowerCase(),list=ps.filter(m=>!q||(m.name+' '+m.phone+' '+m.district+' '+m.mid+' '+m.paid.ref).toLowerCase().includes(q));
-  return bar('Payments','Membership fee ₹'+FEE)+`<main>
-  <div class="stats"><div class="stat"><b>${ps.length}</b><span>Paid</span></div><div class="stat"><b>₹${total.toLocaleString('en-IN')}</b><span>Collected</span></div><div class="stat ${un?'hot':''}"><b>${un}</b><span>Not paid</span></div></div>
-  <div class="card" style="margin-top:12px"><b>Download payments</b><p class="mut" style="margin:2px 0 10px">Every successful payment with member and payment details</p>
+  return bar('Payments','Membership '+yearNow()+' · ₹'+FEE+' a year')+`<main>
+  <div class="stats"><div class="stat"><b>${ps.length}</b><span>Paid ${yearNow()}</span></div><div class="stat"><b>₹${total.toLocaleString('en-IN')}</b><span>Collected</span></div><div class="stat ${un?'hot':''}"><b>${un}</b><span>Not paid</span></div></div>
+  <div class="card" style="margin-top:12px"><b>Download payments</b><p class="mut" style="margin:2px 0 10px">Every successful payment (all years) with member and payment details</p>
   <div class="row"><button class="btn sm" data-act="export" data-kind="payments" data-fmt="xlsx" style="flex:1;background:#1d6f42">${ic('dl')} Excel</button><button class="btn sm" data-act="export" data-kind="payments" data-fmt="pdf" style="flex:1">${ic('dl')} PDF</button></div></div>
   ${ps.some(m=>m.paid.mode==='test')?'<div class="hint">Payments marked <b>TEST</b> were made in test mode: no money was actually received.</div>':''}
   <h3>Payments <small>${list.length}</small></h3><input data-q placeholder="Search name, mobile, district, reference" value="${esc(V.q)}" aria-label="Search payments">
@@ -800,7 +840,7 @@ app.addEventListener('submit',async e=>{
     try{const j=await api('login',{phone:V.phone,otp:code});TOKEN=j.token;try{localStorage.setItem(TK,TOKEN)}catch(e){}setState(j.state);afterLogin()}
     catch(err){f.querySelectorAll('[data-otp]').forEach(i=>i.value='');f.querySelector('[data-otp]').focus();toast(err.message==='Wrong OTP'?'Wrong OTP. Use 1234 for testing.':err.message)}}
   else if(k==='reg'){if(btn)btn.disabled=true;
-    const ok=await act({type:'register',name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address,district:d.district,photo:V.photo||''});
+    const ok=await act({type:'register',dob:d.dob,blood:d.blood,name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address,district:d.district,photo:V.photo||''});
     if(btn)btn.disabled=false;if(!ok)return;V.photo='';const m=me();toast(m&&m.status==='approved'?'Profile saved':'Sent for approval');V.view=m&&m.status==='approved'?'home':'waiting';render()}
   else if(k==='send'){const to=recipients().map(m=>m.id);if(!to.length)return toast('Choose who should get it');if(btn)btn.disabled=true;
     if(await act({type:'send',to,label:audLabel(),title:d.title,body:d.body},'✓ Sent to '+to.length+' people')){V.st='';V.sb='';V.sp=[];V.tab='notices';tab('inbox')}else if(btn)btn.disabled=false}
@@ -808,13 +848,13 @@ app.addEventListener('submit',async e=>{
   else if(k==='setpres'){const p=d.ph.replace(/\D/g,'').slice(-10);if(p.length!==10)return toast('Enter a 10-digit mobile number');
     if(await act({type:'setpres',district:V.d,phone:p})){const m=presOf(V.d);toast('✓ '+(m&&m.name||p)+' is now President of '+V.d);render(true)}}
   else if(k==='post'){const m=Mb(V.sel);if(await act({type:'post',id:m.id,key:d.post})){toast('✓ '+m.name+': '+postName(Mb(V.sel)));render(true)}}
-  else if(k==='editm'){if(await act({type:'editm',id:V.sel,name:d.name,phone:(d.phone||'').replace(/\D/g,''),org:d.org,district:d.district,area:areaVal(d)},'Saved'))render(true)}
+  else if(k==='editm'){if(await act({type:'editm',id:V.sel,dob:d.dob,blood:d.blood,name:d.name,phone:(d.phone||'').replace(/\D/g,''),org:d.org,district:d.district,area:areaVal(d)},'Saved'))render(true)}
   else if(k==='head'){if(d.title.trim()===ROLES[0].title)return toast('Use the Head of all Presidents box for that role');if(await act({type:'head',id:V.sel,title:d.title,districts:V.hd||[]})){toast('✓ '+Mb(V.sel).name+' is now '+d.title);V.view=V.stack.pop();render()}}
   else if(k==='spost'){const m=Mb(V.sel);if(await act({type:'statepost',id:m.id,key:d.key},d.key==='none'?'State post removed':'✓ '+m.name+' is now '+stateName(Mb(V.sel))))render(true)}
   else if(k==='news'){const dr=V.draft;if(dr.media.some(m=>!m.url))return toast('Wait for the upload to finish');if(btn)btn.disabled=true;
     if(await act({type:'news',id:dr.id||undefined,title:d.title,body:d.body,yt:d.yt,media:dr.media.map(m=>m.url)},dr.id?'News updated':'✓ News published for everyone')){V.draft=null;V.view=V.stack.pop()||'home';render()}else if(btn)btn.disabled=false}
   else if(k==='delreq'){const m=Mb(V.sel);if(await act({type:'delreq',id:m.id,reason:d.reason},'Sent to the In-charge for approval'))render(true)}
-  else if(k==='profile'){if(await act({type:'profile',name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
+  else if(k==='profile'){if(await act({type:'profile',dob:d.dob,blood:d.blood,name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
 });
 async function refresh(){if(!TOKEN||!V.me||busy||document.hidden)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
   try{const j=await api('state');setState(j.state);if(['home','inbox','members','district','waiting','thread','news'].includes(V.view)){if(V.view==='waiting'&&me()&&me().status==='approved')V.view='home';render(true)}}catch(e){}}
