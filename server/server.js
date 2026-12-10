@@ -69,6 +69,19 @@ load();
   });
   if (changed) save();
 })();
+(function mandalsToConstituencies() {
+  if (S.acDone) return;
+  const ACS = JSON.parse(fs.readFileSync(path.join(__dirname, 'acs.json'), 'utf8'));
+  const MAP = { 'Anantapur': 'Anantapur Urban', 'Anantapuramu': 'Anantapur Urban', 'Kalyandurgam': 'Kalyandurg', 'Kalyandurg': 'Kalyandurg', 'Tadipatri': 'Tadipatri', 'Singanamala': 'Singanamala', 'Narpala': 'Singanamala', 'Bukkarayasamudram': 'Singanamala', 'Garladinne': 'Singanamala', 'Putlur': 'Singanamala', 'Yellanur': 'Singanamala', 'Uravakonda': 'Uravakonda', 'Vajrakarur': 'Uravakonda', 'Vidapanakal': 'Uravakonda', 'Beluguppa': 'Uravakonda', 'Kudair': 'Uravakonda', 'Gooty': 'Guntakal', 'Pamidi': 'Guntakal', 'Guntakal': 'Guntakal', 'Raptadu': 'Raptadu', 'Chennekothapalli': 'Raptadu', 'Kanaganapalli': 'Raptadu', 'Ramagiri': 'Raptadu', 'Atmakur': 'Raptadu', 'Rayadurgam': 'Rayadurg', 'Rayadurg': 'Rayadurg', 'Kanekal': 'Rayadurg', 'Gummagatta': 'Rayadurg', 'Bommanahal': 'Rayadurg', 'Dharmavaram': 'Dharmavaram', 'Hindupur': 'Hindupur', 'Penukonda': 'Penukonda', 'Madakasira': 'Madakasira', 'Bukkapatnam': 'Puttaparthi', 'O.D. Cheruvu': 'Puttaparthi', 'Puttaparthi': 'Puttaparthi', 'Kadiri': 'Kadiri' };
+  const all = Object.values(ACS).flat();
+  S.members.forEach(m => {
+    if (m.admin || !m.area) return;
+    const a = m.area.trim(), inDist = (ACS[m.district] || []).find(x => x.toLowerCase() === a.toLowerCase());
+    const ac = inDist || (m.district === 'Anantapuramu' && MAP[a]) || (MAP[a] && all.includes(MAP[a]) && m.district === 'Anantapuramu' ? MAP[a] : '');
+    if (ac !== a) { m.oldMandal = a; m.area = ac || ''; }
+  });
+  S.acDone = true; save(); console.log('mandals converted to constituencies');
+})();
 function escalationCheck() {
   let changed = false;
   S.members.filter(m => escalated(m) && !m.escalatedAt).forEach(m => {
@@ -330,7 +343,7 @@ http.createServer(async (req, res) => {
         const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
         const dt = t => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
         const mode = p => p.mode === 'cash' ? 'Cash (recorded by admin)' : p.mode === 'test' ? 'Online (TEST - no money)' : 'Online';
-        const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'Date of birth', 'Blood group', 'Status', 'Amount (Rs)', 'Membership year', 'Valid till', 'Paid on', 'Payment reference', 'Payment mode', 'Recorded by'];
+        const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Assembly constituency', 'Address', 'Date of birth', 'Blood group', 'Status', 'Amount (Rs)', 'Membership year', 'Valid till', 'Paid on', 'Payment reference', 'Payment mode', 'Recorded by'];
         const rows = paid.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', m.status === 'approved' ? 'Active' : m.status, m.paid.amount, payYear(m.paid), '31 Dec ' + payYear(m.paid), dt(m.paid.at), m.paid.ref, mode(m.paid), m.paid.by ? (Mb(m.paid.by) || {}).name || '' : m.name]);
         const total = paid.reduce((a, m) => a + (m.paid.amount || 0), 0);
         const title = 'APBJA membership fee payments - ' + paid.length + ' payments - Rs ' + total;
@@ -342,7 +355,7 @@ http.createServer(async (req, res) => {
       }
       const list = approved().filter(m => q.ds.includes(m.district) && !m.admin).sort((a, b) => a.district.localeCompare(b.district) || rank(a) - rank(b) || a.name.localeCompare(b.name));
       const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
-      const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Mandal', 'Address', 'DOB', 'Blood', 'Fee'];
+      const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Assembly constituency', 'Address', 'DOB', 'Blood', 'Fee'];
       const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', paidNow(m) ? 'Paid ' + yearNow() : 'Not paid']);
       const title = 'APBJA members - ' + (q.ds.length === 1 ? q.ds[0] : q.ds.length === DISTRICTS.length ? 'all districts' : q.ds.length + ' districts');
       const sub = list.length + ' members - downloaded by ' + v.name + ' on ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
