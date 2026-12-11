@@ -150,7 +150,10 @@ function dmPeople(v) {
   return [...set.values()];
 }
 const SERIES = '2027';
-const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => !m.admin && new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).map(m => +m.mid.slice(4))) + 1).padStart(3, '0');
+const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).map(m => +m.mid.slice(4))) + 1).padStart(3, '0');
+// Admins who are real journalists (have a name) get a normal membership number in the same series
+const adminMids = () => { let n = 0; S.members.filter(m => m.admin && m.name && !/^apbja admin$/i.test(m.name) && !new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).forEach(m => { m.oldMid = m.mid; m.mid = nextMid(); n++; }); if (n) { save(); console.log('numbered', n, 'admin(s)'); } };
+adminMids();
 (function importLists() {
   S.imported = S.imported || {};
   const name = 'import1';
@@ -170,6 +173,7 @@ const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => !m.ad
   });
   S.imported[name] = Date.now(); save(); console.log('imported', added, 'members, skipped', skipped);
 })();
+adminMids();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
   if (key === 'Member') { m.post = 'Member'; m.no = 0; return; }
@@ -237,7 +241,7 @@ function act(sess, a) {
   }
   need(v);
   switch (a.type) {
-    case 'profile': if (S.editLock && !v.admin && v.name) throw new Error('Editing is turned off by the admin'); Object.assign(v, { name: clean(a.name, 80) || v.name, org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) }, extra(a)); if (a.dob === '') delete v.dob; if (a.blood === '') delete v.blood; return;
+    case 'profile': if (S.editLock && !v.admin && v.name) throw new Error('Editing is turned off by the admin'); Object.assign(v, { name: clean(a.name, 80) || v.name, org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) }, extra(a)); if (v.admin) adminMids(); if (a.dob === '') delete v.dob; if (a.blood === '') delete v.blood; return;
     case 'photo': if (S.editLock && !v.admin && v.photo) throw new Error('Editing is turned off by the admin'); savePhoto(v, a.photo); return;
     case 'read': S.msgs.forEach(x => { if ((a.ids || []).includes(x.id) && x.to.includes(v.id) && !x.read.includes(v.id)) x.read.push(v.id); }); return;
   }

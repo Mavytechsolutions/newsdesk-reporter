@@ -301,7 +301,7 @@ function dmPeople(v){
 }
 const myNotices=v=>S.msgs.filter(x=>x.kind==='notice'&&x.to.includes(v.id)).sort((a,b)=>b.ts-a.ts);
 const unread=v=>S.msgs.filter(x=>x.to.includes(v.id)&&!x.read.includes(v.id)).length;
-function nextMid(){const n=Math.max(0,...S.members.filter(m=>!m.admin&&/^2027\d{3,}$/.test(m.mid||'')).map(m=>+m.mid.slice(4)));return '2027'+String(n+1).padStart(3,'0')}
+function nextMid(){const n=Math.max(0,...S.members.filter(m=>/^2027\d{3,}$/.test(m.mid||'')).map(m=>+m.mid.slice(4)));return '2027'+String(n+1).padStart(3,'0')}
 function setPresident(d,m){const old=presOf(d);if(old&&old.id!==m.id){old.post='Member';old.no=0}m.district=d;m.post='President';m.no=0;m.status='approved';if(!m.mid)m.mid=nextMid();if(!m.approvedAt)m.approvedAt=Date.now()}
 function givePost(m,key){
   if(key==='Member'){m.post='Member';m.no=0;return}
