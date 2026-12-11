@@ -510,7 +510,7 @@ function home(){
   ${pend.length?`<button class="act alert" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
   ${S.posts.length||v.admin?`<div class="sec" style="display:flex;justify-content:space-between;align-items:center">LATEST NEWS ${S.posts.length?`<a href="#" data-act="open" data-v="news" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>
   ${v.admin?`<button class="btn ghost" data-act="compose" style="margin:0 0 12px">${ic('plus')} Post news</button>`:''}
-  ${S.posts.slice(0,1).map(x=>newsCard(x)).join('')}${S.posts.slice(1,4).map(x=>newsCard(x,true)).join('')}`:''}
+  ${S.posts.slice(0,1).map(x=>newsItem(x)).join('')}${S.posts.slice(1,4).map(x=>newsItem(x,true)).join('')}`:''}
   </div>
   ${lead.length?`<div class="sec">MY LEADERS</div><div class="card list" style="padding:2px 12px">${lead.map(x=>`<div class="it" style="cursor:default">${av(x,'sm')}<span class="tx"><b>${esc(x.name||'+91 '+ph5(x.phone))}</b><span class="mut">${esc(role(x))}</span>${x.phone?`<span class="mut">${pt(x.phone)}</span>`:''}</span><span class="row" style="gap:6px;flex:none">${contactBtns(x,v,false)}</span></div>`).join('')}</div>`:''}
   <div class="sec" style="display:flex;justify-content:space-between">LATEST NOTICES ${ns.length?`<a href="#" data-act="tab" data-v="inbox" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>${ns.length?ns.slice(0,3).map(noticeCard).join(''):'<p class="mut">No notices yet.</p>'}
@@ -519,7 +519,7 @@ function home(){
 function noticeCard(x){
   const f=Mb(x.from),v=me(),un=!x.read.includes(v.id),mine=x.from===v.id;
   return `<div class="card notice"><div class="row" style="justify-content:space-between;align-items:flex-start"><b>${esc(x.title)}</b>${un&&!mine?'<span class="tag">New</span>':''}</div>
-  <p style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</p><p class="mut" style="margin:0">${mine?`Sent by you to ${x.to.length} · ${esc(x.label||'')}`:`From ${esc(f?f.name:'')} · ${esc(role(f))}`} · ${fmt(x.ts)}</p></div>`;
+  <p style="margin:6px 0;white-space:pre-wrap">${esc(x.body)}</p><p class="mut" style="margin:0">${mine?`Sent by you to ${x.to.length} · ${esc(x.label||'')}`:`From ${esc(f?f.name:'')} · ${esc(role(f))}`} · ${fmt(x.ts)}</p>${mine||v.admin?`<button class="btn danger sm" data-act="delmsg" data-id="${x.id}" style="margin-top:10px">${ic('trash')} Delete</button>`:''}</div>`;
 }
 function inbox(){
   const v=me(),ns=myNotices(v),sent=S.msgs.filter(x=>x.kind==='notice'&&x.from===v.id).sort((a,b)=>b.ts-a.ts);
@@ -815,10 +815,12 @@ function nmedia(x,big){const m=x.media[0];
   return big?'':`<div class="nmedia" style="display:grid;place-items:center;background:var(--redsoft);color:var(--red)">${ic('news').replace('<svg','<svg width="34" height="34"')}</div>`;}
 const nmeta=x=>`<span class="nmeta"><span class="tag">NEWS</span>${fdate(x.ts)}${x.media.length>1?' · '+x.media.length+' photos/videos':''}</span>`;
 const newsCard=(x,sm)=>`<button class="news ${sm?'sm':''}" data-act="post" data-id="${x.id}">${nmedia(x,!sm)}<div class="nb">${nmeta(x)}<h4>${esc(x.title)}</h4>${sm?'':`<p class="clamp">${esc(x.body)}</p>`}</div></button>`;
+const newsAdm=x=>me().admin?`<div class="row" style="gap:8px;margin:-4px 0 14px"><button class="btn ghost sm" data-act="compose" data-id="${x.id}" style="flex:1">Edit</button><button class="btn danger sm" data-act="delpost" data-id="${x.id}" style="flex:1">${ic('trash')} Delete</button></div>`:'';
+const newsItem=(x,sm)=>newsCard(x,sm)+newsAdm(x);
 function newsList(){
   const v=me(),ps=S.posts;
   return bar('News','From APBJA')+`<main>${v.admin?`<button class="btn" data-act="compose" style="margin:0 0 14px">${ic('plus')} Post news</button>`:''}
-  ${ps.map(x=>newsCard(x)).join('')||'<div class="card"><p class="mut" style="margin:0">No news yet.</p></div>'}</main>`;
+  ${ps.map(x=>newsItem(x)).join('')||'<div class="card"><p class="mut" style="margin:0">No news yet.</p></div>'}</main>`;
 }
 function postView(){
   const v=me(),x=S.posts.find(p=>p.id===V.sel);if(!x){return bar('News','')+'<main><p class="mut">This post was removed.</p></main>'}
@@ -1017,7 +1019,8 @@ app.addEventListener('click',async e=>{
   else if(a==='post'){V.sel=t.dataset.id;open('post')}
   else if(a==='compose'){const x=t.dataset.id&&S.posts.find(p=>p.id===t.dataset.id);V.draft=x?{id:x.id,title:x.title,body:x.body,yt:x.yt?'https://youtu.be/'+x.yt:'',media:x.media.map(u=>({url:u,kind:isVid(u)?'video':'image'}))}:{id:'',title:'',body:'',yt:'',media:[]};open('compose')}
   else if(a==='rmmedia'){V.draft.media.splice(+t.dataset.i,1);render(true)}
-  else if(a==='delpost'){if(V.crp!==t.dataset.id){V.crp=t.dataset.id;toast('Tap Delete again to delete this news');setTimeout(()=>V.crp=null,4000);return}V.crp=null;if(await act({type:'delnews',id:t.dataset.id},'News deleted')){V.view=V.stack.pop()||'home';render()}}
+  else if(a==='delpost'){if(V.crp!==t.dataset.id){V.crp=t.dataset.id;toast('Tap Delete again to delete this news');setTimeout(()=>V.crp=null,4000);return}V.crp=null;if(await act({type:'delnews',id:t.dataset.id},'News deleted')){if(V.view==='post'){V.view=V.stack.pop()||'home';render()}else render(true)}}
+  else if(a==='delmsg'){if(V.crm!==t.dataset.id){V.crm=t.dataset.id;toast('Tap Delete again to delete this notice');setTimeout(()=>V.crm=null,4000);return}V.crm=null;if(await act({type:'delmsg',id:t.dataset.id},'Notice deleted'))render(true)}
   else if(a==='pay'){V.pay='processing';render();await new Promise(r=>setTimeout(r,1600));const ok=await act({type:'pay',method:V.pm||'upi'});V.pay=null;if(ok){V.justPaid=true;V.view='receipt';V.stack=['idcard'];render();setTimeout(()=>V.justPaid=false,60000)}else render()}
   else if(a==='receipt'){open('receipt')}
   else if(a==='markpaid'){const m=Mb(t.dataset.id);if(await act({type:'markpaid',id:m.id,undo:!!t.dataset.undo},t.dataset.undo?'Payment removed':'✓ Fee marked as paid for '+m.name))render(true)}

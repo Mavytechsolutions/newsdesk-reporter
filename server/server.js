@@ -391,6 +391,10 @@ function act(sess, a) {
       if (a.id) { const x = (S.posts || []).find(p => p.id === a.id); if (!x) throw new Error('Post not found'); Object.assign(x, { title, body, media, yt, edited: Date.now() }); return; }
       S.posts = S.posts || []; S.posts.push({ id: 'p' + Date.now() + crypto.randomBytes(2).toString('hex'), by: v.id, ts: Date.now(), title, body, media, yt }); return;
     }
+    case 'delmsg': { // sender or admin deletes a notice
+      const x = S.msgs.find(m => m.id === a.id && m.kind === 'notice'); if (!x) throw new Error('Notice not found');
+      need(v.admin || x.from === v.id); S.msgs = S.msgs.filter(m => m !== x); return;
+    }
     case 'delnews': {
       need(v.admin); const x = (S.posts || []).find(p => p.id === a.id); if (!x) throw new Error('Post not found');
       S.posts = S.posts.filter(p => p.id !== a.id);
