@@ -141,6 +141,25 @@ function dmPeople(v) {
 }
 const SERIES = '2027';
 const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => !m.admin && new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).map(m => +m.mid.slice(4))) + 1).padStart(3, '0');
+(function importLists() {
+  S.imported = S.imported || {};
+  const name = 'import1';
+  if (S.imported[name] || !process.env.SEED_KEY) return;
+  let rows = [];
+  try {
+    const b = Buffer.from(fs.readFileSync(path.join(__dirname, name + '.enc'), 'utf8'), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.SEED_KEY, 'hex'), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));
+    rows = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+  } catch (e) { console.error('import read failed', e.message); return; }
+  let added = 0, skipped = 0;
+  rows.forEach(r => {
+    const ex = r.p && S.members.find(m => m.phone === r.p);
+    if (ex) { if (ex.admin && !ex.name) Object.assign(ex, { name: r.n, org: r.c, address: r.ad }); skipped++; return; }
+    S.members.push(blank({ id: 'm' + (S.seq++), phone: r.p, name: r.n, org: r.c, district: r.d, area: r.a, address: r.ad, note: r.note || '', status: 'approved', mid: nextMid(), approvedAt: Date.now(), approvedBy: 'import' }));
+    added++;
+  });
+  S.imported[name] = Date.now(); save(); console.log('imported', added, 'members, skipped', skipped);
+})();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
   if (key === 'Member') { m.post = 'Member'; m.no = 0; return; }
