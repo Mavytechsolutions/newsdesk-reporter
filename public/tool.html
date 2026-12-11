@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="te">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>RTI దరఖాస్తు మేకర్ – ZENZIQ</title>
+<meta name="description" content="సమాచార హక్కు (RTI) దరఖాస్తును తెలుగులో నిమిషాల్లో తయారు చేసి PDF గా డౌన్‌లోడ్ చేయండి. కేవలం ₹10.">
+<meta property="og:title" content="RTI దరఖాస్తు మేకర్ – కేవలం ₹10">
+<meta property="og:description" content="తెలుగులో RTI దరఖాస్తు నిమిషాల్లో తయారు చేసి PDF డౌన్‌లోడ్ చేయండి. మీ PDFలు ఎప్పటికీ సురక్షితం.">
+<meta property="og:image" content="https://zenziq.com/og-te.jpg">
+<meta name="theme-color" content="#0A0E1A">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&family=Noto+Sans+Telugu:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--bg2:#111729;--card:#141B30;--line:#232C47;--text:#EEF1F8;--mute:#9AA4BF;--amber:#FFB020;--teal:#19D3C5;--grad:linear-gradient(135deg,#FF3B47 0%,#FF7A3D 45%,#FFB020 100%)}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{font-family:Inter,"Noto Sans Telugu",system-ui,sans-serif;background:var(--bg);color:var(--text);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}
+.wrap{max-width:640px;margin:0 auto;padding:0 18px}
+header{border-bottom:1px solid var(--line);background:rgba(10,14,26,.9);position:sticky;top:0;z-index:5;backdrop-filter:blur(12px)}
+.nav{display:flex;align-items:center;justify-content:space-between;height:58px}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:20px;letter-spacing:.02em}.logo img{width:28px}
+.hero{padding:30px 0 10px;position:relative}
+.hero:before{content:"";position:absolute;right:-160px;top:-120px;width:420px;height:420px;background:radial-gradient(circle,rgba(255,59,71,.25),transparent 62%);pointer-events:none}
+.pill{display:inline-block;background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.35);color:#ffd27a;font-size:12.5px;font-weight:700;padding:5px 11px;border-radius:99px}
+h1{font-size:clamp(30px,8vw,42px);line-height:1.2;margin:12px 0 8px;font-weight:800}
+h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:#c3cadc;font-size:16px}
+.price{display:flex;align-items:baseline;gap:8px;margin:18px 0 6px}.price b{font-size:44px;font-weight:800}.price span{color:var(--mute);font-size:14px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:14px;font:700 16px Inter,"Noto Sans Telugu",sans-serif;padding:15px 18px;cursor:pointer;-webkit-tap-highlight-color:transparent;text-align:center}
+.btn:active{transform:scale(.98)}.btn:disabled{opacity:.6}
+.hot{background:var(--grad);color:#1a0a00;box-shadow:0 10px 30px -10px rgba(255,80,60,.7)}
+.ghost{background:rgba(255,255,255,.06);color:var(--text);border:1px solid var(--line)}
+.wa{background:#1FAF5A;color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:16px 0}
+.card h2{font-size:18px;margin-bottom:8px}
+.steps{list-style:none;display:grid;gap:10px;counter-reset:s}
+.steps li{display:flex;gap:12px;align-items:flex-start;font-size:15px}
+.steps li:before{counter-increment:s;content:counter(s);flex:none;width:28px;height:28px;border-radius:9px;background:var(--grad);color:#1a0a00;font-weight:800;display:grid;place-items:center;font-size:14px}
+.ok{color:#5fe39a}.bad{color:#ff8c94}.mute{color:var(--mute);font-size:14px}
+label{display:block;font-size:13.5px;font-weight:600;color:#c3cadc;margin:12px 0 6px}
+input{width:100%;background:#0c1222;border:1px solid var(--line);border-radius:12px;color:var(--text);font:16px Inter,sans-serif;padding:13px 14px;outline:none}
+input:focus{border-color:#ff7a3d}
+.err{color:#ff8c94;font-size:14px;margin-top:10px;min-height:20px}
+.acc{border:1.5px solid transparent;background:linear-gradient(var(--card),var(--card)) padding-box,var(--grad) border-box}
+.rid{font-family:ui-monospace,monospace;font-size:20px;font-weight:800;letter-spacing:.06em;background:#0c1222;border:1px dashed #3a4566;border-radius:10px;padding:8px 12px;display:inline-block;margin:4px 0}
+.pdf{display:flex;align-items:center;gap:10px;padding:12px 0;border-top:1px solid var(--line)}.pdf:first-child{border-top:0}
+.pdf div{flex:1;min-width:0}.pdf b{display:block;font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdf a{background:#232C47;border-radius:10px;padding:8px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:none;align-items:flex-end;justify-content:center}.sheet-bg.on{display:flex}
+.sheet{background:var(--bg2);border:1px solid var(--line);border-radius:24px 24px 0 0;width:100%;max-width:520px;max-height:92vh;overflow:auto;padding:16px 20px calc(22px + env(safe-area-inset-bottom))}
+.small{font-size:12.5px;color:var(--mute);margin-top:12px;text-align:center}
+footer{color:var(--mute);font-size:13px;padding:26px 0 40px;text-align:center}footer a{text-decoration:underline}
+@media(min-width:700px){.sheet-bg{align-items:center}.sheet{border-radius:24px}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav"><a class="logo" href="/"><img src="/favicon.svg" alt="">ZENZIQ</a><a class="mute" href="#recover">నా PDFలు / My PDFs</a></div></header>
+
+<main class="wrap">
+  <div id="notFound" class="card" hidden><p>ఈ టూల్ ప్రస్తుతం అందుబాటులో లేదు. / This tool is not available right now.</p></div>
+
+  <!-- buyer's access (shown after payment or when link/stored access exists) -->
+  <section id="accessBox" hidden></section>
+
+  <section class="hero" id="sales">
+    <span class="pill">✍️ తెలుగులో · Telugu</span>
+    <h1 id="title">RTI దరఖాస్తు <em>మేకర్</em></h1>
+    <p class="lead" id="desc">సమాచార హక్కు చట్టం 2005 కింద దరఖాస్తును తెలుగులో నిమిషాల్లో తయారు చేసి, A4 PDF గా డౌన్‌లోడ్ లేదా ప్రింట్ చేయండి.</p>
+    <div class="price"><b id="price">₹10</b><span id="hours">· 24 గంటల యాక్సెస్</span></div>
+    <button class="btn hot" id="buyBtn">₹10 చెల్లించి ఇప్పుడే వాడండి</button>
+    <p class="small">UPI · Cards · Net banking — Razorpay ద్వారా సురక్షిత చెల్లింపు</p>
+  </section>
+
+  <div class="card">
+    <h2>ఎలా పనిచేస్తుంది / How it works</h2>
+    <ol class="steps">
+      <li><span>₹10 చెల్లించండి – వెంటనే యాక్సెస్ వస్తుంది.</span></li>
+      <li><span>మీ పేరు, చిరునామా, కార్యాలయం, కావాల్సిన సమాచారం టైప్ చేయండి.</span></li>
+      <li><span>"PDF" నొక్కండి – A4 దరఖాస్తు డౌన్‌లోడ్ అవుతుంది, ప్రింట్ చేసి సంతకం పెట్టండి.</span></li>
+      <li><span>మీరు చేసిన ప్రతి PDF మా దగ్గర కూడా సేవ్ అవుతుంది – ఫోన్ మారినా, ఫైల్ పోయినా "నా PDFలు" లో మళ్ళీ డౌన్‌లోడ్ చేసుకోండి.</span></li>
+    </ol>
+  </div>
+
+  <div class="card" id="recover">
+    <h2>ఇప్పటికే చెల్లించారా? / Already paid?</h2>
+    <p class="mute">మీ మొబైల్ నంబర్, ఆర్డర్ ID ఇస్తే మీ యాక్సెస్, PDFలు మళ్ళీ వస్తాయి.</p>
+    <label for="r-phone">మొబైల్ నంబర్</label><input id="r-phone" inputmode="numeric" maxlength="13" placeholder="10 అంకెలు">
+    <label for="r-id">ఆర్డర్ ID (ZQ…)</label><input id="r-id" autocapitalize="characters" placeholder="ZQ…">
+    <div class="err" id="r-err"></div>
+    <button class="btn ghost" id="r-btn">నా PDFలు చూపించు / Show my PDFs</button>
+    <p class="small">ఆర్డర్ ID మర్చిపోయారా? WhatsApp చేయండి – మేము లింక్ పంపుతాం.</p>
+    <a class="btn wa" style="margin-top:10px" id="waHelp" target="_blank" rel="noopener">WhatsApp: +91 99599 59524</a>
+  </div>
+</main>
+<footer>© ZENZIQ · <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a> · <a href="/refund">Refund</a></footer>
+
+<div class="sheet-bg" id="sheetBg"><div class="sheet">
+  <h2 style="font-size:21px">చెల్లింపు / Payment</h2>
+  <p class="mute" id="sheetSub"></p>
+  <form id="buyForm" novalidate>
+    <label for="f-name">మీ పేరు *</label><input id="f-name" name="name" autocomplete="name" required>
+    <label for="f-phone">మొబైల్ నంబర్ (WhatsApp) *</label><input id="f-phone" name="phone" inputmode="numeric" autocomplete="tel" maxlength="13" required placeholder="10 అంకెలు">
+    <p class="mute" style="margin-top:6px">ఈ నంబర్‌తో మీ PDFలు ఎప్పుడైనా తిరిగి పొందవచ్చు.</p>
+    <div class="err" id="err"></div>
+    <button class="btn hot" id="payBtn" type="submit">₹10 చెల్లించండి</button>
+    <button class="btn ghost" type="button" style="margin-top:10px" onclick="closeSheet()">రద్దు / Cancel</button>
+  </form>
+</div></div>
+
+<script src="https://checkout.razorpay.com/v1/checkout.js" defer></script>
+<script>
+const $ = id => document.getElementById(id);
+const FILE_ID = location.pathname.split('/')[2] || '';
+const WA = '919959959524', wa = t => `https://wa.me/${WA}?text=${encodeURIComponent(t)}`;
+$('waHelp').href = wa('హలో ZENZIQ, RTI మేకర్ కోసం చెల్లించాను. నా PDFల లింక్ కావాలి. నా మొబైల్: ');
+const KEY = 'zq_access';
+const store = { get(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }, add(a){ try { const l = store.get().filter(x => x.token !== a.token); l.unshift(a); localStorage.setItem(KEY, JSON.stringify(l.slice(0, 30))); } catch {} } };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const when = iso => new Date(iso).toLocaleString('te-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' });
+let file = null, cfg = {};
+
+fetch('/api/config').then(r => r.json()).then(c => {
+  cfg = c; file = (c.files || []).find(f => f.id === FILE_ID);
+  if (!file) { $('notFound').hidden = false; $('sales').hidden = true; return; }
+  if (file.title_te) $('title').textContent = file.title_te;
+  if (file.desc) $('desc').textContent = file.desc;
+  $('price').textContent = '₹' + file.price.toLocaleString('en-IN');
+  $('hours').textContent = '· ' + file.access_hours + ' గంటల యాక్సెస్ · PDFలు ఎప్పటికీ';
+  $('buyBtn').textContent = `₹${file.price} చెల్లించి ఇప్పుడే వాడండి`;
+  $('payBtn').textContent = `₹${file.price} చెల్లించండి`;
+  $('sheetSub').textContent = `${file.title_te || file.title} · ₹${file.price}`;
+}).catch(() => {});
+
+// Show the buyer's access + PDFs (from link #t=…, or saved on this phone)
+async function showAccess(token, fresh) {
+  try {
+    const r = await fetch('/api/access/' + token); if (!r.ok) return false;
+    const a = await r.json(); store.add({ token, receipt: a.receipt, file_id: a.file_id });
+    const live = Date.parse(a.expires_at) > Date.now();
+    const pdfs = a.pdfs.length ? a.pdfs.map(p => `<div class="pdf"><div><b>${esc(p.name)}</b><span class="mute">${when(p.created_at)} · ${Math.round(p.size/1024)} KB</span></div><a href="/api/pdf/${token}/${p.id}?view=1" target="_blank" rel="noopener">చూడు</a><a href="/api/pdf/${token}/${p.id}">⬇</a></div>`).join('')
+      : '<p class="mute">ఇంకా PDFలు లేవు. మేకర్ తెరిచి "PDF" నొక్కండి – అది ఇక్కడ సేవ్ అవుతుంది.</p>';
+    $('accessBox').innerHTML = `<div class="card acc">
+      ${fresh ? '<p class="ok" style="font-weight:700;font-size:17px">✓ చెల్లింపు విజయవంతం! / Payment successful</p>' : ''}
+      <h2>${esc(a.product_name)}</h2>
+      <p class="mute">ఆర్డర్ ID – స్క్రీన్‌షాట్ తీసుకోండి:</p><div class="rid">${esc(a.receipt)}</div>
+      <p class="mute" style="margin:8px 0 14px">${live ? 'యాక్సెస్ ఉంది ' + when(a.expires_at) + ' వరకు' : 'యాక్సెస్ సమయం ముగిసింది – మీ PDFలు కింద ఉన్నాయి.'}</p>
+      ${live && a.online ? `<a class="btn hot" href="/api/use/${token}">RTI మేకర్ తెరవండి / Open maker</a>` : ''}
+      <h2 style="margin-top:18px">నా PDFలు / My PDFs</h2><div>${pdfs}</div>
+      <a class="btn wa" style="margin-top:14px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('నా RTI PDFల లింక్ (ZENZIQ): ' + location.origin + '/tool/' + a.file_id + '#t=' + token)}">ఈ లింక్‌ను నా WhatsApp కి సేవ్ చేయి</a>
+    </div>`;
+    $('accessBox').hidden = false;
+    if (fresh || location.hash.includes('t=')) $('accessBox').scrollIntoView({ behavior: 'smooth' });
+    return true;
+  } catch { return false; }
+}
+const hashT = (location.hash.match(/t=([a-f0-9]{40})/) || [])[1];
+const mine = store.get().filter(x => x.file_id === FILE_ID && /^[a-f0-9]{40}$/.test(x.token));
+if (hashT) showAccess(hashT); else if (mine[0]) showAccess(mine[0].token);
+
+// Buy
+const bg = $('sheetBg');
+function closeSheet(){ bg.classList.remove('on'); document.body.style.overflow=''; }
+$('buyBtn').onclick = () => { if (!cfg.payments) { location.href = wa('హలో ZENZIQ, RTI మేకర్ కావాలి.'); return; } bg.classList.add('on'); document.body.style.overflow='hidden'; };
+bg.addEventListener('click', e => { if (e.target === bg) closeSheet(); });
+const err = $('err'), pay = $('payBtn');
+$('buyForm').addEventListener('submit', async e => {
+  e.preventDefault(); err.textContent = '';
+  const name = $('f-name').value.trim(), phone = $('f-phone').value.replace(/\D/g,'').slice(-10);
+  if (name.length < 2) return err.textContent = 'దయచేసి మీ పేరు ఇవ్వండి.';
+  if (!/^[6-9]\d{9}$/.test(phone)) return err.textContent = 'సరైన 10 అంకెల మొబైల్ నంబర్ ఇవ్వండి.';
+  pay.disabled = true; pay.textContent = 'తెరుస్తోంది…';
+  try {
+    const r = await fetch('/api/order', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ file_id: FILE_ID, name, phone }) });
+    const o = await r.json(); if (!r.ok) throw new Error(o.error);
+    store.add({ pending: o.receipt, file_id: FILE_ID, token: 'p-' + o.receipt, phone });
+    const rzp = new Razorpay({ key: o.key_id, order_id: o.order_id, amount: o.amount, currency: 'INR', name: 'ZENZIQ', description: o.product_name, prefill: o.prefill, theme: { color: '#FF5A3D' },
+      handler: async p => {
+        pay.textContent = 'నిర్ధారిస్తోంది…';
+        const v = await fetch('/api/verify', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(p) }).then(r => r.json()).catch(() => ({}));
+        if (!v.ok || !v.token) { err.innerHTML = `చెల్లింపు నిర్ధారణ ఆలస్యమైంది. "ఇప్పటికే చెల్లించారా?" లో మొబైల్ + ఆర్డర్ ID <b>${esc(o.receipt)}</b> ఇవ్వండి.`; $('r-phone').value = phone; $('r-id').value = o.receipt; return reset(); }
+        closeSheet(); reset(); history.replaceState(null, '', '#t=' + v.token); await showAccess(v.token, true);
+      },
+      modal: { ondismiss: reset } });
+    rzp.on('payment.failed', r => { err.textContent = 'చెల్లింపు విఫలమైంది: ' + (r.error?.description || 'మళ్ళీ ప్రయత్నించండి.'); });
+    rzp.open();
+  } catch (x) { err.textContent = x.message || 'ఏదో పొరపాటు జరిగింది. మళ్ళీ ప్రయత్నించండి.'; reset(); }
+});
+function reset(){ pay.disabled = false; pay.textContent = file ? `₹${file.price} చెల్లించండి` : 'చెల్లించండి'; }
+
+// Recover
+$('r-btn').onclick = async () => {
+  const e = $('r-err'); e.textContent = '';
+  const phone = $('r-phone').value.replace(/\D/g,'').slice(-10), receipt = $('r-id').value.trim().toUpperCase();
+  if (!/^[6-9]\d{9}$/.test(phone) || !receipt) return e.textContent = 'మొబైల్ నంబర్, ఆర్డర్ ID రెండూ ఇవ్వండి.';
+  $('r-btn').disabled = true;
+  try {
+    const r = await fetch('/api/recover', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ phone, receipt }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    history.replaceState(null, '', '#t=' + j.token); await showAccess(j.token);
+  } catch (x) { e.textContent = x.message; }
+  $('r-btn').disabled = false;
+};
+// Pre-fill recovery if a payment was started on this phone
+const pend = store.get().find(x => x.pending && x.file_id === FILE_ID);
+if (pend) { $('r-phone').value = pend.phone || ''; $('r-id').value = pend.pending; }
+</script>
+</body>
+</html>

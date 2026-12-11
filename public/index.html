@@ -279,6 +279,14 @@ input:focus,textarea:focus,select:focus{border-color:#ff7a3d;box-shadow:0 0 0 3p
   </div>
 </section>
 
+<section id="tools" hidden>
+  <div class="wrap">
+    <div class="kicker">Ready-made tools · రెడీమేడ్ టూల్స్</div>
+    <h2 class="sec-h">Pay a little, use it right away</h2>
+    <div class="grid" id="toolCards"></div>
+  </div>
+</section>
+
 <section id="how">
   <div class="wrap">
     <div class="kicker">How it works</div>
@@ -409,7 +417,9 @@ document.getElementById('cards').innerHTML = PRODUCTS.map(p => `
   </article>`).join('');
 
 let cfg = { payments:false }, current = null;
-fetch('/api/config').then(r => r.json()).then(c => { cfg = c; if (!cfg.payments) { document.getElementById('payBtn').textContent = 'Order on WhatsApp'; document.getElementById('waBtn').hidden = true; } }).catch(() => {});
+fetch('/api/config').then(r => r.json()).then(c => { cfg = c;
+  if ((c.files||[]).length) { document.getElementById('tools').hidden = false;
+    document.getElementById('toolCards').innerHTML = c.files.map(f => `<article class="card c3"><div class="ic">${ICONS.editor}</div><h3>${f.title_te || f.title}</h3><div class="sub">${f.title}</div><div class="price"><b>${inr(f.price)}</b><span>${f.online ? f.access_hours + 'h access · PDFs kept forever' : 'download'}</span></div><a class="btn btn-hot" href="/tool/${f.id}">Use now / ఇప్పుడే వాడండి</a></article>`).join(''); } if (!cfg.payments) { document.getElementById('payBtn').textContent = 'Order on WhatsApp'; document.getElementById('waBtn').hidden = true; } }).catch(() => {});
 
 const bg = document.getElementById('sheetBg');
 function openSheet(id){

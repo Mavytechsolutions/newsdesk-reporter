@@ -35,6 +35,20 @@ button.g{background:#232C47;color:#fff;margin:0}
     <p class="mu" style="margin-top:12px">Get them from Razorpay Dashboard → Account & Settings → API Keys. Keys are checked with Razorpay before saving and stay on the server only.</p>
   </div>
   <div class="box">
+    <h2>Paid tools & files</h2>
+    <div id="files" class="mu">Loading…</div>
+    <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">+ Add a new tool / file</summary>
+      <label>Title (English)</label><input id="nf-title" placeholder="RTI Application Maker">
+      <label>Title (Telugu)</label><input id="nf-te" placeholder="RTI దరఖాస్తు మేకర్">
+      <label>Short description</label><input id="nf-desc">
+      <label>Price (₹)</label><input id="nf-price" type="number" value="10">
+      <label>Access hours (for online HTML tools)</label><input id="nf-hours" type="number" value="24">
+      <label>File</label><input id="nf-file" type="file">
+      <button id="nf-go">Upload</button><div class="msg" id="nf-msg"></div>
+      <p class="mu" style="margin-top:8px">HTML tools are used online only – buyers never get the file. Other files (PDF etc.) are downloaded after payment.</p>
+    </details>
+  </div>
+  <div class="box">
     <h2>Orders</h2>
     <div class="sum" id="sum"></div>
     <div id="orders" class="mu">Loading…</div>
@@ -61,11 +75,34 @@ async function loadOrders(){
     <div>${esc(o.name)} · <a style="color:#FFB020" href="https://wa.me/91${esc(o.phone)}" target="_blank">${esc(o.phone)}</a> ${o.email ? '· ' + esc(o.email) : ''}</div>
     <div class="mu">${esc(o.channel || '')} ${o.notes ? '– ' + esc(o.notes) : ''}</div>
     <div class="mu">${esc(o.receipt)} · ${new Date(o.created_at).toLocaleString('en-IN')} ${o.payment_id ? '· ' + esc(o.payment_id) : ''}</div>
+    ${o.file_id && o.dl_token ? `<div class="mu">Buyer link: <a style="color:#FFB020" target="_blank" href="/tool/${esc(o.file_id)}#t=${esc(o.dl_token)}">open</a> · PDFs saved: ${(o.pdfs||[]).length} · <a style="color:#5fe39a" target="_blank" href="https://wa.me/91${esc(o.phone)}?text=${encodeURIComponent('ZENZIQ – మీ RTI మేకర్ / PDFల లింక్: ' + location.origin + '/tool/' + o.file_id + '#t=' + o.dl_token)}">send on WhatsApp</a></div>` : ''}
+    ${o.file_id && o.status === 'created' ? `<button class="g" style="margin-top:6px" data-rc="${esc(o.receipt)}">Re-check payment with Razorpay</button>` : ''}
     ${o.status !== 'created' ? `<select data-r="${esc(o.receipt)}" style="max-width:200px;padding:7px;margin-top:6px">${['paid','in_progress','delivered'].map(s => `<option ${s===o.status?'selected':''} value="${s}">${s.replace('_',' ')}</option>`).join('')}</select>` : ''}
   </div>`).join('') : 'No orders yet.';
 }
+async function loadFiles(){
+  const { files } = await api('/api/admin/files');
+  $('files').innerHTML = files.length ? files.map(f => `<div class="o"><div class="h"><span>${esc(f.title)} · ₹${f.price}</span><span class="st ${f.active?'paid':''}">${f.size ? (f.active ? 'on sale' : 'hidden') : 'no file'}</span></div>
+    <div class="mu">${esc(f.title_te||'')} · ${f.size ? esc(f.filename)+' · '+Math.round(f.size/1024)+' KB' : 'upload missing'} · ${f.access_hours||24}h access</div>
+    <div class="mu">Page: <a style="color:#FFB020" href="/tool/${esc(f.id)}" target="_blank">zenziq.com/tool/${esc(f.id)}</a></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px"><button class="g" data-f="${esc(f.id)}" data-a="${f.active?0:1}">${f.active?'Hide':'Put on sale'}</button><button class="g" data-f="${esc(f.id)}" data-p="1">Change price</button></div></div>`).join('') : 'No paid files yet.';
+}
+$('files').onclick = async e => { const b = e.target.closest('button[data-f]'); if (!b) return;
+  if (b.dataset.p) { const v = prompt('New price in ₹'); if (!v) return; await api('/api/admin/files/update', { id: b.dataset.f, price: +v }); }
+  else await api('/api/admin/files/update', { id: b.dataset.f, active: b.dataset.a === '1' });
+  loadFiles(); };
+$('nf-go').onclick = async () => { const m = $('nf-msg'), f = $('nf-file').files[0]; m.className='msg';
+  if (!f) { m.textContent = 'Choose a file.'; return; }
+  try { m.textContent = 'Creating…';
+    const { id } = await api('/api/admin/files/create', { title: $('nf-title').value, title_te: $('nf-te').value, desc: $('nf-desc').value, price: $('nf-price').value, access_hours: $('nf-hours').value });
+    const C = 700*1024; for (let i = 0, off = 0; off < f.size; i++, off += C) { m.textContent = `Uploading ${Math.min(100, Math.round((off+C)/f.size*100))}%…`;
+      const r = await fetch(`/api/admin/files/chunk?id=${encodeURIComponent(id)}&i=${i}`, { method:'POST', headers:{ Authorization:'Bearer '+T }, body: f.slice(off, off+C) }); if (!r.ok) throw new Error((await r.json()).error); }
+    await api('/api/admin/files/finish', { id, filename: f.name, mime: f.type, size: f.size });
+    m.className='msg ok'; m.textContent = '✓ Uploaded and on sale: zenziq.com/tool/' + id; loadFiles();
+  } catch (e) { m.className='msg bad'; m.textContent = e.message; } };
+$('orders').onclick = async e => { const b = e.target.closest('button[data-rc]'); if (!b) return; b.textContent = 'Checking…'; try { const r = await api('/api/admin/order-recheck', { receipt: b.dataset.rc }); b.textContent = r.ok ? 'Paid ✓' : 'No payment found'; loadOrders(); } catch (x) { b.textContent = x.message; } };
 $('orders').onchange = async e => { const s = e.target.closest('select'); if (s) { await api('/api/admin/order-status', { receipt: s.dataset.r, status: s.value }); loadOrders(); } };
-async function start(){ $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; await loadKeys(); await loadOrders(); }
+async function start(){ $('login').hidden = true; $('app').hidden = false; $('out').hidden = false; await loadKeys(); await loadFiles(); await loadOrders(); }
 if (T) start().catch(logout);
 </script>
 </main></body></html>

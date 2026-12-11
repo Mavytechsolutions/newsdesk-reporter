@@ -11,6 +11,9 @@ const PUB = path.join(path.dirname(new URL(import.meta.url).pathname), 'public')
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 const SETTINGS = path.join(DATA, 'settings.json');
 const ORDERS = path.join(DATA, 'orders.json');
+const FILES = path.join(DATA, 'files.json');      // paid downloads (metadata)
+const FDIR = path.join(DATA, 'files');            // paid downloads (the files – never public)
+fs.mkdirSync(FDIR, { recursive: true });
 fs.mkdirSync(DATA, { recursive: true });
 
 // Prices live on the server only (rupees). The browser never sets the amount.
@@ -50,6 +53,31 @@ const hits = new Map(); // simple rate limit per IP
 const limited = (req, max = 20) => { const ip = req.headers['x-forwarded-for']?.split(',')[0] || req.socket.remoteAddress; const now = Date.now(); const a = (hits.get(ip) || []).filter(t => now - t < 60000); a.push(now); hits.set(ip, a); return a.length > max; };
 const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && crypto.timingSafeEqual(x, y); };
 
+const files = () => readJSON(FILES, []);
+const fileById = (id) => files().find(f => f.id === id);
+const publicFile = (f) => ({ id: f.id, title: f.title, title_te: f.title_te, desc: f.desc, price: f.price, online: f.mime.startsWith('text/html'), access_hours: f.access_hours || 24 });
+const accessUntil = (o, f) => new Date(Date.parse(o.paid_at || o.created_at) + (f?.access_hours || 24) * 3600e3).toISOString();
+const dlLinks = (o) => { if (!o.dl_token) return {}; const html = (fileById(o.file_id)?.mime || o.mime || '').startsWith('text/html');
+  return { token: o.dl_token, online: html, use: html ? `/api/use/${o.dl_token}` : null, download: html ? null : `/api/download/${o.dl_token}`, page: `/tool/${o.file_id}#t=${o.dl_token}`, expires_at: accessUntil(o, fileById(o.file_id)) }; };
+const htmlMsg = (res, code, msg) => { res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body style="font:17px/1.6 system-ui,sans-serif;background:#0A0E1A;color:#EEF1F8;padding:28px;max-width:560px;margin:auto"><p><b>ZENZIQ</b></p><p>${msg}</p><style>a{color:#FFB020}</style>`); };
+// Make sure a file order is really paid (used when the browser closed before /api/verify).
+async function confirmWithRazorpay(o) {
+  if (o.status !== 'created') return o.status === 'paid' || o.status === 'delivered';
+  const k = keys(); if (!k.secret) return false;
+  const p = await rz(k, 'GET', `/orders/${o.order_id}/payments`);
+  let pay = (p.items || []).find(x => x.status === 'captured');
+  const auth = (p.items || []).find(x => x.status === 'authorized');
+  if (!pay && auth) { try { pay = await rz(k, 'POST', `/payments/${auth.id}/capture`, { amount: auth.amount, currency: 'INR' }); } catch {} }
+  if (!pay || pay.status !== 'captured' || pay.amount !== o.amount * 100) return false;
+  markPaid(o, pay.id); return true;
+}
+function markPaid(o, pid) {
+  o.status = 'paid'; o.payment_id = pid; o.paid_at = o.paid_at || new Date().toISOString();
+  if (o.file_id && !o.dl_token) { o.dl_token = crypto.randomBytes(20).toString('hex'); o.mime = fileById(o.file_id)?.mime; }
+}
+const rawBody = (req, max) => new Promise((ok, no) => { const c = []; let n = 0; req.on('data', d => { n += d.length; if (n > max) { no(new Error('Piece too large')); req.destroy(); } else c.push(d); }); req.on('end', () => ok(Buffer.concat(c))); });
+const slug = (t) => String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'file';
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.txt': 'text/plain' };
 
 async function api(req, res, url) {
@@ -57,13 +85,14 @@ async function api(req, res, url) {
 
   if (p === '/api/config' && req.method === 'GET') {
     const k = keys();
-    return send(res, 200, { payments: !!(k.id && k.secret), key_id: k.id, products: PRODUCTS });
+    return send(res, 200, { payments: !!(k.id && k.secret), key_id: k.id, products: PRODUCTS, files: files().filter(f => f.active && f.size).map(publicFile) });
   }
 
   if (p === '/api/order' && req.method === 'POST') {
     if (limited(req, 10)) return send(res, 429, { error: 'Too many tries. Please wait a minute.' });
     const b = await body(req);
-    const prod = PRODUCTS[b.product];
+    let prod = PRODUCTS[b.product], fileId = null;
+    if (!prod && b.file_id) { const f = fileById(b.file_id); if (f && f.active && f.size) { prod = { name: f.title, price: f.price }; fileId = f.id; } }
     if (!prod) return send(res, 400, { error: 'Please choose a product.' });
     const name = clean(b.name, 80), phone = clean(b.phone, 15).replace(/\D/g, ''), email = clean(b.email, 100), channel = clean(b.channel, 100), notes = clean(b.notes, 500);
     if (name.length < 2) return send(res, 400, { error: 'Please enter your name.' });
@@ -72,9 +101,9 @@ async function api(req, res, url) {
     const k = keys();
     if (!k.id || !k.secret) return send(res, 503, { error: 'Online payment is being set up. Please order on WhatsApp.' });
     const receipt = 'ZQ' + Date.now().toString(36).toUpperCase();
-    const o = await rz(k, 'POST', '/orders', { amount: prod.price * 100, currency: 'INR', receipt, notes: { product: b.product, name, phone, channel } });
+    const o = await rz(k, 'POST', '/orders', { amount: prod.price * 100, currency: 'INR', receipt, notes: { product: fileId ? 'file:' + fileId : b.product, name, phone, channel } });
     const all = readJSON(ORDERS, []);
-    all.unshift({ receipt, order_id: o.id, product: b.product, product_name: prod.name, amount: prod.price, name, phone: phone.slice(-10), email, channel, notes, status: 'created', created_at: new Date().toISOString() });
+    all.unshift({ receipt, order_id: o.id, product: fileId ? 'file' : b.product, file_id: fileId, product_name: prod.name, amount: prod.price, name, phone: phone.slice(-10), email, channel, notes, status: 'created', created_at: new Date().toISOString() });
     writeJSON(ORDERS, all);
     return send(res, 200, { order_id: o.id, amount: o.amount, currency: 'INR', key_id: k.id, receipt, product_name: prod.name, prefill: { name, contact: phone.slice(-10), email } });
   }
@@ -89,9 +118,76 @@ async function api(req, res, url) {
     const o = all.find(x => x.order_id === oid);
     if (!o) return send(res, 404, { error: 'Order not found.' });
     if (!safeEq(expected, sig)) { o.status = 'signature_failed'; writeJSON(ORDERS, all); return send(res, 400, { error: 'Payment could not be verified. If money was taken, contact us on WhatsApp.' }); }
-    o.status = 'paid'; o.payment_id = pid; o.paid_at = new Date().toISOString();
+    markPaid(o, pid);
     writeJSON(ORDERS, all);
-    return send(res, 200, { ok: true, receipt: o.receipt, product_name: o.product_name, amount: o.amount, name: o.name });
+    return send(res, 200, { ok: true, receipt: o.receipt, product_name: o.product_name, amount: o.amount, name: o.name, file_id: o.file_id, ...dlLinks(o) });
+  }
+
+  // ---- paid files / online tools
+  // HTML tools are only USED online (never downloaded). Every PDF the buyer makes is saved on the server for them.
+  const tm = p.match(/^\/api\/(use|download|access)\/([a-f0-9]{40})$/);
+  if (tm && req.method === 'GET') {
+    const o = readJSON(ORDERS, []).find(x => x.dl_token === tm[2] && ['paid', 'delivered'].includes(x.status));
+    const f = o && fileById(o.file_id); const fp = f && path.join(FDIR, f.id + '.bin');
+    if (tm[1] === 'access') {
+      if (!o) return send(res, 404, { error: 'Link not valid.' });
+      return send(res, 200, { receipt: o.receipt, product_name: o.product_name, file_id: o.file_id, online: !!f?.mime?.startsWith('text/html'), expires_at: accessUntil(o, f), pdfs: (o.pdfs || []).map(({ id, name, size, created_at }) => ({ id, name, size, created_at })) });
+    }
+    if (!f || !fs.existsSync(fp)) return htmlMsg(res, 404, 'This link is not valid. Please message ZENZIQ on WhatsApp +91 99599 59524 with your Order ID.');
+    if (f.mime.startsWith('text/html')) {
+      if (tm[1] !== 'use') return htmlMsg(res, 403, 'This tool can only be used online. <a href="/tool/' + f.id + '">Open it here</a>.');
+      if (Date.parse(accessUntil(o, f)) < Date.now()) return htmlMsg(res, 403, `Your access time is over. Your saved PDFs are still here: <a href="/tool/${f.id}#t=${o.dl_token}">My PDFs</a>. To make a new application, please buy access again.`);
+      let html = fs.readFileSync(fp, 'utf8');
+      const inj = `<script>window.__ZQ=${JSON.stringify({ t: o.dl_token, until: accessUntil(o, f), tool: f.id })};</script><script src="/zq-tool.js"></script>`;
+      html = html.includes('</body>') ? html.replace(/<\/body>(?![\s\S]*<\/body>)/, inj + '</body>') : html + inj;
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'X-Frame-Options': 'SAMEORIGIN', 'Referrer-Policy': 'no-referrer' });
+      return res.end(html);
+    }
+    res.writeHead(200, { 'Content-Type': f.mime, 'Content-Length': fs.statSync(fp).size, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex', 'Content-Disposition': `attachment; filename="${f.filename.replace(/[^\w.\- ]/g, '_')}"` });
+    return fs.createReadStream(fp).pipe(res);
+  }
+  // Buyer's PDFs: upload in pieces (each under 1 MB), list, download again any time.
+  const pm = p.match(/^\/api\/pdf\/([a-f0-9]{40})(?:\/([a-z0-9]{8,40}))?$/);
+  if (pm) {
+    const all = readJSON(ORDERS, []); const o = all.find(x => x.dl_token === pm[1] && ['paid', 'delivered'].includes(x.status));
+    if (!o) return send(res, 404, { error: 'Link not valid.' });
+    const dir = path.join(DATA, 'pdfs', o.receipt); fs.mkdirSync(dir, { recursive: true });
+    if (req.method === 'GET' && pm[2]) {
+      const d = (o.pdfs || []).find(x => x.id === pm[2]); const fp = d && path.join(dir, d.id + '.pdf');
+      if (!d || !fs.existsSync(fp)) return htmlMsg(res, 404, 'PDF not found.');
+      res.writeHead(200, { 'Content-Type': 'application/pdf', 'Content-Length': fs.statSync(fp).size, 'Cache-Control': 'private, no-store',
+        'Content-Disposition': `${url.searchParams.get('view') === '1' ? 'inline' : 'attachment'}; filename="document.pdf"; filename*=UTF-8''${encodeURIComponent(d.name)}` });
+      return fs.createReadStream(fp).pipe(res);
+    }
+    if (req.method === 'POST') {
+      const f = fileById(o.file_id);
+      if (Date.parse(accessUntil(o, f)) + 3600e3 < Date.now()) return send(res, 403, { error: 'Access time is over.' });
+      if ((o.pdfs || []).length >= 200) return send(res, 400, { error: 'Too many PDFs.' });
+      const up = (url.searchParams.get('u') || '').replace(/[^a-z0-9]/g, '').slice(0, 30), i = +url.searchParams.get('i');
+      if (!up) return send(res, 400, { error: 'Bad upload' });
+      const part = path.join(dir, up + '.part');
+      if (url.searchParams.get('done') !== '1') {
+        const buf = await rawBody(req, 900 * 1024);
+        if (i === 0) fs.writeFileSync(part, buf); else { if (!fs.existsSync(part) || fs.statSync(part).size > 40e6) return send(res, 400, { error: 'Bad upload' }); fs.appendFileSync(part, buf); }
+        return send(res, 200, { ok: true });
+      }
+      if (!fs.existsSync(part) || fs.statSync(part).size !== +url.searchParams.get('size')) return send(res, 400, { error: 'Upload incomplete' });
+      const head = Buffer.alloc(5); const fd = fs.openSync(part, 'r'); fs.readSync(fd, head, 0, 5, 0); fs.closeSync(fd);
+      if (head.toString() !== '%PDF-') { fs.rmSync(part); return send(res, 400, { error: 'Not a PDF' }); }
+      const id = up; fs.renameSync(part, path.join(dir, id + '.pdf'));
+      o.pdfs = o.pdfs || []; o.pdfs.unshift({ id, name: clean(url.searchParams.get('name'), 120) || 'RTI application.pdf', size: +url.searchParams.get('size'), created_at: new Date().toISOString() });
+      writeJSON(ORDERS, all); return send(res, 200, { ok: true, id });
+    }
+  }
+  if (p === '/api/recover' && req.method === 'POST') {
+    if (limited(req, 8)) return send(res, 429, { error: 'Too many tries. Please wait a minute.' });
+    const b = await body(req); const phone = String(b.phone || '').replace(/\D/g, '').slice(-10); const rc = clean(b.receipt, 20).toUpperCase();
+    const all = readJSON(ORDERS, []); const o = all.find(x => x.receipt === rc && x.phone === phone && x.file_id);
+    if (!o) return send(res, 404, { error: 'No order found for this mobile number and Order ID.' });
+    let ok = false; try { ok = await confirmWithRazorpay(o); } catch (e) { console.error(e); }
+    writeJSON(ORDERS, all);
+    if (!ok) return send(res, 402, { error: 'We could not find a successful payment for this order. If money was taken, message us on WhatsApp with this Order ID.' });
+    return send(res, 200, { ok: true, receipt: o.receipt, product_name: o.product_name, file_id: o.file_id, ...dlLinks(o) });
   }
 
   // ---- admin
@@ -118,8 +214,46 @@ async function api(req, res, url) {
   if (p === '/api/admin/order-status' && req.method === 'POST') {
     const b = await body(req); const all = readJSON(ORDERS, []); const o = all.find(x => x.receipt === b.receipt);
     if (!o) return send(res, 404, { error: 'Not found' });
-    if (['paid', 'in_progress', 'delivered', 'created'].includes(b.status)) o.status = b.status;
+    if (['paid', 'in_progress', 'delivered', 'created'].includes(b.status)) { if (b.status === 'paid' && o.file_id) markPaid(o, o.payment_id || 'manual'); else o.status = b.status; }
     writeJSON(ORDERS, all); return send(res, 200, { ok: true });
+  }
+  if (p === '/api/admin/files' && req.method === 'GET') return send(res, 200, { files: files() });
+  if (p === '/api/admin/files/create' && req.method === 'POST') {
+    const b = await body(req); const title = clean(b.title, 100); const price = Math.round(+b.price);
+    if (title.length < 2) return send(res, 400, { error: 'Enter a title.' });
+    if (!(price >= 1 && price <= 500000)) return send(res, 400, { error: 'Enter a price in rupees (1 or more).' });
+    const all = files(); let id = slug(b.id || title); while (all.some(f => f.id === id)) id += '-2';
+    all.push({ id, title, title_te: clean(b.title_te, 100), desc: clean(b.desc, 400), price, access_hours: Math.max(1, Math.min(8760, Math.round(+b.access_hours) || 24)), filename: '', mime: '', size: 0, active: false, created_at: new Date().toISOString() });
+    writeJSON(FILES, all); return send(res, 200, { id });
+  }
+  if (p === '/api/admin/files/chunk' && req.method === 'POST') {
+    const id = url.searchParams.get('id'), i = +url.searchParams.get('i'); if (!fileById(id)) return send(res, 404, { error: 'No such file' });
+    const buf = await rawBody(req, 900 * 1024); const part = path.join(FDIR, id + '.part');
+    if (i === 0) fs.writeFileSync(part, buf); else fs.appendFileSync(part, buf);
+    return send(res, 200, { ok: true, bytes: fs.statSync(part).size });
+  }
+  if (p === '/api/admin/files/finish' && req.method === 'POST') {
+    const b = await body(req); const all = files(); const f = all.find(x => x.id === b.id); const part = path.join(FDIR, b.id + '.part');
+    if (!f || !fs.existsSync(part)) return send(res, 404, { error: 'Upload not found' });
+    const size = fs.statSync(part).size; if (size !== +b.size) return send(res, 400, { error: `Upload incomplete (${size} of ${b.size} bytes). Try again.` });
+    fs.renameSync(part, path.join(FDIR, f.id + '.bin'));
+    const name = clean(b.filename, 120) || 'file';
+    Object.assign(f, { filename: name, size, mime: /\.html?$/i.test(name) ? 'text/html; charset=utf-8' : (clean(b.mime, 80) || 'application/octet-stream'), active: true, uploaded_at: new Date().toISOString(),
+      sha256: crypto.createHash('sha256').update(fs.readFileSync(path.join(FDIR, f.id + '.bin'))).digest('hex') });
+    writeJSON(FILES, all); return send(res, 200, { ok: true, file: f });
+  }
+  if (p === '/api/admin/files/update' && req.method === 'POST') {
+    const b = await body(req); const all = files(); const f = all.find(x => x.id === b.id); if (!f) return send(res, 404, { error: 'Not found' });
+    if (b.price !== undefined) { const pr = Math.round(+b.price); if (pr >= 1) f.price = pr; }
+    if (b.active !== undefined) f.active = !!b.active && !!f.size;
+    if (b.access_hours !== undefined) f.access_hours = Math.max(1, Math.min(8760, Math.round(+b.access_hours) || 24));
+    for (const k of ['title', 'title_te', 'desc']) if (b[k] !== undefined) f[k] = clean(b[k], k === 'desc' ? 400 : 100);
+    writeJSON(FILES, all); return send(res, 200, { ok: true, file: f });
+  }
+  if (p === '/api/admin/order-recheck' && req.method === 'POST') {
+    const b = await body(req); const all = readJSON(ORDERS, []); const o = all.find(x => x.receipt === b.receipt); if (!o) return send(res, 404, { error: 'Not found' });
+    let ok = false; try { ok = await confirmWithRazorpay(o); } catch (e) { return send(res, 400, { error: e.message }); }
+    writeJSON(ORDERS, all); return send(res, 200, { ok, status: o.status, ...dlLinks(o) });
   }
   return send(res, 404, { error: 'Not found' });
 }
@@ -129,6 +263,7 @@ http.createServer(async (req, res) => {
   try {
     if (url.pathname.startsWith('/api/')) return await api(req, res, url);
     let f = decodeURIComponent(url.pathname);
+    if (/^\/tool\/[a-z0-9-]+\/?$/.test(f)) f = '/tool.html';
     if (f.endsWith('/')) f += 'index.html';
     if (!path.extname(f)) f += '.html';
     const full = path.normalize(path.join(PUB, f));
