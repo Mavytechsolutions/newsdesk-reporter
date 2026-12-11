@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buy a plan — Newsdesk Studio</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#0e1014;--card:#171b23;--line:#2a3140;--tx:#e9edf5;--mut:#9aa5ba;--acc:#3ad1f0;--red:#e3262f}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+.card{width:100%;max-width:420px;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:28px 24px;text-align:center}
+h1{font-size:20px;margin:0 0 4px}.plan{font-size:17px;color:var(--mut);margin:0 0 18px}.price{font-size:40px;font-weight:800;margin:0 0 20px}
+button{width:100%;padding:15px;border-radius:12px;border:0;background:var(--acc);color:#04121a;font:700 17px system-ui,sans-serif;cursor:pointer}button:disabled{opacity:.6}
+.msg{margin-top:14px;min-height:24px;color:var(--mut)}.ok{color:#2fbf71;font-weight:700}.err{color:#ff7a7a}
+.small{font-size:13px;color:var(--mut);margin-top:18px}
+</style></head>
+<body><div class="card">
+<h1>Newsdesk Studio</h1>
+<p class="plan" id="plan">Loading your plan…</p>
+<p class="price" id="price"></p>
+<button id="pay" disabled>Pay now</button>
+<p class="msg" id="msg"></p>
+<p class="small">Secure payment by Razorpay — UPI, cards, net banking.<br>Seller: MAVYTECH SOLUTIONS PVT LTD</p>
+</div>
+<script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script>
+const $=s=>document.querySelector(s),k=new URLSearchParams(location.search).get('k')||'';
+let order=null;
+const say=(t,c)=>{const m=$('#msg');m.textContent=t;m.className='msg '+(c||'')};
+async function post(u,b){const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||'Something went wrong');return j}
+async function load(){
+  if(!k){$('#plan').textContent='This link is not complete. Please press Buy again in Newsdesk Studio.';return}
+  try{order=await post('api/payorder',{k});$('#plan').textContent=order.plan;$('#price').textContent='₹'+order.price.toLocaleString('en-IN');$('#pay').disabled=false}
+  catch(e){$('#plan').textContent=e.message}
+}
+$('#pay').onclick=()=>{
+  if(!order||!window.Razorpay){say('Payment window could not load. Check the internet and reload this page.','err');return}
+  $('#pay').disabled=true;say('Opening payment…');
+  const rp=new Razorpay({key:order.key_id,order_id:order.order_id,amount:order.amount,currency:'INR',name:'Newsdesk Studio',description:order.plan,prefill:order.prefill,theme:{color:'#3ad1f0'},
+    handler:async r=>{say('Confirming your payment…');
+      try{await post('api/paycheck',{order_id:r.razorpay_order_id,payment_id:r.razorpay_payment_id,signature:r.razorpay_signature});
+        $('#pay').hidden=true;say('✅ Payment done! Go back to Newsdesk Studio — it unlocks by itself in a few seconds. You can close this page.','ok')}
+      catch(e){say(e.message,'err')}},
+    modal:{ondismiss:()=>{$('#pay').disabled=false;say('Payment not completed. You can try again.')}}});
+  rp.on('payment.failed',e=>{$('#pay').disabled=false;say('Payment failed: '+((e.error&&e.error.description)||'please try again'),'err')});
+  rp.open();
+};
+load();
+</script></body></html>

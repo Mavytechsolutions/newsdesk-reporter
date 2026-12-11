@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Newsdesk Studio — Admin</title><meta name="robots" content="noindex">
+<style>
+:root{--bg:#0e1014;--card:#171b23;--line:#2a3140;--tx:#e9edf5;--mut:#9aa5ba;--acc:#3ad1f0;--ok:#2fbf71;--red:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);flex-wrap:wrap}header b{font-size:18px;margin-right:auto}
+main{padding:16px 18px;max-width:1200px;margin:0 auto}
+button,.btn{padding:9px 14px;border-radius:9px;border:1px solid var(--line);background:#232a37;color:var(--tx);font:600 14px system-ui,sans-serif;cursor:pointer}
+button.p{background:var(--acc);color:#04121a;border-color:var(--acc)}button.on{background:#2b3a52;border-color:var(--acc)}
+input,select{padding:9px 11px;border-radius:9px;border:1px solid var(--line);background:#0f131a;color:var(--tx);font:15px system-ui,sans-serif}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--mut);font-weight:600}
+.tag{display:inline-block;padding:1px 8px;border-radius:9px;font-size:12px;font-weight:700;margin:1px 2px 1px 0}.g{background:#14402b;color:#7ff0b0}.y{background:#4a3c10;color:#ffd76a}.r{background:#3a1717;color:#ff9b9b}.n{background:#232a37;color:var(--mut)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.mut{color:var(--mut)}.stats{display:flex;gap:10px;flex-wrap:wrap}.stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 16px}.stat b{font-size:22px;display:block}
+#login{max-width:360px;margin:12vh auto;text-align:center}#login input{width:100%;margin:10px 0}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:14px;max-width:520px;width:92%}dialog h3{margin-top:0}
+label.f{display:block;margin:10px 0}label.f span{display:block;color:var(--mut);font-size:13px;margin-bottom:4px}label.f input{width:100%}
+.msg{min-height:22px;color:var(--mut)}
+</style></head><body>
+<div id="login"><h2>Newsdesk Studio — Admin</h2><input id="pw" type="password" placeholder="Admin password" autocomplete="current-password"><button class="p" id="go" style="width:100%">Log in</button><p class="msg" id="lm"></p></div>
+<div id="app" hidden>
+<header><b>Newsdesk Studio — Admin</b><button class="on" data-tab="users">👥 Customers</button><button data-tab="pays">💳 Payments</button><button data-tab="set">⚙️ Settings</button></header>
+<main>
+<section id="t-users"><div class="stats" id="stats"></div><div class="card"><div class="row"><input id="q" placeholder="Search email, name or phone" style="flex:1;min-width:200px"><button id="qs">Search</button></div></div><div class="card" style="overflow-x:auto"><table id="ut"></table></div></section>
+<section id="t-pays" hidden><div class="card"><p id="ptotal"></p><div style="overflow-x:auto"><table id="pt"></table></div></div></section>
+<section id="t-set" hidden><div class="card"><h3 style="margin-top:0">Razorpay (MAVY account)</h3>
+<p class="mut">Razorpay Dashboard → Account &amp; Settings → API Keys. Paste the <b>Key Id</b> and <b>Key Secret</b> here. They stay on this server only.</p>
+<label class="f"><span>Key Id (starts with rzp_live_ or rzp_test_)</span><input id="kid"></label>
+<label class="f"><span>Key Secret <i id="ksset"></i></span><input id="ksec" type="password" placeholder="leave empty to keep the saved one"></label>
+<label class="f"><span>Webhook secret (optional, recommended) <i id="whset"></i></span><input id="wh" type="password" placeholder="leave empty to keep the saved one"></label>
+<p class="mut">Webhook URL for Razorpay: <b>https://mavynews.com/studio/api/webhook</b> — events: payment.captured, order.paid</p>
+<label class="f"><span>Support WhatsApp number (with 91)</span><input id="wa"></label>
+<label class="f"><span>Devices per account (PC + phone = 2)</span><input id="md" type="number" min="1" max="10"></label>
+<button class="p" id="save">Save settings</button><p class="msg" id="sm"></p></div></section>
+</main></div>
+<dialog id="dlg"><h3 id="dt"></h3><div id="db"></div><p class="msg" id="dm"></p><div class="row" style="justify-content:flex-end"><button id="dc">Close</button></div></dialog>
+<script>
+const $=s=>document.querySelector(s);let T=sessionStorage.getItem('ndsadm')||'',USERS=[],NOW=Date.now();
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function call(u,b){const r=await fetch(u,{method:b?'POST':'GET',headers:{'Content-Type':'application/json',Authorization:'Bearer '+T},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(r.status===401&&u!=='api/admin/login'){T='';sessionStorage.removeItem('ndsadm');show();throw new Error('Please log in again')}if(!r.ok)throw new Error(j.error||'Error');return j}
+const LIFE=4102444800000;
+function st(v,label){if(!v)return'';if(v>=LIFE)return`<span class="tag g">${label} lifetime</span>`;const d=Math.ceil((v-NOW)/864e5);return d>0?`<span class="tag ${d<=5?'y':'g'}">${label} ${d}d</span>`:`<span class="tag r">${label} ended</span>`}
+const dt=v=>v?new Date(v).toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric'}):'';
+function show(){$('#login').hidden=!!T;$('#app').hidden=!T;if(T)loadUsers()}
+$('#go').onclick=async()=>{try{const j=await call('api/admin/login',{password:$('#pw').value});T=j.token;sessionStorage.setItem('ndsadm',T);show()}catch(e){$('#lm').textContent=e.message}};
+$('#pw').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.classList.toggle('on',x===b));['users','pays','set'].forEach(t=>$('#t-'+t).hidden=t!==b.dataset.tab);({users:loadUsers,pays:loadPays,set:loadSet})[b.dataset.tab]()});
+async function loadUsers(){const j=await call('api/admin/users?q='+encodeURIComponent($('#q').value));USERS=j.users;NOW=j.now;const c=j.counts||{};
+  $('#stats').innerHTML=`<div class="stat"><b>${c.n||0}</b>accounts</div><div class="stat"><b>${c.pc||0}</b>PC plans active</div><div class="stat"><b>${c.mob||0}</b>Mobile plans active</div><div class="stat"><b>${c.tr||0}</b>on free trial</div>`;
+  $('#ut').innerHTML='<tr><th>Customer</th><th>Plans</th><th>Joined</th><th></th></tr>'+USERS.map(u=>`<tr><td><b>${esc(u.name)}</b><br>${esc(u.email)}${u.phone?'<br><span class="mut">'+esc(u.phone)+'</span>':''}${u.note?'<br><i class="mut">'+esc(u.note)+'</i>':''}</td><td>${st(u.trial,'Trial')}${st(u.pc,'PC')}${st(u.mobile,'Mobile')}${st(u.live,'Live')}${u.disabled?'<span class="tag r">Blocked</span>':''}${!(u.trial>NOW||u.pc>NOW||u.mobile>NOW)?'<span class="tag n">No active plan</span>':''}</td><td>${dt(u.created)}</td><td><button data-u="${u.id}">Manage</button></td></tr>`).join('')}
+$('#qs').onclick=loadUsers;$('#q').onkeydown=e=>{if(e.key==='Enter')loadUsers()};
+$('#ut').onclick=e=>{const b=e.target.closest('[data-u]');if(b)manage(USERS.find(u=>u.id==b.dataset.u))};
+function manage(u){$('#dt').textContent=u.name+' — '+u.email;$('#dm').textContent='';
+  $('#db').innerHTML=`<p>${st(u.trial,'Trial')}${st(u.pc,'PC')}${st(u.mobile,'Mobile')}${st(u.live,'Live')}</p>
+  <h4>Give or extend a plan (cash / bank payment, or free)</h4>
+  <div class="row"><select id="gt"><option value="pc">PC + Mobile</option><option value="mobile">Mobile only</option><option value="live">Live add-on</option><option value="trial">Free trial</option></select>
+  <select id="gm"><option value="30">+1 month</option><option value="365">+1 year</option><option value="7">+7 days</option><option value="life">Lifetime</option><option value="off">Remove</option></select>
+  <input id="ga" type="number" placeholder="₹ received" style="width:110px"><button class="p" id="gg">Apply</button></div>
+  <h4>Account</h4><div class="row"><input id="np" placeholder="New password (6+)" style="flex:1"><button id="ns">Set password</button></div>
+  <div class="row" style="margin-top:8px"><input id="nt" placeholder="Note" value="${esc(u.note||'')}" style="flex:1"><button id="nn">Save note</button></div>
+  <div class="row" style="margin-top:8px"><button id="lo">Sign out all devices</button><button id="bl">${u.disabled?'Unblock':'Block'} account</button></div>`;
+  const done=async(p,m)=>{try{await p;$('#dm').textContent='✓ '+m;await loadUsers();const nu=USERS.find(x=>x.id===u.id);if(nu)u=nu}catch(e){$('#dm').textContent=e.message}};
+  $('#gg').onclick=()=>{const m=$('#gm').value;done(call('api/admin/grant',{uid:u.id,track:$('#gt').value,mode:m==='life'||m==='off'?m:'days',days:+m,amount:+$('#ga').value||0}),'Plan updated')};
+  $('#ns').onclick=()=>done(call('api/admin/user',{uid:u.id,password:$('#np').value}),'Password changed — tell the customer the new password');
+  $('#nn').onclick=()=>done(call('api/admin/user',{uid:u.id,note:$('#nt').value}),'Note saved');
+  $('#lo').onclick=()=>done(call('api/admin/user',{uid:u.id,logout_all:true}),'Signed out everywhere');
+  $('#bl').onclick=()=>done(call('api/admin/user',{uid:u.id,disabled:!u.disabled}),u.disabled?'Unblocked':'Blocked');
+  $('#dlg').showModal()}
+$('#dc').onclick=()=>$('#dlg').close();
+async function loadPays(){const j=await call('api/admin/payments');$('#ptotal').innerHTML='Total received: <b>₹'+(j.total||0).toLocaleString('en-IN')+'</b>';
+  $('#pt').innerHTML='<tr><th>Date</th><th>Customer</th><th>Plan</th><th>₹</th><th>Status</th><th>Ref</th></tr>'+j.payments.map(p=>`<tr><td>${new Date(p.created).toLocaleString('en-IN')}</td><td>${esc(p.email)}</td><td>${esc(p.product)}</td><td>${p.amount}</td><td><span class="tag ${p.status==='paid'?'g':p.status==='free'?'n':'y'}">${esc(p.status)}</span></td><td class="mut">${esc(p.payment_id||p.order_id)}</td></tr>`).join('')}
+async function loadSet(){const j=await call('api/admin/settings');$('#kid').value=j.rz_key_id||'';$('#ksset').textContent=j.rz_secret_set?'(saved ✓)':'(not set)';$('#whset').textContent=j.rz_webhook_set?'(saved ✓)':'(not set)';$('#wa').value=j.support_wa||'';$('#md').value=j.max_devices||2;$('#sm').textContent=j.signing?'':'⚠ Signing key missing on the server.'}
+$('#save').onclick=async()=>{try{await call('api/admin/settings',{rz_key_id:$('#kid').value.trim(),rz_key_secret:$('#ksec').value.trim(),rz_webhook_secret:$('#wh').value.trim(),support_wa:$('#wa').value,max_devices:+$('#md').value});$('#ksec').value='';$('#wh').value='';$('#sm').textContent='✓ Saved';loadSet()}catch(e){$('#sm').textContent=e.message}};
+show();
+</script></body></html>
