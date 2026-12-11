@@ -55,6 +55,28 @@ const safeEq = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(Str
 
 const files = () => readJSON(FILES, []);
 const fileById = (id) => files().find(f => f.id === id);
+
+// Built-in online tools shipped with this repo (kept outside /public, so they are never served free).
+// Created once with these defaults; price, title and access time can then be changed in admin.
+// The tool file itself is refreshed from the repo on every start.
+const BUILTIN_TOOLS = [
+  { id: 'rti-maker', src: 'tools/rti-maker.html', filename: 'rti-maker.html', title: 'RTI Application Maker', title_te: 'RTI దరఖాస్తు తయారీ',
+    desc: 'Type your questions, get a print-ready Telugu RTI application with today\'s date, your name and address filled in. Every PDF is saved for you.', price: 10, access_hours: 720 },
+];
+try {
+  const all = files(); let changed = false;
+  for (const t of BUILTIN_TOOLS) {
+    const src = path.join(path.dirname(new URL(import.meta.url).pathname), t.src); if (!fs.existsSync(src)) continue;
+    const buf = fs.readFileSync(src), sha = crypto.createHash('sha256').update(buf).digest('hex');
+    let f = all.find(x => x.id === t.id);
+    if (!f) { f = { id: t.id, title: t.title, title_te: t.title_te, desc: t.desc, price: t.price, access_hours: t.access_hours, active: true, created_at: new Date().toISOString() }; all.push(f); changed = true; }
+    if (f.sha256 !== sha || !fs.existsSync(path.join(FDIR, f.id + '.bin'))) {
+      fs.writeFileSync(path.join(FDIR, f.id + '.bin'), buf);
+      Object.assign(f, { filename: t.filename, mime: 'text/html; charset=utf-8', size: buf.length, sha256: sha, uploaded_at: new Date().toISOString() }); changed = true;
+    }
+  }
+  if (changed) writeJSON(FILES, all);
+} catch (e) { console.error('built-in tools:', e); }
 const publicFile = (f) => ({ id: f.id, title: f.title, title_te: f.title_te, desc: f.desc, price: f.price, online: f.mime.startsWith('text/html'), access_hours: f.access_hours || 24 });
 const accessUntil = (o, f) => new Date(Date.parse(o.paid_at || o.created_at) + (f?.access_hours || 24) * 3600e3).toISOString();
 const dlLinks = (o) => { if (!o.dl_token) return {}; const html = (fileById(o.file_id)?.mime || o.mime || '').startsWith('text/html');

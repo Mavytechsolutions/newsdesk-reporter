@@ -23,8 +23,8 @@
   function left() {
     var ms = until - Date.now();
     if (ms <= 0) { over.style.display = 'flex'; document.getElementById('zqleft').textContent = 'Access over'; return; }
-    var h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60000);
-    document.getElementById('zqleft').textContent = 'Access: ' + (h ? h + 'h ' : '') + m + 'm left';
+    var h = Math.floor(ms / 3600e3), m = Math.floor(ms % 3600e3 / 60000), d = Math.ceil(ms / 864e5);
+    document.getElementById('zqleft').textContent = 'Access: ' + (d >= 2 ? d + ' days' : (h ? h + 'h ' : '') + m + 'm') + ' left';
   }
   left(); setInterval(left, 30000);
 

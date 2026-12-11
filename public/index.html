@@ -419,7 +419,7 @@ document.getElementById('cards').innerHTML = PRODUCTS.map(p => `
 let cfg = { payments:false }, current = null;
 fetch('/api/config').then(r => r.json()).then(c => { cfg = c;
   if ((c.files||[]).length) { document.getElementById('tools').hidden = false;
-    document.getElementById('toolCards').innerHTML = c.files.map(f => `<article class="card c3"><div class="ic">${ICONS.editor}</div><h3>${f.title_te || f.title}</h3><div class="sub">${f.title}</div><div class="price"><b>${inr(f.price)}</b><span>${f.online ? f.access_hours + 'h access · PDFs kept forever' : 'download'}</span></div><a class="btn btn-hot" href="/tool/${f.id}">Use now / ఇప్పుడే వాడండి</a></article>`).join(''); } if (!cfg.payments) { document.getElementById('payBtn').textContent = 'Order on WhatsApp'; document.getElementById('waBtn').hidden = true; } }).catch(() => {});
+    const accessEn = h => h >= 48 && h % 24 === 0 ? (h/24) + ' days' : h + 'h'; document.getElementById('toolCards').innerHTML = c.files.map(f => `<article class="card c3"><div class="ic">${ICONS.editor}</div><h3>${f.title_te || f.title}</h3><div class="sub">${f.title}</div><div class="price"><b>${inr(f.price)}</b><span>${f.online ? accessEn(f.access_hours) + ' access · PDFs kept forever' : 'download'}</span></div><a class="btn btn-hot" href="/tool/${f.id}">Use now / ఇప్పుడే వాడండి</a></article>`).join(''); } if (!cfg.payments) { document.getElementById('payBtn').textContent = 'Order on WhatsApp'; document.getElementById('waBtn').hidden = true; } }).catch(() => {});
 
 const bg = document.getElementById('sheetBg');
 function openSheet(id){

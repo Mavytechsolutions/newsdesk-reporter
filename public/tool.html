@@ -68,7 +68,7 @@ footer{color:var(--mute);font-size:13px;padding:26px 0 40px;text-align:center}fo
     <span class="pill">✍️ తెలుగులో · Telugu</span>
     <h1 id="title">RTI దరఖాస్తు <em>మేకర్</em></h1>
     <p class="lead" id="desc">సమాచార హక్కు చట్టం 2005 కింద దరఖాస్తును తెలుగులో నిమిషాల్లో తయారు చేసి, A4 PDF గా డౌన్‌లోడ్ లేదా ప్రింట్ చేయండి.</p>
-    <div class="price"><b id="price">₹10</b><span id="hours">· 24 గంటల యాక్సెస్</span></div>
+    <div class="price"><b id="price">₹10</b><span id="hours"></span></div>
     <button class="btn hot" id="buyBtn">₹10 చెల్లించి ఇప్పుడే వాడండి</button>
     <p class="small">UPI · Cards · Net banking — Razorpay ద్వారా సురక్షిత చెల్లింపు</p>
   </section>
@@ -118,6 +118,7 @@ $('waHelp').href = wa('హలో ZENZIQ, RTI మేకర్ కోసం చె
 const KEY = 'zq_access';
 const store = { get(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }, add(a){ try { const l = store.get().filter(x => x.token !== a.token); l.unshift(a); localStorage.setItem(KEY, JSON.stringify(l.slice(0, 30))); } catch {} } };
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const accessText = h => h >= 48 && h % 24 === 0 ? (h/24) + ' రోజుల' : h + ' గంటల';
 const when = iso => new Date(iso).toLocaleString('te-IN', { day:'numeric', month:'short', hour:'numeric', minute:'2-digit' });
 let file = null, cfg = {};
 
@@ -127,7 +128,7 @@ fetch('/api/config').then(r => r.json()).then(c => {
   if (file.title_te) $('title').textContent = file.title_te;
   if (file.desc) $('desc').textContent = file.desc;
   $('price').textContent = '₹' + file.price.toLocaleString('en-IN');
-  $('hours').textContent = '· ' + file.access_hours + ' గంటల యాక్సెస్ · PDFలు ఎప్పటికీ';
+  $('hours').textContent = '· ' + accessText(file.access_hours) + ' యాక్సెస్ · PDFలు ఎప్పటికీ';
   $('buyBtn').textContent = `₹${file.price} చెల్లించి ఇప్పుడే వాడండి`;
   $('payBtn').textContent = `₹${file.price} చెల్లించండి`;
   $('sheetSub').textContent = `${file.title_te || file.title} · ₹${file.price}`;
