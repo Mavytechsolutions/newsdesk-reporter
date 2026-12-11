@@ -45,7 +45,11 @@ CREATE TABLE IF NOT EXISTS trials(device TEXT PRIMARY KEY, uid INTEGER, created 
 CREATE TABLE IF NOT EXISTS payments(id INTEGER PRIMARY KEY, uid INTEGER, product TEXT, amount INTEGER, order_id TEXT UNIQUE, payment_id TEXT,
   status TEXT, created INTEGER, applied INTEGER DEFAULT 0, via TEXT);
 CREATE TABLE IF NOT EXISTS tickets(k TEXT PRIMARY KEY, uid INTEGER, product TEXT, exp INTEGER);
-CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);`);
+CREATE TABLE IF NOT EXISTS settings(k TEXT PRIMARY KEY, v TEXT);
+CREATE TABLE IF NOT EXISTS coupons(code TEXT PRIMARY KEY, pct INTEGER, active INTEGER DEFAULT 1, uses INTEGER DEFAULT 0, note TEXT, created INTEGER);`);
+for (const sql of ['ALTER TABLE tickets ADD COLUMN coupon TEXT', 'ALTER TABLE payments ADD COLUMN coupon TEXT']) { try { db.exec(sql); } catch {} }
+if (!db.prepare('SELECT COUNT(*) n FROM coupons').get().n) for (const [c, pct] of [['8886688100', 100], ['8886688050', 50], ['8886688090', 90]])
+  db.prepare('INSERT INTO coupons(code,pct,active,uses,note,created) VALUES(?,?,1,0,?,?)').run(c, pct, 'starter code', Date.now());
 const q = (sql) => db.prepare(sql);
 const getSet = (k, d = '') => { const r = q('SELECT v FROM settings WHERE k=?').get(k); return r ? r.v : d; };
 const putSet = (k, v) => q('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').run(k, String(v ?? ''));
@@ -109,6 +113,7 @@ function applyPayment(p) {
   const next = prod.life ? LIFETIME : Math.max(cur, now) + prod.days * DAY;
   q(`UPDATE users SET ${prod.track}=? WHERE id=?`).run(Math.max(cur, next), u.id);
   q('UPDATE payments SET applied=1, status=? WHERE id=?').run('paid', p.id);
+  if (p.coupon) q('UPDATE coupons SET uses=uses+1 WHERE code=?').run(p.coupon);
   return true;
 }
 async function rz(method, url, body) {
@@ -120,6 +125,13 @@ async function rz(method, url, body) {
   if (!r.ok) throw new Error(j?.error?.description || `Razorpay error ${r.status}`);
   return j;
 }
+function couponFor(code) {
+  const c = String(code || '').replace(/\s/g, '').toUpperCase().slice(0, 40);
+  if (!c) return null;
+  const r = q('SELECT * FROM coupons WHERE code=? AND active=1').get(c);
+  return r ? { code: r.code, pct: Math.max(0, Math.min(100, r.pct | 0)) } : null;
+}
+const priceAfter = (price, pct) => pct >= 100 ? 0 : Math.max(1, Math.round(price * (100 - pct) / 100));
 const adminTokens = new Map();
 const isAdmin = (req) => { const t = (req.headers.authorization || '').replace(/^Bearer\s+/i, ''); const e = adminTokens.get(t); return !!(e && e > Date.now()); };
 const plansOut = () => Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.name, track: p.track, price: p.price, days: p.days || 0, life: !!p.life }));
@@ -182,13 +194,29 @@ async function api(req, res, p) {
     return send(res, 200, { ok: true });
   }
 
+  if (p === '/api/coupon' && M === 'POST') {
+    if (limited(req, 'coupon', 15)) return send(res, 429, { error: 'Too many tries. Please wait a minute.' });
+    const a = auth(req); if (!a) return send(res, 401, { error: 'Please log in again.' });
+    const b = await readBody(req); const c = couponFor(b.code);
+    if (!c) return send(res, 404, { error: 'This coupon code is not valid.' });
+    return send(res, 200, { code: c.code, pct: c.pct, prices: Object.fromEntries(Object.entries(PRODUCTS).map(([id, p]) => [id, priceAfter(p.price, c.pct)])) });
+  }
   // studio asks for a short-lived payment ticket, then opens the pay page with it
   if (p === '/api/payticket' && M === 'POST') {
     const a = auth(req); if (!a) return send(res, 401, { error: 'Please log in again.' });
     const b = await readBody(req); const prod = PRODUCTS[b.product];
     if (!prod) return send(res, 400, { error: 'Please choose a plan.' });
     if (prod.needsPc && !(a.u.pc > Date.now())) return send(res, 400, { error: 'Live streaming needs an active PC plan. Please buy a PC plan first.' });
-    const k = newToken(); q('INSERT INTO tickets(k,uid,product,exp) VALUES(?,?,?,?)').run(k, a.u.id, b.product, Date.now() + 30 * 60000);
+    let cp = null;
+    if (b.coupon) { cp = couponFor(b.coupon); if (!cp) return send(res, 400, { error: 'This coupon code is not valid.' }); }
+    if (cp && cp.pct >= 100) {
+      const now = Date.now();
+      const r = q('INSERT INTO payments(uid,product,amount,order_id,status,created,via,coupon) VALUES(?,?,?,?,?,?,?,?)').run(a.u.id, b.product, 0, 'coupon-' + newToken().slice(0, 12), 'free', now, 'coupon', cp.code);
+      applyPayment(q('SELECT * FROM payments WHERE id=?').get(r.lastInsertRowid));
+      q("UPDATE payments SET status='free' WHERE id=?").run(r.lastInsertRowid);
+      return send(res, 200, { free: true, plan: prod.name, ...userOut(q('SELECT * FROM users WHERE id=?').get(a.u.id), a.s.device) });
+    }
+    const k = newToken(); q('INSERT INTO tickets(k,uid,product,exp,coupon) VALUES(?,?,?,?,?)').run(k, a.u.id, b.product, Date.now() + 30 * 60000, cp ? cp.code : null);
     return send(res, 200, { ticket: k, url: 'pay?k=' + k });
   }
   // pay page: ticket -> Razorpay order
@@ -200,10 +228,11 @@ async function api(req, res, p) {
     const u = q('SELECT * FROM users WHERE id=?').get(t.uid), prod = PRODUCTS[t.product];
     if (!u || !prod) return send(res, 400, { error: 'Plan not found.' });
     const k = rzKeys(); if (!k.id || !k.secret) return send(res, 503, { error: 'Online payment is being set up. Please try again later.' });
+    const cp = t.coupon ? couponFor(t.coupon) : null, price = cp ? priceAfter(prod.price, cp.pct) : prod.price;
     const receipt = 'NDS' + u.id + '-' + Date.now().toString(36).toUpperCase();
-    const o = await rz('POST', '/orders', { amount: prod.price * 100, currency: 'INR', receipt, notes: { product: t.product, uid: String(u.id), email: u.email } });
-    q('INSERT INTO payments(uid,product,amount,order_id,status,created,via) VALUES(?,?,?,?,?,?,?)').run(u.id, t.product, prod.price, o.id, 'created', Date.now(), 'razorpay');
-    return send(res, 200, { order_id: o.id, amount: o.amount, currency: 'INR', key_id: k.id, plan: prod.name, price: prod.price, prefill: { name: u.name || '', email: u.email, contact: u.phone || '' } });
+    const o = await rz('POST', '/orders', { amount: price * 100, currency: 'INR', receipt, notes: { product: t.product, uid: String(u.id), email: u.email, coupon: cp ? cp.code : '' } });
+    q('INSERT INTO payments(uid,product,amount,order_id,status,created,via,coupon) VALUES(?,?,?,?,?,?,?,?)').run(u.id, t.product, price, o.id, 'created', Date.now(), 'razorpay', cp ? cp.code : null);
+    return send(res, 200, { order_id: o.id, amount: o.amount, currency: 'INR', key_id: k.id, plan: prod.name, price, full_price: prod.price, coupon: cp ? cp.code + ' (' + cp.pct + '% off)' : '', prefill: { name: u.name || '', email: u.email, contact: u.phone || '' } });
   }
   if (p === '/api/paycheck' && M === 'POST') {
     const b = await readBody(req);
@@ -272,6 +301,15 @@ async function api(req, res, p) {
       if (b.disabled != null) { q('UPDATE users SET disabled=? WHERE id=?').run(b.disabled ? 1 : 0, u.id); if (b.disabled) q('DELETE FROM sessions WHERE uid=?').run(u.id); }
       if (b.note != null) q('UPDATE users SET note=? WHERE id=?').run(clean(b.note, 300), u.id);
       if (b.logout_all) q('DELETE FROM sessions WHERE uid=?').run(u.id);
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/admin/coupons' && M === 'GET') return send(res, 200, { coupons: q('SELECT * FROM coupons ORDER BY created DESC').all() });
+    if (p === '/api/admin/coupons' && M === 'POST') {
+      const b = await readBody(req); const code = String(b.code || '').replace(/\s/g, '').toUpperCase().slice(0, 40);
+      if (!code) return send(res, 400, { error: 'Enter a code' });
+      if (b.delete) { q('DELETE FROM coupons WHERE code=?').run(code); return send(res, 200, { ok: true }); }
+      const pct = Math.max(1, Math.min(100, +b.pct || 0));
+      q('INSERT INTO coupons(code,pct,active,uses,note,created) VALUES(?,?,?,0,?,?) ON CONFLICT(code) DO UPDATE SET pct=excluded.pct, active=excluded.active, note=excluded.note').run(code, pct, b.active === false ? 0 : 1, clean(b.note, 120), Date.now());
       return send(res, 200, { ok: true });
     }
     if (p === '/api/admin/settings' && M === 'GET') {
