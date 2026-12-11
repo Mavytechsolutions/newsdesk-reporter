@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || '/data';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
+fs.mkdirSync(DATA, { recursive: true });
 // Signing key: made on the server the first time and kept in the data folder (never leaves the server).
 const ENT_KEY = (() => {
   const f = path.join(DATA, 'ent_key.pem');
@@ -22,7 +23,6 @@ const PUB = path.join(path.dirname(new URL(import.meta.url).pathname), 'public')
 const DAY = 86400000;
 const TRIAL_DAYS = 3;
 const LIFETIME = 4102444800000; // 2100-01-01: "lifetime"
-fs.mkdirSync(DATA, { recursive: true });
 
 // ---------- plans (prices live only here; the browser never sets an amount) ----------
 const PRODUCTS = {
