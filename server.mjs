@@ -11,7 +11,13 @@ import { DatabaseSync } from 'node:sqlite';
 const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || '/data';
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
-const ENT_KEY = (process.env.ENT_KEY_B64 ? Buffer.from(process.env.ENT_KEY_B64, 'base64').toString() : '');
+// Signing key: made on the server the first time and kept in the data folder (never leaves the server).
+const ENT_KEY = (() => {
+  const f = path.join(DATA, 'ent_key.pem');
+  try { if (!fs.existsSync(f)) { const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'P-256' }); fs.writeFileSync(f, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 }); } return fs.readFileSync(f, 'utf8'); }
+  catch (e) { console.error('signing key error', e); return ''; }
+})();
+const ENT_PUB = ENT_KEY ? crypto.createPublicKey(ENT_KEY).export({ format: 'jwk' }) : null;
 const PUB = path.join(path.dirname(new URL(import.meta.url).pathname), 'public');
 const DAY = 86400000;
 const TRIAL_DAYS = 3;
@@ -122,6 +128,7 @@ const plansOut = () => Object.entries(PRODUCTS).map(([id, p]) => ({ id, name: p.
 async function api(req, res, p) {
   const M = req.method;
   if (p === '/api/health') return send(res, 200, { ok: true });
+  if (p === '/api/pubkey') return send(res, 200, { jwk: ENT_PUB });
   if (p === '/api/plans' && M === 'GET') return send(res, 200, { plans: plansOut(), trial_days: TRIAL_DAYS, payments: !!(rzKeys().id && rzKeys().secret), support_wa: supportWa() });
 
   if (p === '/api/signup' && M === 'POST') {
@@ -301,4 +308,4 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) send(res, 500, { error: e.message || 'Server error' });
   }
 });
-server.listen(PORT, () => console.log('Newsdesk Studio accounts on :' + PORT));
+server.listen(PORT, () => console.log('Newsdesk Studio accounts on :' + PORT + ' public key ' + JSON.stringify(ENT_PUB)));
