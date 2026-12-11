@@ -11,6 +11,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.LinearLayout;
 import android.view.View;
+import android.view.WindowManager;
 import android.webkit.CookieManager;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -30,6 +31,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        // Block screenshots and screen recording (also hides the app in the recent-apps preview)
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE);
         home = getString(R.string.app_url);
         web = new WebView(this);
         web.setBackgroundColor(Color.WHITE);

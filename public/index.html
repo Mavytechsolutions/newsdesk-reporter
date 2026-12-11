@@ -251,9 +251,11 @@ const me=()=>Mb(V.me);
 const approved=()=>S.members.filter(m=>m.status==='approved');
 const presOf=d=>approved().find(m=>m.district===d&&m.post==='President');
 const isPres=m=>m.post==='President';
+const isLead=m=>m.post==='President'||m.post==='General Secretary';
+const locked=v=>!!S.editLock&&!v.admin;
 const isSec=m=>m.post==='General Secretary';
-const isLeader=v=>v.admin||!!v.head||isPres(v);
-const scope=v=>v.admin?DISTRICTS:[...new Set([...(v.head?v.head.districts:[]),...(isPres(v)?[v.district]:[])])];
+const isLeader=v=>v.admin||!!v.head||isLead(v);
+const scope=v=>v.admin?DISTRICTS:[...new Set([...(v.head?v.head.districts:[]),...(isLead(v)?[v.district]:[])])];
 const postName=m=>m.post==='Member'?'Member':m.post+(m.no?' '+m.no:'');
 const srank=m=>m.state?STATE_SLOTS.findIndex(x=>x.p===m.state.p&&x.no===m.state.no):99;
 const rank=m=>m.post==='President'?0:m.post==='Member'?99:1+SLOTS.findIndex(s=>s.p===m.post&&s.no===m.no);
@@ -263,7 +265,7 @@ function role(m){
   if(m.state)return stateName(m)+(m.district?' · '+m.district:'');
   return postName(m)+(m.district?', '+m.district:'');
 }
-const canManage=(v,m)=>v.admin||(isPres(v)&&v.district===m.district&&m.id!==v.id&&!m.admin);
+const canManage=(v,m)=>v.admin||(isLead(v)&&v.district===m.district&&m.id!==v.id&&!m.admin&&!isPres(m));
 const canApproveRemoval=(v,m)=>v.admin||(!!v.head&&v.head.districts.includes(m.district)&&!(m.delReq&&m.delReq.by===v.id));
 const removalsFor=v=>approved().filter(m=>m.delReq&&canApproveRemoval(v,m));
 function mandalField(id,d,cur,req){
@@ -280,7 +282,7 @@ const contactBtns=(m,v,big)=>{const dm=v&&m.id!==v.id&&dmPeople(v).some(x=>x.id=
   return (m.phone?`<a class="btn grow ghost" href="tel:+91${esc(m.phone)}">${ic('phone')} Call</a><a class="btn grow wa" href="${wa(m.phone)}" target="_blank" rel="noopener">${ic('wa')} WhatsApp</a>`:'')+(dm?`<button class="btn grow" data-act="thread" data-id="${m.id}">${ic('msg')} Message</button>`:'')};
 const ESC=6*3600e3,waited=m=>Date.now()-(m.sentBackAt||m.registeredAt||0),overdue=m=>m.status==='pending'&&(!presOf(m.district)||waited(m)>ESC);
 const hrs=ms=>{const h=Math.floor(ms/3600e3),mi=Math.floor(ms%3600e3/60e3);return h?h+'h '+mi+'m':mi+'m'};
-const canApprove=(v,m)=>v.admin?(m.status==='pending_admin'||overdue(m)):(isPres(v)&&v.district===m.district&&m.status==='pending');
+const canApprove=(v,m)=>v.admin?(m.status==='pending_admin'||overdue(m)):(isLead(v)&&v.district===m.district&&m.status==='pending');
 const pendingFor=v=>S.members.filter(m=>(m.status==='pending'||m.status==='pending_admin')&&canApprove(v,m));
 function leaders(v){
   const out=new Map();
@@ -364,6 +366,23 @@ function register(){
 `}
   <button class="btn">${edit?'Save and continue':'Send for approval'}</button></form></main>`;
 }
+function addm(){
+  const v=me(),d=v.admin?(V.d||''):v.district;
+  return bar('Add a member',v.admin?'Added members are approved at once':d+' · goes to admin for final approval')+`<main>
+  <p class="mut" style="margin-top:0">For members who can't fill the form themselves. They log in with this mobile number and OTP to see their details and card.</p>
+  <form data-form="addm">
+  <label class="photo-pick"><input type="file" accept="image/*" data-photo="reg"><span class="ph">${V.photo?`<img src="${V.photo}" alt="">`:'+'}</span><span><b>Photo</b><br><span class="mut">Optional. Goes on the membership card.</span></span></label>
+  <label class="f" for="a0">Mobile number</label><input id="a0" name="phone" inputmode="numeric" maxlength="10" placeholder="10-digit number" required>
+  <label class="f" for="a1">Full name</label><input id="a1" name="name" required>
+  <div class="row" style="gap:10px"><div class="grow"><label class="f" for="ad">Date of birth</label><input id="ad" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}"></div>
+  <div style="width:120px"><label class="f" for="ab">Blood group</label><select id="ab" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option>${b}</option>`).join('')}</select></div></div>
+  <label class="f" for="a2">Working in (channel / paper)</label><input id="a2" name="org" required>
+  <label class="f" for="a3">Designation</label><select id="a3" name="job">${JOBS.map(x=>`<option>${x}</option>`).join('')}</select>
+  ${v.admin?`<label class="f" for="a4">District</label><select id="a4" name="district" data-dsel required><option value="">Choose district</option>${DISTRICTS.map(x=>`<option ${x===d?'selected':''}>${x}</option>`).join('')}</select>`:''}
+  <div data-mwrap>${mandalField('a5',d,'',true)}</div>
+  <label class="f" for="a6">Address</label><textarea id="a6" name="address"></textarea>
+  <button class="btn">${v.admin?'Add member':'Add and send to admin'}</button></form></main>`;
+}
 function waiting(){
   const m=me(),rem=m.status==='removed',rej=m.status==='rejected'||rem,p=presOf(m.district);
   return bar('APBJA','Member app',false)+`<main><h2>${rem?'Membership removed':rej?'Profile not approved':'Sent for approval'}</h2>
@@ -416,7 +435,7 @@ function recipients(){
     case 'pick':return pool.filter(m=>V.sp.includes(m.id));
   }return [];
 }
-function audLabel(){const v=me();return {all:v.admin?'Everyone':isPres(v)&&!v.head?'Whole '+v.district+' team':'Everyone in my districts',presidents:'All district Presidents',secretaries:'All General Secretaries',presec:'Presidents and Secretaries',state:'State committee',office:'Office-bearers',districts:V.sd.join(', ')+(V.sdo==='secretaries'?' — Secretaries':V.sdo==='presec'?' — Presidents and Secretaries':V.sdo==='presidents'?' — Presidents':V.sdo==='office'?' — office-bearers':''),pick:'Chosen people'}[V.sm]}
+function audLabel(){const v=me();return {all:v.admin?'Everyone':isLead(v)&&!v.head?'Whole '+v.district+' team':'Everyone in my districts',presidents:'All district Presidents',secretaries:'All General Secretaries',presec:'Presidents and Secretaries',state:'State committee',office:'Office-bearers',districts:V.sd.join(', ')+(V.sdo==='secretaries'?' — Secretaries':V.sdo==='presec'?' — Presidents and Secretaries':V.sdo==='presidents'?' — Presidents':V.sdo==='office'?' — office-bearers':''),pick:'Chosen people'}[V.sm]}
 function send(){
   const v=me(),big=v.admin||!!v.head,sc=scope(v);
   const O=big?[['all',v.admin?'Everyone':'Everyone in my districts',v.admin?'All members of every district':sc.length+' districts'],...(v.admin?[['state','State committee','Everyone on the state committee']]:[]),['presec','Presidents and Secretaries','District Presidents and General Secretaries'],['districts','Choose districts','Pick one or more districts']]
@@ -457,10 +476,11 @@ function members(){
 function district(own){
   const v=me(),d=V.d,p=presOf(d),ms=approved().filter(m=>m.district===d),pend=S.members.filter(m=>m.district===d&&canApprove(v,m)).sort((a,b)=>(b.status==='pending_admin')-(a.status==='pending_admin'));
   const q=V.q.toLowerCase(),plain=ms.filter(m=>m.post==='Member'&&(!q||(m.name+' '+m.org+' '+m.phone+' '+m.area).toLowerCase().includes(q)));
-  const mgr=v.admin||(isPres(v)&&v.district===d);
+  const mgr=v.admin||(isLead(v)&&v.district===d);
   return bar(own?'My team':d,(own?d+' · ':'')+ms.length+(ms.length===1?' member':' members'),!own)+`<main>
+  ${mgr?`<button class="btn" data-act="open" data-v="addm" style="margin:2px 0 12px">+ Add a member</button>`:''}
   ${pend.length?`<h3 style="margin-top:4px">Waiting for approval <small>${pend.length}</small></h3>`+pend.map(m=>apCard(m,v)).join(''):''}
-  ${isPres(v)&&!v.admin&&v.district===d&&S.members.some(m=>m.district===d&&m.status==='pending_admin')?`<h3>Sent to admin <small>waiting for final approval</small></h3><div class="card list" style="padding:2px 14px">${S.members.filter(m=>m.district===d&&m.status==='pending_admin').map(m=>`<div class="it" style="cursor:default">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.org)} · you approved ${m.presApprovedAt?fdate(m.presApprovedAt):''}</span></span><span class="tag g">With admin</span></div>`).join('')}</div>`:''}
+  ${isLead(v)&&!v.admin&&v.district===d&&S.members.some(m=>m.district===d&&m.status==='pending_admin')?`<h3>Sent to admin <small>waiting for final approval</small></h3><div class="card list" style="padding:2px 14px">${S.members.filter(m=>m.district===d&&m.status==='pending_admin').map(m=>`<div class="it" style="cursor:default">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.org)} · you approved ${m.presApprovedAt?fdate(m.presApprovedAt):''}</span></span><span class="tag g">With admin</span></div>`).join('')}</div>`:''}
   <h3 style="${pend.length?'':'margin-top:4px'}">District President</h3>
   <div class="card">${p?`<div class="row">${av(p)}<div class="grow"><b>${esc(p.name||'(name not added yet)')}</b><div class="mut">${pt(p.phone)}${p.org?' · '+esc(p.org):''}</div></div></div>`:`<p class="mut" style="margin:0">No President yet. New members of ${esc(d)} need a President to approve them.</p>`}
   ${v.admin?`<form data-form="setpres" style="margin-top:10px"><label class="f" for="pp">${p?'Change President — mobile number':'Make President — mobile number'}</label><div class="row"><input id="pp" name="ph" inputmode="numeric" maxlength="10" placeholder="10-digit number" required><button class="btn sm">Set</button></div><p class="mut" style="margin:6px 0 0">Works for anyone. If the number is new, they add their details at first login.</p></form>`:''}</div>
@@ -501,7 +521,7 @@ function member(){
     <div data-mwrap>${mandalField('e5',m.district,m.area,false)}</div>
     <button class="btn ghost">Save details</button></form>
     <button class="btn danger" data-act="remove" data-id="${m.id}" style="color:var(--red)">${ic('trash')} Remove this member</button>`:''}
-  ${isPres(v)&&!v.admin&&mg&&!m.delReq?`<h3>Remove member</h3><form data-form="delreq" class="card"><p class="mut" style="margin-top:0">The In-charge for ${esc(m.district)} must approve before the member is removed.</p>
+  ${isLead(v)&&!v.admin&&mg&&!m.delReq?`<h3>Remove member</h3><form data-form="delreq" class="card"><p class="mut" style="margin-top:0">The In-charge for ${esc(m.district)} must approve before the member is removed.</p>
     <label class="f" for="dr">Reason</label><input id="dr" name="reason" placeholder="e.g. Left the profession" required><button class="btn danger">${ic('trash')} Ask to remove</button></form>`:''}</main>`;
 }
 function apCard(m,v){
@@ -641,8 +661,11 @@ function receipt(){
   <button class="btn" data-act="tab" data-v="idcard">${ic('card')} View my membership card</button></main>`;
 }
 function meView(){
-  const v=me();
+  const v=me(),lk=locked(v);
   return bar('My profile',role(v),false)+`<main>
+  ${v.admin?`<div class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><b>Members can edit their details</b><div class="mut">${S.editLock?'Off — profile and card details are locked':'On — members can change their profile and card details'}</div></div><button class="btn sm ${S.editLock?'':'ghost'}" data-act="lockedit" style="width:auto">${S.editLock?'Turn on':'Turn off'}</button></div></div>`:''}
+  ${lk?`<div class="card" style="margin-bottom:12px;background:#fff6e5"><b>Editing is locked</b><div class="mut">The admin has turned off editing. Ask your President or the admin to change any details.</div></div>`:''}
+  <fieldset ${lk?'disabled':''} style="border:0;padding:0;margin:0">
   <label class="photo-pick"><input type="file" accept="image/*" data-photo="me"><span class="ph">${v.photo?`<img src="${v.photo}" alt="">`:'+'}</span><span><b>${v.photo?'Change photo':'Add your photo'}</b><br><span class="mut">Shown on your membership card</span></span></label>
   <form data-form="profile">
   <label class="f" for="p1">Name</label><input id="p1" name="name" value="${esc(v.name)}" required>
@@ -653,7 +676,7 @@ function meView(){
   ${v.district?mandalField('p4',v.district,v.area,false):`<label class="f" for="p4">Area</label><input id="p4" name="area" value="${esc(v.area)}">`}
   <label class="f" for="p5">Address</label><textarea id="p5" name="address">${esc(v.address)}</textarea>
   <p class="mut" style="margin-top:8px">Mobile +91 ${esc(ph5(v.phone))}${v.district?' · '+esc(v.district):''}</p>
-  <button class="btn">Save profile</button></form>
+  ${lk?'':'<button class="btn">Save profile</button>'}</form></fieldset>
   ${isLeader(v)?'<button class="btn ghost" data-act="tab" data-v="idcard">My membership card</button>':''}
   <button class="btn ghost" data-act="logout">Log out</button>
   ${v.admin?`<button class="btn danger" data-act="reset">Reset to the original Anantapur list</button>`:''}</main>`+tabs();
@@ -722,7 +745,7 @@ function drawer(){
   ${it('tab','home','home','Home')}${it('open','news','news','News')}${it('tab','inbox','inbox','Inbox',u)}
   <div class="msep"></div>
   ${L?it('tab','send','send','Send message'):''}
-  ${v.admin?it('open','approvals','check','Approvals',pc):isPres(v)?it('tab','members','check','Approvals',pc):''}
+  ${v.admin?it('open','approvals','check','Approvals',pc):isLead(v)?it('tab','members','check','Approvals',pc):''}
   ${L?it('tab','members','team',v.admin||v.head?'Districts':'My team'):''}
   ${v.admin?it('open','payments','card','Payments'):''}
   ${v.admin?it('open','statecom','star','State committee'):''}
@@ -744,7 +767,7 @@ function payments(){
   <h3>Payments <small>${list.length}</small></h3><input data-q placeholder="Search name, mobile, district, reference" value="${esc(V.q)}" aria-label="Search payments">
   <div class="list">${list.slice(0,200).map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${fmt(m.paid.at)}</span><span class="mut" style="font-size:12.5px">${esc(m.paid.ref)} · ${m.paid.mode==='cash'?'Cash':m.paid.mode==='test'?'Online (test)':'Online'}</span></span><b style="color:#137a3f;flex:none">₹${m.paid.amount}</b></button>`).join('')||'<p class="mut" style="margin-top:10px">No payments yet.</p>'}</div></main>`;
 }
-const SCREENS={payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+const SCREENS={addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -768,6 +791,7 @@ app.addEventListener('click',async e=>{
   if(a==='tab')tab(t.dataset.v);
   else if(a==='open')open(t.dataset.v);
   else if(a==='back'){if(['otp','register'].includes(V.view)&&!(v&&v.status==='approved')){V.view='login';return render()}V.view=V.stack.pop()||'home';V.q='';render()}
+  else if(a==='lockedit'){const on=!S.editLock;if(await act({type:'lockedit',on},on?'Editing turned off for members':'Members can edit again'))render(true)}
   else if(a==='logout'){V.menu=false;api('logout',{}).catch(()=>{});TOKEN='';try{localStorage.removeItem(TK)}catch(e){}setState(null);V.phone='';V.stack=[];V.view='login';render()}
   else if(a==='seg'){V.tab=t.dataset.t;render()}
   else if(a==='sdo'){V.sdo=t.dataset.t;render(true)}
@@ -813,6 +837,7 @@ app.addEventListener('change',e=>{
         render(true)}catch(err){V.draft.media=V.draft.media.filter(x=>x!==item);toast(err.message);render(true)}});return}
   if(d.dsel!==undefined){const w=el.form&&el.form.querySelector('[data-mwrap]');if(w){const id=w.querySelector('select').id;w.innerHTML=mandalField(id,el.value,'',w.querySelector('select').required)}return}
   if(d.mandal!==undefined){const o=el.parentNode.querySelector('[data-other]');if(o){o.style.display=el.value==='__other'?'block':'none';o.required=el.value==='__other';if(el.value==='__other')o.focus()}return}
+  if(d.photo==='me'&&locked(me())&&me().photo){el.value='';toast('Editing is turned off by the admin');return}
   if(d.photo!==undefined&&el.files[0]){readPhoto(el.files[0],async url=>{V.photo=url;const ph=el.closest('label').querySelector('.ph');if(ph)ph.innerHTML='<img src="'+url+'" alt="">';
     if(d.photo==='me'&&await act({type:'photo',photo:url},'✓ Photo saved'))render(true);
     if(d.photo==='member'&&await act({type:'memberphoto',id:V.sel,photo:url},'✓ Photo saved'))render(true)});return}
@@ -853,6 +878,7 @@ app.addEventListener('submit',async e=>{
   else if(k==='news'){const dr=V.draft;if(dr.media.some(m=>!m.url))return toast('Wait for the upload to finish');if(btn)btn.disabled=true;
     if(await act({type:'news',id:dr.id||undefined,title:d.title,body:d.body,yt:d.yt,media:dr.media.map(m=>m.url)},dr.id?'News updated':'✓ News published for everyone')){V.draft=null;V.view=V.stack.pop()||'home';render()}else if(btn)btn.disabled=false}
   else if(k==='delreq'){const m=Mb(V.sel);if(await act({type:'delreq',id:m.id,reason:d.reason},'Sent to the In-charge for approval'))render(true)}
+  else if(k==='addm'){const v=me();if(await act({type:'addmember',phone:(d.phone||'').replace(/\D/g,''),name:d.name,org:d.org,job:d.job,dob:d.dob,blood:d.blood,district:v.admin?d.district:v.district,area:areaVal(d),address:d.address,photo:V.photo||''},v.admin?'✓ '+d.name+' added':'✓ '+d.name+' added — sent to admin for final approval')){V.photo='';V.view=V.stack.pop()||'home';render()}}
   else if(k==='profile'){if(await act({type:'profile',dob:d.dob,blood:d.blood,name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
 });
 async function refresh(){if(!TOKEN||!V.me||busy||document.hidden)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;

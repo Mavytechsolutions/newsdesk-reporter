@@ -113,15 +113,16 @@ const Mb = id => S.members.find(m => m.id === id);
 const approved = () => S.members.filter(m => m.status === 'approved');
 const presOf = d => approved().find(m => m.district === d && m.post === 'President');
 const isPres = m => m.post === 'President';
-const isLeader = v => v.admin || !!v.head || isPres(v);
-const scope = v => v.admin ? DISTRICTS : [...new Set([...(v.head ? v.head.districts : []), ...(isPres(v) ? [v.district] : [])])];
+const isLead = m => m.post === 'President' || m.post === 'General Secretary'; // Secretary has the same powers as the President
+const isLeader = v => v.admin || !!v.head || isLead(v);
+const scope = v => v.admin ? DISTRICTS : [...new Set([...(v.head ? v.head.districts : []), ...(isLead(v) ? [v.district] : [])])];
 const rank = m => m.post === 'President' ? 0 : m.post === 'Member' ? 99 : 1 + SLOTS.findIndex(s => s.p === m.post && s.no === m.no);
-const canManage = (v, m) => v.admin || (isPres(v) && v.district === m.district && m.id !== v.id && !m.admin);
+const canManage = (v, m) => v.admin || (isLead(v) && v.district === m.district && m.id !== v.id && !m.admin && !isPres(m));
 const canApproveRemoval = (v, m) => v.admin || (!!v.head && v.head.districts.includes(m.district) && !(m.delReq && m.delReq.by === v.id));
 const ESCALATE_MS = 6 * 3600 * 1000; // President has 6 hours, then it goes to the admin
 const waitedSince = m => m.sentBackAt || m.registeredAt || 0;
 const escalated = m => m.status === 'pending' && (!presOf(m.district) || Date.now() - waitedSince(m) > ESCALATE_MS);
-const canApprove = (v, m) => v.admin || (isPres(v) && v.district === m.district);
+const canApprove = (v, m) => v.admin || (isLead(v) && v.district === m.district);
 function leaders(v) {
   if (v.admin) return [];
   const out = new Map();
@@ -194,7 +195,7 @@ function view(v) {
   const ab = Mb(v.approvedBy); if (ab) put(ab);
   put(v, true);
   const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
-  return { me: v.id, members: [...vis.values()], msgs, posts };
+  return { me: v.id, members: [...vis.values()], msgs, posts, editLock: !!S.editLock };
 }
 
 /* ---------- actions ---------- */
@@ -215,7 +216,7 @@ function act(sess, a) {
     case 'register': {
       const vals = { name: clean(a.name, 80), org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300), ...extra(a) };
       if (!vals.name) throw new Error('Name is needed');
-      if (v) { Object.assign(v, vals); if (!v.district && DISTRICTS.includes(a.district)) v.district = a.district; if (a.photo) savePhoto(v, a.photo); return; }
+      if (v) { if (S.editLock && !v.admin && v.name) throw new Error('Editing is turned off by the admin'); Object.assign(v, vals); if (!v.district && DISTRICTS.includes(a.district)) v.district = a.district; if (a.photo) savePhoto(v, a.photo); return; }
       if (!DISTRICTS.includes(a.district)) throw new Error('Choose a district');
       if (S.members.some(m => m.phone === sess.phone)) throw new Error('This number is already registered');
       const m = blank({ id: 'm' + (S.seq++), phone: sess.phone, district: a.district, status: 'pending', registeredAt: Date.now(), ...vals });
@@ -225,15 +226,15 @@ function act(sess, a) {
   }
   need(v);
   switch (a.type) {
-    case 'profile': Object.assign(v, { name: clean(a.name, 80) || v.name, org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) }, extra(a)); if (a.dob === '') delete v.dob; if (a.blood === '') delete v.blood; return;
-    case 'photo': savePhoto(v, a.photo); return;
+    case 'profile': if (S.editLock && !v.admin && v.name) throw new Error('Editing is turned off by the admin'); Object.assign(v, { name: clean(a.name, 80) || v.name, org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300) }, extra(a)); if (a.dob === '') delete v.dob; if (a.blood === '') delete v.blood; return;
+    case 'photo': if (S.editLock && !v.admin && v.photo) throw new Error('Editing is turned off by the admin'); savePhoto(v, a.photo); return;
     case 'read': S.msgs.forEach(x => { if ((a.ids || []).includes(x.id) && x.to.includes(v.id) && !x.read.includes(v.id)) x.read.push(v.id); }); return;
   }
   need(v.status === 'approved');
   switch (a.type) {
     case 'approve': { // step 1: district President; step 2 (final): admin
       const m = tgt();
-      if (m.status === 'pending' && isPres(v) && !v.admin && v.district === m.district) { m.status = 'pending_admin'; m.presApprovedBy = v.id; m.presApprovedAt = Date.now(); return; }
+      if (m.status === 'pending' && isLead(v) && !v.admin && v.district === m.district) { m.status = 'pending_admin'; m.presApprovedBy = v.id; m.presApprovedAt = Date.now(); return; }
       need(v.admin && (m.status === 'pending_admin' || escalated(m)));
       m.status = 'approved'; m.mid = m.mid || nextMid(); m.approvedAt = Date.now(); m.approvedBy = v.id; m.post = 'Member'; m.no = 0; return;
     }
@@ -257,6 +258,20 @@ function act(sess, a) {
     }
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
+    case 'lockedit': need(v.admin); S.editLock = !!a.on; return;
+    case 'addmember': { // President / General Secretary (own district) or admin adds a member directly
+      need(v.admin || isLead(v));
+      const p = clean(a.phone, 10); if (!phoneOk(p)) throw new Error('Enter a 10-digit mobile number');
+      const dup = S.members.find(x => x.phone === p); if (dup) throw new Error('This number is already in the list: ' + (dup.name || dup.phone));
+      const d = v.admin ? a.district : v.district; if (!DISTRICTS.includes(d)) throw new Error('Choose a district');
+      const vals = { name: clean(a.name, 80), org: clean(a.org, 80), job: clean(a.job, 40), area: clean(a.area, 80), address: clean(a.address, 300), ...extra(a) };
+      if (!vals.name) throw new Error('Name is needed');
+      const m = blank({ id: 'm' + (S.seq++), phone: p, district: d, registeredAt: Date.now(), addedBy: v.id, ...vals });
+      if (v.admin) Object.assign(m, { status: 'approved', mid: nextMid(), approvedAt: Date.now(), approvedBy: v.id });
+      else Object.assign(m, { status: 'pending_admin', presApprovedBy: v.id, presApprovedAt: Date.now() });
+      if (a.photo) savePhoto(m, a.photo);
+      S.members.push(m); return;
+    }
     case 'sendback': { // admin sends an overdue signup back to the district President
       need(v.admin); const m = tgt(); need(m.status === 'pending' && escalated(m));
       const p = presOf(m.district); if (!p) throw new Error('This district has no President yet. Set one first, or approve it yourself.');
@@ -284,7 +299,7 @@ function act(sess, a) {
     }
     case 'memberphoto': { const m = tgt(); need(canManage(v, m)); savePhoto(m, a.photo); return; }
     case 'delreq': { // President asks; an In-charge of that district (or admin) must approve
-      const m = tgt(); need(isPres(v) && v.district === m.district && m.id !== v.id && m.status === 'approved');
+      const m = tgt(); need(isLead(v) && v.district === m.district && m.id !== v.id && !isPres(m) && m.status === 'approved');
       m.delReq = { by: v.id, at: Date.now(), reason: clean(a.reason, 200) }; return;
     }
     case 'delcancel': { const m = tgt(); need(m.delReq && (m.delReq.by === v.id || v.admin)); m.delReq = null; return; }
