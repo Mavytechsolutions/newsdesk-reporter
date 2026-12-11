@@ -5,11 +5,20 @@ const PORT = +process.env.PORT || 8080;
 const DATA = process.env.DATA_DIR || '/data';
 const PUB = path.join(__dirname, '..', 'public');
 const DBF = path.join(DATA, 'db.json'), PHOTOS = path.join(DATA, 'photos'), BACK = path.join(DATA, 'backups'), MEDIA = path.join(DATA, 'media');
-const { xlsx, pdf } = require('./export');
+const { xlsx, pdf, xlsxBook, pdfBook } = require('./export');
 const OTP = process.env.TEST_OTP || '1234';
 const FEE = 110; // membership fee in rupees
 const BLOODS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const dobOk = d => /^\d{4}-\d{2}-\d{2}$/.test(d || '') && +d.slice(0, 4) > 1920 && new Date(d) < new Date();
+// ---- ID & nominee details (for insurance). Only the member and the admin can see these. ----
+const VD = [[0,1,2,3,4,5,6,7,8,9],[1,2,3,4,0,6,7,8,9,5],[2,3,4,0,1,7,8,9,5,6],[3,4,0,1,2,8,9,5,6,7],[4,0,1,2,3,9,5,6,7,8],[5,9,8,7,6,0,4,3,2,1],[6,5,9,8,7,1,0,4,3,2],[7,6,5,9,8,2,1,0,4,3],[8,7,6,5,9,3,2,1,0,4],[9,8,7,6,5,4,3,2,1,0]];
+const VP = [[0,1,2,3,4,5,6,7,8,9],[1,5,7,6,2,8,3,0,9,4],[5,8,0,3,7,9,6,1,4,2],[8,9,1,6,0,4,3,5,2,7],[9,4,5,3,1,2,6,8,7,0],[4,2,8,6,5,7,3,9,0,1],[2,7,9,3,8,0,6,4,1,5],[7,0,4,6,9,1,3,2,5,8]];
+const aadhaarOk = s => /^[2-9]\d{11}$/.test(s) && [...s].reverse().reduce((c, d, i) => VD[c][VP[i % 8][+d]], 0) === 0;
+const panOk = s => /^[A-Z]{5}\d{4}[A-Z]$/.test(s);
+const emailOk = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
+const KYC = ['email', 'aadhaar', 'pan', 'nomName', 'nomRel', 'nomPhone'];
+const kycDone = m => !!m.kyc && KYC.every(k => m.kyc[k]);
+const dueFor = (d, m) => !m.admin && m.status === 'approved' && (!d.districts || !d.districts.length || d.districts.includes(m.district));
 const extra = a => ({ ...(dobOk(a.dob) ? { dob: a.dob } : {}), ...(BLOODS.includes(a.blood) ? { blood: a.blood } : {}) });
 const yearNow = () => +new Date().toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' });
 const payYear = p => p ? (p.year || +new Date(p.at).toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' })) : 0;
@@ -177,7 +186,8 @@ const OFFICE = m => ({ ...SLIM(m), address: m.address });
 const isOffice = m => m.post !== 'Member' || !!m.head || !!m.state || m.admin;
 function view(v) {
   const vis = new Map();
-  const put = (m, full) => { if (m && (!vis.has(m.id) || full)) vis.set(m.id, full ? PUBLIC(m) : isOffice(m) ? OFFICE(m) : SLIM(m)); };
+  const pub = m => { const o = PUBLIC(m); if (!v.admin && m.id !== v.id) delete o.kyc; return o; };
+  const put = (m, full) => { if (m && (!vis.has(m.id) || full)) vis.set(m.id, full ? pub(m) : isOffice(m) ? OFFICE(m) : SLIM(m)); };
   if (v.admin) S.members.forEach(m => put(m, true));
   else {
     const sc = scope(v);
@@ -195,7 +205,8 @@ function view(v) {
   const ab = Mb(v.approvedBy); if (ab) put(ab);
   put(v, true);
   const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
-  return { me: v.id, members: [...vis.values()], msgs, posts, editLock: !!S.editLock };
+  const dues = (S.dues || []).filter(d => v.admin || dueFor(d, v));
+  return { me: v.id, members: [...vis.values()], msgs, posts, dues, editLock: !!S.editLock };
 }
 
 /* ---------- actions ---------- */
@@ -289,6 +300,42 @@ function act(sess, a) {
       if (a.undo) { if (paidNow(m)) { m.payments = (m.payments || [m.paid]).filter(p => p !== m.paid && p.ref !== m.paid.ref); m.paid = m.payments[m.payments.length - 1] || null; } return; }
       need(!paidNow(m)); recordPayment(m, { amount: FEE, at: Date.now(), ref: 'CASH-' + crypto.randomBytes(3).toString('hex').toUpperCase(), mode: 'cash', by: v.id }); return;
     }
+    case 'kyc': { // Aadhaar, PAN, email and nominee. Allowed even when profile editing is locked.
+      const m = a.id && v.admin ? tgt() : v; const k = {};
+      k.email = clean(a.email, 120).toLowerCase(); if (k.email && !emailOk(k.email)) throw new Error('Email address looks wrong');
+      k.aadhaar = String(a.aadhaar || '').replace(/\D/g, ''); if (k.aadhaar && !aadhaarOk(k.aadhaar)) throw new Error('Aadhaar number is not valid. Check the 12 digits.');
+      k.pan = String(a.pan || '').toUpperCase().replace(/\s/g, ''); if (k.pan && !panOk(k.pan)) throw new Error('PAN looks wrong. It should be like ABCDE1234F.');
+      k.nomName = clean(a.nomName, 80); k.nomRel = clean(a.nomRel, 30);
+      k.nomPhone = String(a.nomPhone || '').replace(/\D/g, ''); if (k.nomPhone && !phoneOk(k.nomPhone)) throw new Error("Nominee's mobile must be 10 digits");
+      k.nomDob = dobOk(a.nomDob) ? a.nomDob : '';
+      m.kyc = { ...k, at: Date.now(), by: v.id }; return;
+    }
+    case 'duenew': { // admin asks members to pay (e.g. insurance)
+      need(v.admin); const title = clean(a.title, 80), amount = Math.round(+a.amount);
+      if (!title) throw new Error('Give the payment a name'); if (!(amount >= 1 && amount <= 100000)) throw new Error('Enter an amount between 1 and 1,00,000');
+      const districts = (Array.isArray(a.districts) ? a.districts : []).filter(d => DISTRICTS.includes(d));
+      const d = { id: 'd' + Date.now().toString(36), title, amount, note: clean(a.note, 600), due: /^\d{4}-\d{2}-\d{2}$/.test(a.due || '') ? a.due : '', districts, needKyc: !!a.needKyc, at: Date.now(), by: v.id, closed: false };
+      S.dues = S.dues || []; S.dues.push(d);
+      const to = approved().filter(m => dueFor(d, m)).map(m => m.id);
+      if (to.length) S.msgs.push({ id: 'n' + Date.now() + crypto.randomBytes(2).toString('hex'), kind: 'notice', from: v.id, to, label: 'Payment request', title: 'Payment request: ' + title,
+        body: `Please pay Rs ${amount} for "${title}"${d.due ? ' by ' + d.due.split('-').reverse().join('-') : ''}.${d.needKyc ? ' Before paying, fill in your Aadhaar, PAN, email and nominee details.' : ''}${d.note ? '\n\n' + d.note : ''}\n\nOpen the app Home screen and tap the payment request to pay.`, ts: Date.now(), read: [] });
+      return;
+    }
+    case 'dueclose': { need(v.admin); const d = (S.dues || []).find(x => x.id === a.due); need(d); d.closed = !!a.closed; return; }
+    case 'duedel': { need(v.admin); const d = (S.dues || []).find(x => x.id === a.due); need(d);
+      if (S.members.some(m => m.dues && m.dues[d.id])) throw new Error('Some members have already paid. Close it instead.');
+      S.dues = S.dues.filter(x => x !== d); return; }
+    case 'duepay': { // TEST payment, like the membership fee
+      const d = (S.dues || []).find(x => x.id === a.due); need(d && !d.closed && dueFor(d, v) && !(v.dues && v.dues[d.id]));
+      if (d.needKyc && !kycDone(v)) throw new Error('Please fill in your Aadhaar, PAN, email and nominee details first');
+      v.dues = v.dues || {}; v.dues[d.id] = { amount: d.amount, at: Date.now(), ref: 'TEST-' + crypto.randomBytes(4).toString('hex').toUpperCase(), mode: 'test' }; return;
+    }
+    case 'duemark': { // admin records a payment made by cash / UPI outside the app
+      need(v.admin); const m = tgt(), d = (S.dues || []).find(x => x.id === a.due); need(d && dueFor(d, m));
+      m.dues = m.dues || {};
+      if (a.undo) { delete m.dues[d.id]; return; }
+      need(!m.dues[d.id]); m.dues[d.id] = { amount: d.amount, at: Date.now(), ref: 'CASH-' + crypto.randomBytes(3).toString('hex').toUpperCase(), mode: 'cash', by: v.id }; return;
+    }
     case 'rmhead': { need(v.admin); tgt().head = null; return; }
     case 'statepost': { // State committee: admin only, any member from any district
       need(v.admin); const m = tgt(); need(!m.admin && m.status === 'approved');
@@ -375,15 +422,68 @@ http.createServer(async (req, res) => {
       const s = session(req); const v = s && Mb(s.member); if (!v || v.status !== 'approved' || !isLeader(v)) return send(res, 403, { error: 'Not allowed' });
       const a = await body(req), fmt = a.fmt === 'pdf' ? 'pdf' : 'xlsx', sc = scope(v);
       const ds = a.district ? [a.district].filter(d => sc.includes(d)) : sc; if (!ds.length) return send(res, 403, { error: 'Not allowed' });
-      const kind = a.kind === 'payments' ? 'payments' : 'members'; if (kind === 'payments' && !v.admin) return send(res, 403, { error: 'Only the admin can download payments' });
-      const tok = crypto.randomBytes(16).toString('hex'); exportsQ.set(tok, { by: v.id, ds, fmt, kind, at: Date.now() });
-      const name = kind === 'payments' ? 'APBJA-payments-' + new Date().toISOString().slice(0, 10) + '.' + fmt : (ds.length === 1 ? ds[0] : 'APBJA') + '-members.' + fmt;
+      const kind = ['payments', 'all', 'due'].includes(a.kind) ? a.kind : 'members'; if (kind !== 'members' && !v.admin) return send(res, 403, { error: 'Only the admin can download this' });
+      const due = kind === 'due' && (S.dues || []).find(x => x.id === a.due); if (kind === 'due' && !due) return send(res, 404, { error: 'Payment request not found' });
+      const tok = crypto.randomBytes(16).toString('hex'); exportsQ.set(tok, { by: v.id, ds, fmt, kind, due: due && due.id, at: Date.now() });
+      const day = new Date().toISOString().slice(0, 10);
+      const name = kind === 'payments' ? 'APBJA-payments-' + day + '.' + fmt : kind === 'all' ? 'APBJA-all-districts-' + day + '.' + fmt : kind === 'due' ? 'APBJA-' + due.title.replace(/[^\w]+/g, '-') + '-' + day + '.' + fmt : (ds.length === 1 ? ds[0] : 'APBJA') + '-members.' + fmt;
       return send(res, 200, { url: '/download/list/' + tok + '/' + encodeURIComponent(name.replace(/\s+/g, '-')) });
     }
     if (url.pathname.startsWith('/download/list/')) {
       const tok = url.pathname.split('/')[3], q = exportsQ.get(tok);
       if (!q || Date.now() - q.at > 15 * 60000) { res.writeHead(410, { 'content-type': 'text/plain' }); return res.end('This download link has expired. Go back to the app and tap Download again.'); }
       const v = Mb(q.by); if (!v) { res.writeHead(403); return res.end(); }
+      if (q.kind === 'all' || q.kind === 'due') {
+        if (!v.admin) { res.writeHead(403); return res.end(); }
+        const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
+        const dt = t => t ? new Date(t).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' }) : '';
+        const kc = m => { const k = m.kyc || {}; return [k.email || '', k.aadhaar ? k.aadhaar.replace(/(\d{4})(?=\d)/g, '$1 ') : '', k.pan || '', k.nomName || '', k.nomRel || '', k.nomPhone || '', k.nomDob || '']; };
+        const KH = ['Email', 'Aadhaar', 'PAN', 'Nominee name', 'Nominee relation', 'Nominee mobile', 'Nominee DOB'], KW = [26, 16, 13, 24, 14, 13, 12];
+        const ord = (a2, b2) => rank(a2) - rank(b2) || String(a2.mid).localeCompare(String(b2.mid)) || a2.name.localeCompare(b2.name);
+        const stamp = 'Downloaded by ' + v.name + ' on ' + dt(Date.now());
+        let book;
+        if (q.kind === 'all') {
+          const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'Assembly constituency', 'Address', 'Date of birth', 'Blood group', 'Fee ' + yearNow(), ...KH];
+          const W = [6, 15, 26, 24, 20, 13, 18, 36, 12, 8, 11, ...KW];
+          const per = DISTRICTS.map(d => ({ d, list: approved().filter(m => !m.admin && m.district === d).sort(ord) }));
+          const rowOf = (m, i) => [i + 1, m.mid ? 'APBJA' + m.mid : '', m.name, post(m), m.org, m.phone, m.area, m.address, m.dob || '', m.blood || '', paidNow(m) ? 'Paid' : 'Not paid', ...kc(m)];
+          const pend = S.members.filter(m => !m.admin && /^pending/.test(m.status)).sort((a2, b2) => a2.district.localeCompare(b2.district));
+          const sumRows = per.map((x, i) => [i + 1, x.d, x.list.length, x.list.filter(paidNow).length, x.list.filter(kycDone).length]);
+          const tot = sumRows.reduce((t, r) => [t[0] + r[2], t[1] + r[3], t[2] + r[4]], [0, 0, 0]);
+          if (q.fmt === 'pdf') {
+            const PH = ['No.', 'Mem. no.', 'Name', 'Designation', 'Channel', 'Mobile', 'Constituency', 'BG', 'Fee', 'Email', 'Aadhaar', 'PAN', 'Nominee'], PW = [22, 72, 86, 64, 62, 56, 62, 26, 32, 86, 76, 64, 74];
+            book = pdfBook([{ title: 'APBJA - all districts - summary', sub: stamp + ' - ' + tot[0] + ' members', head: ['S.No', 'District', 'Members', 'Fee paid ' + yearNow(), 'ID & nominee details filled'], rows: sumRows.concat([['', 'TOTAL', ...tot]]).map(r => r.map(String)), widths: [40, 220, 120, 160, 242] },
+              ...per.filter(x => x.list.length).map(x => ({ title: x.d + ' district - ' + x.list.length + ' members', sub: stamp, head: PH, widths: PW,
+                rows: x.list.map((m, i) => { const r = rowOf(m, i), k = kc(m); return [r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[9], r[10], k[0], k[1], k[2], k[3] ? k[3] + ' (' + k[4] + ')' : ''].map(String); }) }))]);
+          } else {
+            book = xlsxBook([{ name: 'Summary', title: 'APBJA - all districts - ' + tot[0] + ' members (' + stamp + ')', head: ['S.No', 'District', 'Members', 'Fee paid ' + yearNow(), 'ID & nominee details filled'], rows: sumRows.concat([[], ['', 'TOTAL', ...tot]]), widths: [6, 24, 10, 14, 24] },
+              ...per.map(x => ({ name: x.d, title: 'APBJA - ' + x.d + ' district - ' + x.list.length + ' members', head, widths: W, rows: x.list.map(rowOf) })),
+              ...(pend.length ? [{ name: 'Waiting approval', title: 'Applications waiting for approval - ' + pend.length, head: ['S.No', 'Name', 'Mobile', 'District', 'Assembly constituency', 'Channel', 'Applied on', 'Stage'], widths: [6, 26, 13, 18, 18, 20, 13, 22],
+                rows: pend.map((m, i) => [i + 1, m.name, m.phone, m.district, m.area, m.org, dt(m.registeredAt), m.status === 'pending_admin' ? 'Waiting for admin' : 'Waiting for President']) }] : [])]);
+          }
+        } else {
+          const d = (S.dues || []).find(x => x.id === q.due); if (!d) { res.writeHead(404); return res.end(); }
+          const all = approved().filter(m => dueFor(d, m)).sort((a2, b2) => a2.district.localeCompare(b2.district) || ord(a2, b2));
+          const paid = all.filter(m => m.dues && m.dues[d.id]), un = all.filter(m => !(m.dues && m.dues[d.id]));
+          const mode = p => p.mode === 'cash' ? 'Cash (recorded by admin)' : p.mode === 'test' ? 'Online (TEST - no money)' : 'Online';
+          const base = (m, i) => [i + 1, m.mid ? 'APBJA' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.dob || '', ...kc(m)];
+          const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Assembly constituency', 'Date of birth', ...KH], W = [6, 15, 26, 22, 20, 13, 16, 18, 12, ...KW];
+          const total = paid.reduce((t, m) => t + (m.dues[d.id].amount || 0), 0);
+          const title = d.title + ' - Rs ' + d.amount + ' each';
+          if (q.fmt === 'pdf') {
+            const PH = ['No.', 'Mem. no.', 'Name', 'District', 'Mobile', 'Email', 'Aadhaar', 'PAN', 'Nominee', 'Paid on / Ref'], PW = [22, 72, 94, 64, 58, 92, 76, 64, 100, 140];
+            const pr = (m, i, p) => { const k = kc(m); return [i + 1, m.mid ? 'APBJA' + m.mid : '', m.name, m.district, m.phone, k[0], k[1], k[2], k[3] ? k[3] + ' (' + k[4] + ')' : '', p ? dt(p.at) + ' ' + p.ref : 'NOT PAID'].map(String); };
+            book = pdfBook([{ title: title + ' - PAID ' + paid.length, sub: stamp + ' - collected Rs ' + total, head: PH, widths: PW, rows: paid.map((m, i) => pr(m, i, m.dues[d.id])) },
+              { title: title + ' - NOT PAID ' + un.length, sub: stamp, head: PH, widths: PW, rows: un.map((m, i) => pr(m, i, null)) }]);
+          } else {
+            book = xlsxBook([{ name: 'Paid', title: title + ' - paid ' + paid.length + ' - Rs ' + total + ' (' + stamp + ')', head: [...head, 'Amount (Rs)', 'Paid on', 'Reference', 'Mode'], widths: [...W, 11, 13, 20, 24],
+                rows: paid.map((m, i) => { const p = m.dues[d.id]; return [...base(m, i), p.amount, dt(p.at), p.ref, mode(p)]; }).concat([[], ['', '', 'TOTAL', '', '', '', '', '', '', '', '', '', '', '', '', '', total]]) },
+              { name: 'Not paid', title: title + ' - not paid ' + un.length, head, widths: W, rows: un.map(base) }]);
+          }
+        }
+        res.writeHead(200, { 'content-type': q.fmt === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'content-disposition': `attachment; filename="${decodeURIComponent(url.pathname.split('/')[4] || 'APBJA.' + q.fmt).replace(/[^\w.-]/g, '')}"`, 'cache-control': 'no-store' });
+        return res.end(book);
+      }
       if (q.kind === 'payments') { // every successful membership-fee payment, with member details
         if (!v.admin) { res.writeHead(403); return res.end(); }
         const paid = S.members.filter(m => !m.admin).flatMap(m => (m.payments && m.payments.length ? m.payments : m.paid ? [m.paid] : []).map(p => ({ ...m, paid: p }))).sort((a, b) => a.paid.at - b.paid.at);

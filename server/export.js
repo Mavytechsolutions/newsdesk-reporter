@@ -22,26 +22,33 @@ function zip(files) { // files: [[name, Buffer]], deflated
 }
 const x = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '');
 function colName(i) { let s = ''; i++; while (i) { const r = (i - 1) % 26; s = String.fromCharCode(65 + r) + s; i = Math.floor((i - 1) / 26); } return s; }
-function xlsx(title, head, rows, widths) {
+function sheetXml(title, head, rows, widths) {
   const all = [[title], [], head, ...rows];
-  const sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+  return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>' +
     widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols><sheetData>' +
     all.map((r, ri) => `<row r="${ri + 1}">` + r.map((v, ci) => {
       const ref = colName(ci) + (ri + 1), st = ri === 0 ? ' s="1"' : ri === 2 ? ' s="2"' : '';
       return typeof v === 'number' ? `<c r="${ref}"${st}><v>${v}</v></c>` : `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
     }).join('') + '</row>').join('') +
-    `</sheetData><autoFilter ref="A3:${colName(head.length - 1)}${all.length}"/></worksheet>`;
+    `</sheetData><autoFilter ref="A3:${colName(head.length - 1)}${Math.max(3, all.length)}"/></worksheet>`;
+}
+// sheets: [{ name, title, head, rows, widths }] -> one Excel file with one tab per sheet
+function xlsxBook(sheets) {
+  const used = new Set();
+  const names = sheets.map(sh => { let n = String(sh.name || 'Sheet').replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31).trim() || 'Sheet', k = n, i = 2; while (used.has(k.toLowerCase())) k = n.slice(0, 28) + ' ' + i++; used.add(k.toLowerCase()); return k; });
+  const q = n => "'" + n.replace(/'/g, "''") + "'";
   const files = [
-    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' + sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('') + '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
     ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
-    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Members" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Members!$A$3:$' + colName(head.length - 1) + '$' + all.length + '</definedName></definedNames></workbook>'],
-    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>' + names.map((n, i) => `<sheet name="${x(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + '</sheets><definedNames>' + sheets.map((sh, i) => `<definedName name="_xlnm._FilterDatabase" localSheetId="${i}" hidden="1">${x(q(names[i]))}!$A$3:$${colName(sh.head.length - 1)}$${Math.max(3, sh.rows.length + 3)}</definedName>`).join('') + '</definedNames></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' + sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('') + `<Relationship Id="rId${sheets.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
     ['xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><color rgb="FFD6001C"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD6001C"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf fontId="2" fillId="2" applyFont="1" applyFill="1"/></cellXfs></styleSheet>'],
-    ['xl/worksheets/sheet1.xml', sheet],
+    ...sheets.map((sh, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheetXml(sh.title, sh.head, sh.rows, sh.widths)]),
   ].map(([n, s]) => [n, Buffer.from(s, 'utf8')]);
   return zip(files);
 }
+const xlsx = (title, head, rows, widths) => xlsxBook([{ name: 'Members', title, head, rows, widths }]);
 
 /* ---------- PDF (A4 landscape, Helvetica) ---------- */
 const W = { ' ': 278, '.': 278, ',': 278, '-': 333, '/': 278, '(': 333, ')': 333, ':': 278, '·': 278, I: 278, i: 222, l: 222, j: 222, f: 278, t: 278, r: 333, m: 833, w: 722, M: 833, W: 944 };
@@ -50,16 +57,18 @@ const tw = (s, size, bold) => [...s].reduce((a, c) => a + cw(c, bold), 0) * size
 const ascii = s => String(s ?? '').replace(/[·•]/g, '-').replace(/[–—]/g, '-').replace(/[^\x20-\x7E]/g, '');
 const pe = s => ascii(s).replace(/[\\()]/g, c => '\\' + c);
 function fit(s, size, max, bold) { s = ascii(s); if (tw(s, size, bold) <= max) return s; while (s && tw(s + '...', size, bold) > max) s = s.slice(0, -1); return s + '...'; }
-function pdf(title, sub, head, rows, widths) {
+// sections: [{ title, sub, head, rows, widths }] -> one PDF, every section starts on a new page
+function pdfBook(sections) {
   const PW = 842, PH = 595, M = 30, size = 8.5, rowH = 15.5, top = PH - M;
   const pages = [], per = Math.floor((PH - 2 * M - 70) / rowH);
-  const total = Math.max(1, Math.ceil(rows.length / per));
-  for (let p = 0; p < total; p++) {
+  const plan = sections.flatMap(sec => { const n = Math.max(1, Math.ceil(sec.rows.length / per)); return Array.from({ length: n }, (_, p) => ({ ...sec, p, n })); });
+  const total = plan.length;
+  plan.forEach(({ title, sub, head, rows, widths, p, n }, gi) => {
     const ops = []; let y = top;
     const T = (str, xx, yy, sz, bold, rgb) => ops.push(`BT ${rgb || '0.08 0.09 0.11'} rg /${bold ? 'F2' : 'F1'} ${sz} Tf ${xx.toFixed(1)} ${yy.toFixed(1)} Td (${pe(str)}) Tj ET`);
     ops.push('0.839 0 0.11 rg', `${M} ${y - 4} ${PW - 2 * M} 4 re f`);
-    y -= 24; T(title, M, y, 15, true, '0.839 0 0.11');
-    T(`Page ${p + 1} of ${total}`, PW - M - tw(`Page ${p + 1} of ${total}`, 9), y, 9, false, '0.4 0.4 0.4');
+    y -= 24; T(fit(title + (n > 1 ? ` (${p + 1}/${n})` : ''), 15, PW - 2 * M - 80, true), M, y, 15, true, '0.839 0 0.11');
+    T(`Page ${gi + 1} of ${total}`, PW - M - tw(`Page ${gi + 1} of ${total}`, 9), y, 9, false, '0.4 0.4 0.4');
     y -= 15; T(sub, M, y, 9.5, false, '0.3 0.3 0.3');
     y -= 22; ops.push('0.839 0 0.11 rg', `${M} ${y - 5} ${PW - 2 * M} ${rowH} re f`);
     let xx = M + 4; head.forEach((h, i) => { T(fit(h, 8.5, widths[i] - 6, true), xx, y, 8.5, true, '1 1 1'); xx += widths[i]; });
@@ -71,7 +80,7 @@ function pdf(title, sub, head, rows, widths) {
     ops.push('0.8 0.8 0.8 RG 0.5 w', `${M} ${M - 4} m ${PW - M} ${M - 4} l S`);
     T('AP Broadcast Journalists Association (APBJA) - confidential member list', M, M - 16, 8, false, '0.45 0.45 0.45');
     pages.push(ops.join('\n'));
-  }
+  });
   const objs = ['<< /Type /Catalog /Pages 2 0 R >>', null, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
   const kids = [];
   pages.forEach(c => { const cs = zlib.deflateSync(Buffer.from(c, 'latin1'));
@@ -86,4 +95,5 @@ function pdf(title, sub, head, rows, widths) {
   out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
   return Buffer.from(out, 'latin1');
 }
-module.exports = { xlsx, pdf };
+const pdf = (title, sub, head, rows, widths) => pdfBook([{ title, sub, head, rows, widths }]);
+module.exports = { xlsx, pdf, xlsxBook, pdfBook };

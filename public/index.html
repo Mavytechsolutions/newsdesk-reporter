@@ -399,6 +399,7 @@ function home(){
   :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut" style="display:block">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
   <div style="margin-top:16px">
   ${L&&needsFee(v)?`<button class="act alert" data-act="tab" data-v="idcard"><span class="ic">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:''}
+  ${myDues(v).map(d=>`<button class="act alert" data-act="opendue" data-id="${d.id}"><span class="ic">₹</span><span class="grow"><b>Pay ₹${d.amount.toLocaleString('en-IN')}: ${esc(d.title)}</b><span class="mut">${d.due?'Last date '+dDate(d.due)+' · ':''}tap to pay</span></span><span class="chev">›</span></button>`).join('')}
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
   ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
   ${pend.length?`<button class="act alert" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
@@ -498,6 +499,7 @@ function member(){
   return bar(m.name||'Member',role(m))+`<main>${idCard(m)}
   ${m.id!==v.id?`<div class="row" style="margin-top:14px;gap:8px">${contactBtns(m,v,true)}</div>`:''}
   ${m.note?`<div class="hint">${esc(m.note)}</div>`:''}
+  ${v.admin&&!m.admin?`<div class="card" style="margin-top:12px"><div class="row"><b class="grow">ID & nominee details</b><button class="btn sm ghost" data-act="kycfor" data-id="${m.id}" style="width:auto">${m.kyc?'Edit':'Add'}</button></div>${m.kyc?`<dl style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;margin:8px 0 0;font-size:14px"><dt class="mut">Email</dt><dd style="margin:0">${esc(m.kyc.email||'—')}</dd><dt class="mut">Aadhaar</dt><dd style="margin:0">${esc((m.kyc.aadhaar||'—').replace(/(\d{4})(?=\d)/g,'$1 '))}</dd><dt class="mut">PAN</dt><dd style="margin:0">${esc(m.kyc.pan||'—')}</dd><dt class="mut">Nominee</dt><dd style="margin:0">${esc(m.kyc.nomName||'—')}${m.kyc.nomRel?' ('+esc(m.kyc.nomRel)+')':''}${m.kyc.nomPhone?' · '+esc(m.kyc.nomPhone):''}</dd></dl>`:'<p class="mut" style="margin:6px 0 0">Not filled yet.</p>'}</div>`:''}
   ${m.delReq?`<div class="hint"><b>Removal requested</b> by ${esc((Mb(m.delReq.by)||{}).name||'the President')}${m.delReq.reason?': '+esc(m.delReq.reason):''}. Waiting for the In-charge to approve.
     ${canApproveRemoval(v,m)?`<div class="row" style="margin-top:10px"><button class="btn sm" data-act="delok" data-id="${m.id}" style="flex:1">Approve removal</button><button class="btn sm ghost" data-act="delno" data-id="${m.id}" style="flex:1">Keep member</button></div>`:''}
     ${m.delReq.by===v.id?`<button class="btn sm ghost" data-act="delcancel" data-id="${m.id}" style="margin-top:10px">Cancel request</button>`:''}</div>`:''}
@@ -664,6 +666,7 @@ function meView(){
   const v=me(),lk=locked(v);
   return bar('My profile',role(v),false)+`<main>
   ${v.admin?`<div class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><b>Members can edit their details</b><div class="mut">${S.editLock?'Off — profile and card details are locked':'On — members can change their profile and card details'}</div></div><button class="btn sm ${S.editLock?'':'ghost'}" data-act="lockedit" style="width:auto">${S.editLock?'Turn on':'Turn off'}</button></div></div>`:''}
+  ${v.admin?'':`<button class="act" data-act="open" data-v="kyc" style="margin-bottom:12px"><span class="ic">${kycDone(v)?'✓':'!'}</span><span class="grow"><b>ID & nominee details</b><span class="mut">${kycDone(v)?'Aadhaar, PAN, email and nominee filled':'Add Aadhaar, PAN, email and nominee (for insurance)'}</span></span><span class="chev">›</span></button>`}
   ${lk?`<div class="card" style="margin-bottom:12px;background:#fff6e5"><b>Editing is locked</b><div class="mut">The admin has turned off editing. Ask your President or the admin to change any details.</div></div>`:''}
   <fieldset ${lk?'disabled':''} style="border:0;padding:0;margin:0">
   <label class="photo-pick"><input type="file" accept="image/*" data-photo="me"><span class="ph">${v.photo?`<img src="${v.photo}" alt="">`:'+'}</span><span><b>${v.photo?'Change photo':'Add your photo'}</b><br><span class="mut">Shown on your membership card</span></span></label>
@@ -738,6 +741,87 @@ function uploadFile(blob,type,onp){return new Promise((ok,bad)=>{const x=new XML
   x.upload.onprogress=e=>{if(e.lengthComputable)onp(Math.round(e.loaded*100/e.total))};
   x.onload=()=>{let j={};try{j=JSON.parse(x.responseText)}catch(e){}x.status===200?ok(j.url):bad(new Error(j.error||'Upload failed'))};x.onerror=()=>bad(new Error('Upload failed. Check internet.'));x.send(blob)})}
 function shrinkImage(file){return new Promise(ok=>{const r=new FileReader();r.onload=()=>{const img=new Image();img.onload=()=>{const k=Math.min(1,1600/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);c.toBlob(b=>ok({blob:b,preview:c.toDataURL('image/jpeg',.6)}),'image/jpeg',.85)};img.onerror=()=>ok(null);img.src=r.result};r.readAsDataURL(file)})}
+/* ---------- ID & nominee details, payment requests ---------- */
+const KYCK=['email','aadhaar','pan','nomName','nomRel','nomPhone'];
+const kycDone=m=>!!m.kyc&&KYCK.every(k=>m.kyc[k]);
+const dueFor=(d,m)=>!m.admin&&m.status==='approved'&&(!d.districts||!d.districts.length||d.districts.includes(m.district));
+const duePaid=(m,d)=>m.dues&&m.dues[d.id];
+const myDues=v=>(S.dues||[]).filter(d=>!d.closed&&dueFor(d,v)&&!duePaid(v,d));
+const dDate=x=>x?x.split('-').reverse().join('-'):'';
+const RELS=['Wife','Husband','Son','Daughter','Father','Mother','Brother','Sister','Other'];
+function kyc(){
+  const v=me(),m=v.admin&&V.kycFor?Mb(V.kycFor):v,k=m.kyc||{},self=m.id===v.id;
+  return bar('ID & nominee details',self?'Needed for insurance and other schemes':m.name)+`<main>
+  <div class="hint" style="margin-top:0">🔒 Only ${self?'you':'this member'} and the APBJA admin can see these details. They are never shown on the membership card or to other members.</div>
+  <form data-form="kyc">
+  <label class="f" for="k1">Email</label><input id="k1" name="email" type="email" inputmode="email" value="${esc(k.email||'')}" placeholder="name@example.com" required>
+  <label class="f" for="k2">Aadhaar number</label><input id="k2" name="aadhaar" inputmode="numeric" maxlength="14" value="${esc((k.aadhaar||'').replace(/(\d{4})(?=\d)/g,'$1 '))}" placeholder="12 digits" required>
+  <label class="f" for="k3">PAN</label><input id="k3" name="pan" maxlength="10" style="text-transform:uppercase" value="${esc(k.pan||'')}" placeholder="ABCDE1234F" required>
+  <h3 style="margin:18px 0 4px">Nominee</h3><p class="mut" style="margin:0 0 4px">The person who receives insurance benefits if something happens to ${self?'you':'the member'}.</p>
+  <label class="f" for="k4">Nominee full name</label><input id="k4" name="nomName" value="${esc(k.nomName||'')}" required>
+  <div class="row" style="gap:10px"><div class="grow"><label class="f" for="k5">Relation</label><select id="k5" name="nomRel" required><option value="">Choose</option>${RELS.map(r=>`<option ${k.nomRel===r?'selected':''}>${r}</option>`).join('')}</select></div>
+  <div class="grow"><label class="f" for="k7">Nominee date of birth</label><input id="k7" type="date" name="nomDob" value="${esc(k.nomDob||'')}" max="${new Date().toISOString().slice(0,10)}"></div></div>
+  <label class="f" for="k6">Nominee mobile</label><input id="k6" name="nomPhone" inputmode="numeric" maxlength="10" value="${esc(k.nomPhone||'')}" required>
+  <button class="btn">Save details</button></form></main>`;
+}
+function dueView(){
+  const v=me(),d=(S.dues||[]).find(x=>x.id===V.due);if(!d)return home();
+  const p=duePaid(v,d),need=d.needKyc&&!kycDone(v);
+  if(V.pay==='processing')return bar(d.title,'Processing…')+`<main style="display:grid;place-items:center;min-height:60vh;text-align:center"><div><div class="spin"></div><h2 style="margin-top:18px">Processing payment…</h2><p class="mut">Please don't close the app.</p></div></main>`;
+  return bar(d.title,'Payment request from APBJA')+`<main>
+  <div class="card" style="text-align:center;padding:22px 16px"><img src="${LOGO}" alt="" style="width:56px;height:56px;border-radius:50%"><h2 style="margin:10px 0 2px">${esc(d.title)}</h2>
+  <div style="font:800 42px/1 var(--F);margin:14px 0 6px">₹${d.amount.toLocaleString('en-IN')}</div><p class="mut" style="margin:0">${d.due?'Pay by '+dDate(d.due):'Requested on '+fmt(d.at)}</p></div>
+  ${d.note?`<div class="card"><b>Details</b><p style="margin:6px 0 0;white-space:pre-wrap">${esc(d.note)}</p></div>`:''}
+  ${p?`<div class="card" style="text-align:center"><div style="width:52px;height:52px;border-radius:50%;background:#1f9d55;color:#fff;display:grid;place-items:center;margin:0 auto;font-size:26px">✓</div><h3 style="margin:8px 0 2px">Paid ₹${p.amount}</h3><p class="mut" style="margin:0">${fmt(p.at)} · ${esc(p.ref)}${p.mode==='cash'?' · paid in person':p.mode==='test'?' · test payment':''}</p></div>`
+  :d.closed?`<div class="hint">This payment request is closed.</div>`
+  :`${d.needKyc?`<button class="act ${need?'alert':''}" data-act="open" data-v="kyc"><span class="ic">${need?'!':'✓'}</span><span class="grow"><b>${need?'Step 1: fill your ID & nominee details':'ID & nominee details filled'}</b><span class="mut">Aadhaar, PAN, email and nominee${need?' — needed before you pay':' · tap to check or change'}</span></span><span class="chev">›</span></button>`:''}
+  <div class="hint"><b>Test mode:</b> no money is taken yet. Tapping Pay marks it as paid so you can see how it works.</div>
+  <button class="btn" data-act="duepay" ${need?'disabled':''}>${d.needKyc?'Step 2: ':''}Pay ₹${d.amount.toLocaleString('en-IN')}</button>`}</main>`;
+}
+function dues(){
+  const ds=(S.dues||[]).slice().reverse(),f=V.dnew||{};
+  const cnt=d=>{const a=approved().filter(m=>dueFor(d,m));return [a.filter(m=>duePaid(m,d)).length,a.length]};
+  return bar('Payment requests','Ask members to pay (insurance etc.)')+`<main>
+  ${ds.length?`<h3 style="margin-top:0">Requests</h3><div class="list">${ds.map(d=>{const [p,t]=cnt(d);return `<button class="it" data-act="opendue" data-id="${d.id}"><span class="av sm" style="background:var(--redsoft);color:var(--red)">₹</span><span class="tx"><b>${esc(d.title)}</b><span class="mut">₹${d.amount.toLocaleString('en-IN')} · ${d.districts&&d.districts.length?d.districts.length+' districts':'everyone'}${d.closed?' · closed':''}</span><span class="mut" style="font-size:12.5px">${p} of ${t} paid${d.needKyc?' · ID & nominee needed':''}</span></span><span class="chev">›</span></button>`}).join('')}</div>`:''}
+  <h3>New payment request</h3>
+  <form data-form="duenew" class="card">
+  <label class="f" for="q1" style="margin-top:0">What is it for?</label><input id="q1" name="title" placeholder="e.g. Group insurance 2027" required maxlength="80">
+  <div class="row" style="gap:10px"><div class="grow"><label class="f" for="q2">Amount (₹)</label><input id="q2" name="amount" inputmode="numeric" required></div>
+  <div class="grow"><label class="f" for="q3">Last date (optional)</label><input id="q3" name="due" type="date"></div></div>
+  <label class="f" for="q4">Details for members (optional)</label><textarea id="q4" name="note" placeholder="What it covers, who to contact…"></textarea>
+  <label class="f">Who should pay?</label>
+  <label class="opt ${f.who!=='some'?'on':''}"><input type="radio" name="who" value="all" data-who ${f.who!=='some'?'checked':''}><span><b>Everyone</b> (all approved members)</span></label>
+  <label class="opt ${f.who==='some'?'on':''}"><input type="radio" name="who" value="some" data-who ${f.who==='some'?'checked':''}><span><b>Choose districts</b></span></label>
+  <div data-dlist style="display:${f.who==='some'?'grid':'none'};grid-template-columns:1fr 1fr;gap:2px 10px;margin:6px 0">${DISTRICTS.map(x=>`<label style="display:flex;gap:6px;align-items:center;font-size:14px"><input type="checkbox" name="districts" value="${x}">${x}</label>`).join('')}</div>
+  <label class="opt" style="margin-top:8px"><input type="checkbox" name="needKyc" value="1" checked><span><b>Ask for Aadhaar, PAN, email and nominee</b><br><span class="mut">Members must fill these before paying (needed for insurance)</span></span></label>
+  <button class="btn">Send payment request</button>
+  <p class="mut" style="margin:8px 0 0;font-size:13px">Members get a notice in their Inbox and a "Pay now" button on Home.</p></form></main>`;
+}
+function duead(){
+  const d=(S.dues||[]).find(x=>x.id===V.due);if(!d)return dues();
+  const all=approved().filter(m=>dueFor(d,m)),paid=all.filter(m=>duePaid(m,d)),un=all.filter(m=>!duePaid(m,d));
+  const total=paid.reduce((a,m)=>a+(m.dues[d.id].amount||0),0),q=V.q.toLowerCase(),tab=V.dtab||'un';
+  const list=(tab==='un'?un:paid).filter(m=>!q||(m.name+' '+m.phone+' '+m.district+' '+m.mid).toLowerCase().includes(q));
+  return bar(d.title,'₹'+d.amount.toLocaleString('en-IN')+' each · '+(d.districts&&d.districts.length?d.districts.join(', '):'everyone'))+`<main>
+  <div class="stats"><div class="stat"><b>${paid.length}</b><span>Paid</span></div><div class="stat"><b>₹${total.toLocaleString('en-IN')}</b><span>Collected</span></div><div class="stat ${un.length?'hot':''}"><b>${un.length}</b><span>Not paid</span></div></div>
+  ${d.needKyc?`<p class="mut" style="margin:10px 2px 0">${all.filter(kycDone).length} of ${all.length} members have filled Aadhaar, PAN, email and nominee.</p>`:''}
+  <div class="card" style="margin-top:12px"><b>Download</b><p class="mut" style="margin:2px 0 10px">Paid and not-paid lists with member, ID and nominee details</p>
+  <div class="row"><button class="btn sm" data-act="export" data-kind="due" data-due="${d.id}" data-fmt="xlsx" style="flex:1;background:#1d6f42">${ic('dl')} Excel</button><button class="btn sm" data-act="export" data-kind="due" data-due="${d.id}" data-fmt="pdf" style="flex:1">${ic('dl')} PDF</button></div></div>
+  <div class="row" style="gap:8px;margin-top:4px"><button class="btn sm ghost" data-act="dueclose" style="flex:1">${d.closed?'Reopen request':'Close request'}</button>${paid.length?'':`<button class="btn sm ghost" data-act="duedel" style="flex:1;color:var(--red)">Delete</button>`}</div>
+  <div class="seg" style="display:flex;gap:6px;margin:16px 0 8px"><button class="btn sm ${tab==='un'?'':'ghost'}" data-act="dtab" data-v="un" style="flex:1">Not paid (${un.length})</button><button class="btn sm ${tab==='paid'?'':'ghost'}" data-act="dtab" data-v="paid" style="flex:1">Paid (${paid.length})</button></div>
+  <input data-q placeholder="Search name, mobile, district" value="${esc(V.q)}" aria-label="Search">
+  <div class="list">${list.slice(0,200).map(m=>{const p=duePaid(m,d);return `<div class="it">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${esc(m.phone||'no mobile')}</span><span class="mut" style="font-size:12.5px">${p?fmt(p.at)+' · '+esc(p.ref)+(p.mode==='cash'?' · cash':p.mode==='test'?' · test':''):d.needKyc?(kycDone(m)?'✓ ID & nominee filled':'ID & nominee not filled'):''}</span></span>${d.closed?'':`<button class="btn sm ${p?'ghost':''}" data-act="duemark" data-id="${m.id}" ${p?'data-undo="1"':''} style="width:auto;flex:none">${p?'Undo':'Mark paid'}</button>`}</div>`}).join('')||'<p class="mut" style="margin-top:10px">Nobody here.</p>'}</div>
+  ${list.length>200?'<p class="mut">Showing 200. Use search to find others.</p>':''}</main>`;
+}
+function alldata(){
+  const n=approved().filter(m=>!m.admin).length;
+  return bar('Download all data','All '+DISTRICTS.length+' districts · '+n+' members')+`<main>
+  <div class="card"><b>Excel</b><p class="mut" style="margin:2px 0 10px">One file. A summary page, then a separate page (tab) for every district, and a page of applications waiting for approval. Includes ID & nominee details.</p>
+  <button class="btn" data-act="export" data-kind="all" data-fmt="xlsx" style="background:#1d6f42">${ic('dl')} Download Excel</button></div>
+  <div class="card"><b>PDF</b><p class="mut" style="margin:2px 0 10px">One file. A summary page, then every district starts on a new page.</p>
+  <button class="btn" data-act="export" data-kind="all" data-fmt="pdf">${ic('dl')} Download PDF</button></div>
+  <div class="hint">These files contain Aadhaar and PAN numbers. Keep them private and don't share them on WhatsApp groups.</div></main>`;
+}
 function drawer(){
   const v=me();if(!v)return '';const L=isLeader(v),pc=pendingFor(v).length,u=unread(v);
   const it=(act,view,icon,label,badge)=>`<button class="mi ${V.view===view?'on':''}" data-act="mgo" data-a="${act}" data-v="${view}">${ic(icon)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`;
@@ -748,12 +832,14 @@ function drawer(){
   ${v.admin?it('open','approvals','check','Approvals',pc):isLead(v)?it('tab','members','check','Approvals',pc):''}
   ${L?it('tab','members','team',v.admin||v.head?'Districts':'My team'):''}
   ${v.admin?it('open','payments','card','Payments'):''}
+  ${v.admin?it('open','dues','card','Payment requests'):myDues(v).length?it('opendue','due','card','Payment due',myDues(v).length):''}
+  ${v.admin?it('open','alldata','dl','Download all data'):''}
   ${v.admin?it('open','statecom','star','State committee'):''}
   ${v.admin?it('open','heads','check','Heads and In-charges'):''}
   ${it(L?'open':'tab','committees','team',v.admin||v.head?'Committees':'My committee')}
   ${removalsFor(v).length?it('open','removals','trash','Removal requests',removalsFor(v).length):''}
   <div class="msep"></div>
-  ${it('tab','idcard','card','My membership card')}${it('tab','me','me','My profile')}
+  ${it('tab','idcard','card','My membership card')}${it('tab','me','me','My profile')}${v.admin?'':it('open','kyc','me','ID & nominee details')}
   <button class="mi" data-act="logout">${ic('out')}<span>Log out</span></button></nav></aside>`;
 }
 function payments(){
@@ -767,7 +853,7 @@ function payments(){
   <h3>Payments <small>${list.length}</small></h3><input data-q placeholder="Search name, mobile, district, reference" value="${esc(V.q)}" aria-label="Search payments">
   <div class="list">${list.slice(0,200).map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${fmt(m.paid.at)}</span><span class="mut" style="font-size:12.5px">${esc(m.paid.ref)} · ${m.paid.mode==='cash'?'Cash':m.paid.mode==='test'?'Online (test)':'Online'}</span></span><b style="color:#137a3f;flex:none">₹${m.paid.amount}</b></button>`).join('')||'<p class="mut" style="margin-top:10px">No payments yet.</p>'}</div></main>`;
 }
-const SCREENS={addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+const SCREENS={kyc,due:dueView,dues,duead,alldata,addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -787,10 +873,17 @@ app.addEventListener('click',async e=>{
   if(t.tagName==='A'&&t.getAttribute('href')==='#')e.preventDefault();
   if(a==='menu'){V.menu=true;render(true);return}
   if(a==='menu-close'){V.menu=false;render(true);return}
-  if(a==='mgo'){V.menu=false;if(t.dataset.a==='tab')tab(t.dataset.v);else{V.stack=['home'];V.view=t.dataset.v;V.q='';render()}return}
+  if(a==='mgo'){V.menu=false;if(t.dataset.a==='opendue'){V.due=(myDues(me())[0]||{}).id;V.stack=['home'];V.view='due';render();return}if(t.dataset.a==='tab')tab(t.dataset.v);else{V.stack=['home'];V.view=t.dataset.v;V.q='';render()}return}
   if(a==='tab')tab(t.dataset.v);
   else if(a==='open')open(t.dataset.v);
   else if(a==='back'){if(['otp','register'].includes(V.view)&&!(v&&v.status==='approved')){V.view='login';return render()}V.view=V.stack.pop()||'home';V.q='';render()}
+  else if(a==='opendue'){V.due=t.dataset.id||(myDues(me())[0]||{}).id;V.q='';V.dtab='un';V.menu=false;open(me().admin?'duead':'due')}
+  else if(a==='kycfor'){V.kycFor=t.dataset.id;open('kyc')}
+  else if(a==='dtab'){V.dtab=t.dataset.v;render(true)}
+  else if(a==='duepay'){const d=(S.dues||[]).find(x=>x.id===V.due);V.pay='processing';render();await new Promise(r=>setTimeout(r,1500));const ok=await act({type:'duepay',due:V.due},'✓ Paid ₹'+(d?d.amount:''));V.pay=null;render(true)}
+  else if(a==='duemark'){const m=Mb(t.dataset.id);if(await act({type:'duemark',due:V.due,id:t.dataset.id,undo:!!t.dataset.undo},t.dataset.undo?'Payment removed':'✓ '+(m?m.name:'')+' marked paid'))render(true)}
+  else if(a==='dueclose'){const d=(S.dues||[]).find(x=>x.id===V.due);if(await act({type:'dueclose',due:V.due,closed:!d.closed},d.closed?'Request reopened':'Request closed'))render(true)}
+  else if(a==='duedel'){if(!confirm('Delete this payment request?'))return;if(await act({type:'duedel',due:V.due},'Request deleted')){V.view='dues';V.stack=['home'];render()}}
   else if(a==='lockedit'){const on=!S.editLock;if(await act({type:'lockedit',on},on?'Editing turned off for members':'Members can edit again'))render(true)}
   else if(a==='logout'){V.menu=false;api('logout',{}).catch(()=>{});TOKEN='';try{localStorage.removeItem(TK)}catch(e){}setState(null);V.phone='';V.stack=[];V.view='login';render()}
   else if(a==='seg'){V.tab=t.dataset.t;render()}
@@ -803,7 +896,7 @@ app.addEventListener('click',async e=>{
   else if(a==='approve'){const m=Mb(t.dataset.id);if(await act({type:'approve',id:m.id})){const n=Mb(m.id)||{};toast(n.status==='pending_admin'?'✓ '+m.name+' approved — sent to admin for final approval':'✓ '+m.name+' approved — membership no. APBJA-'+n.mid);render(true)}}
   else if(a==='reject'){const m=Mb(t.dataset.id);if(await act({type:'reject',id:m.id},m.name+' rejected'))render(true)}
   else if(a==='hdset'){V.hd=t.dataset.k==='rs'?[...RAYALASEEMA]:[];if(t.dataset.k==='rs'&&!V.ht)V.ht='Rayalaseema In-charge';render(true)}
-  else if(a==='export'){if(busy)return;busy=true;toast('Preparing the file…');try{const j=await api('export',{fmt:t.dataset.fmt,district:t.dataset.d||'',kind:t.dataset.kind||''});location.href=j.url}catch(err){toast(err.message)}finally{busy=false}}
+  else if(a==='export'){if(busy)return;busy=true;toast('Preparing the file…');try{const j=await api('export',{fmt:t.dataset.fmt,district:t.dataset.d||'',kind:t.dataset.kind||'',due:t.dataset.due||''});location.href=j.url}catch(err){toast(err.message)}finally{busy=false}}
   else if(a==='delok'){const m=Mb(t.dataset.id);if(await act({type:'delok',id:m.id},m.name+' removed')){if(V.view==='member'){V.view=V.stack.pop()||'home'}render(true)}}
   else if(a==='delno'){const m=Mb(t.dataset.id);if(await act({type:'delno',id:m.id},m.name+' kept'))render(true)}
   else if(a==='delcancel'){if(await act({type:'delcancel',id:t.dataset.id},'Request cancelled'))render(true)}
@@ -835,6 +928,7 @@ app.addEventListener('change',e=>{
       try{let blob=f,type=f.type||'video/mp4';if(!isV){const r=await shrinkImage(f);if(!r)throw new Error('Could not read that photo');blob=r.blob;type='image/jpeg';item.preview=r.preview;render(true)}
         item.url=await uploadFile(blob,type,p=>{item.pct=p;const tiles=document.querySelectorAll('.thumb .pg');const i=V.draft.media.indexOf(item);const tile=document.querySelectorAll('.thumb')[i];const pg=tile&&tile.querySelector('.pg');if(pg)pg.textContent=p+'%'});
         render(true)}catch(err){V.draft.media=V.draft.media.filter(x=>x!==item);toast(err.message);render(true)}});return}
+  if(d.who!==undefined){V.dnew={who:el.value};const fm=el.form;fm.querySelector('[data-dlist]').style.display=el.value==='some'?'grid':'none';fm.querySelectorAll('[data-who]').forEach(r=>r.closest('.opt').classList.toggle('on',r.checked));return}
   if(d.dsel!==undefined){const w=el.form&&el.form.querySelector('[data-mwrap]');if(w){const id=w.querySelector('select').id;w.innerHTML=mandalField(id,el.value,'',w.querySelector('select').required)}return}
   if(d.mandal!==undefined){const o=el.parentNode.querySelector('[data-other]');if(o){o.style.display=el.value==='__other'?'block':'none';o.required=el.value==='__other';if(el.value==='__other')o.focus()}return}
   if(d.photo==='me'&&locked(me())&&me().photo){el.value='';toast('Editing is turned off by the admin');return}
@@ -878,6 +972,10 @@ app.addEventListener('submit',async e=>{
   else if(k==='news'){const dr=V.draft;if(dr.media.some(m=>!m.url))return toast('Wait for the upload to finish');if(btn)btn.disabled=true;
     if(await act({type:'news',id:dr.id||undefined,title:d.title,body:d.body,yt:d.yt,media:dr.media.map(m=>m.url)},dr.id?'News updated':'✓ News published for everyone')){V.draft=null;V.view=V.stack.pop()||'home';render()}else if(btn)btn.disabled=false}
   else if(k==='delreq'){const m=Mb(V.sel);if(await act({type:'delreq',id:m.id,reason:d.reason},'Sent to the In-charge for approval'))render(true)}
+  else if(k==='kyc'){const v=me(),m=v.admin&&V.kycFor?V.kycFor:'';if(await act({type:'kyc',id:m,...d},'✓ Details saved')){V.kycFor='';V.view=V.stack.pop()||'home';render()}}
+  else if(k==='duenew'){const ds=[...f.querySelectorAll('[name=districts]:checked')].map(x=>x.value);if(d.who==='some'&&!ds.length)return toast('Choose at least one district');
+    if(!confirm('Send this payment request to '+(d.who==='some'?ds.length+' districts':'everyone')+'?'))return;
+    if(await act({type:'duenew',title:d.title,amount:d.amount,due:d.due,note:d.note,needKyc:!!d.needKyc,districts:d.who==='some'?ds:[]},'✓ Payment request sent')){V.dnew={};f.reset();render(true)}}
   else if(k==='addm'){const v=me();if(await act({type:'addmember',phone:(d.phone||'').replace(/\D/g,''),name:d.name,org:d.org,job:d.job,dob:d.dob,blood:d.blood,district:v.admin?d.district:v.district,area:areaVal(d),address:d.address,photo:V.photo||''},v.admin?'✓ '+d.name+' added':'✓ '+d.name+' added — sent to admin for final approval')){V.photo='';V.view=V.stack.pop()||'home';render()}}
   else if(k==='profile'){if(await act({type:'profile',dob:d.dob,blood:d.blood,name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
 });
