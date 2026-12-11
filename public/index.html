@@ -268,6 +268,17 @@ function role(m){
 const canManage=(v,m)=>v.admin||(isLead(v)&&v.district===m.district&&m.id!==v.id&&!m.admin&&!isPres(m));
 const canApproveRemoval=(v,m)=>v.admin||(!!v.head&&v.head.districts.includes(m.district)&&!(m.delReq&&m.delReq.by===v.id));
 const removalsFor=v=>approved().filter(m=>m.delReq&&canApproveRemoval(v,m));
+let CHL=[];
+const chKey=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function chField(id,m,req=true){
+  const L=S&&S.channels||CHL,cur=m?m.org||'':'',hit=L.find(c=>chKey(c)===chKey(cur)),mt=m&&m.media==='cable'?'__cable':!cur||hit?'':'__other';
+  const sel=hit||(cur?mt:''),show=sel==='__cable'||sel==='__other';
+  return `<label class="f" for="${id}">Channel</label><select id="${id}" name="chsel" data-chsel ${req?'required':''}>
+    <option value="">Choose your channel</option><optgroup label="Satellite channels">${L.map(c=>`<option ${c===sel?'selected':''}>${esc(c)}</option>`).join('')}</optgroup>
+    <optgroup label="Other"><option value="__cable" ${sel==='__cable'?'selected':''}>Cable TV</option><option value="__other" ${sel==='__other'?'selected':''}>Others</option></optgroup></select>
+    <div data-chother style="display:${show?'block':'none'}"><label class="f" for="${id}n">${sel==='__cable'?'Cable TV channel name':'Channel / paper name'}</label><input id="${id}n" name="chname" value="${show?esc(cur):''}" ${show&&req?'required':''} placeholder="${sel==='__cable'?'e.g. Sai Cable TV':'e.g. MAVY NEWS'}"></div>`;
+}
+const orgVal=d=>d.chsel==='__cable'?{org:(d.chname||'').trim(),media:'cable'}:d.chsel==='__other'?{org:(d.chname||'').trim(),media:'other'}:{org:d.chsel||'',media:d.chsel?'satellite':''};
 function mandalField(id,d,cur,req){
   const list=ACS[d]||[],known=!cur||list.includes(cur);
   return `<label class="f" for="${id}">Assembly constituency</label><select id="${id}" name="area" ${req?'required':''}>
@@ -358,7 +369,7 @@ function register(){
   <label class="f" for="r1">Full name</label><input id="r1" name="name" value="${esc(m?m.name:'')}" required>
   <div class="row" style="gap:10px"><div class="grow"><label class="f" for="rd">Date of birth</label><input id="rd" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}" value="${esc(m&&m.dob||'')}"></div>
   <div style="width:120px"><label class="f" for="rb">Blood group</label><select id="rb" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option ${m&&m.blood===b?'selected':''}>${b}</option>`).join('')}</select></div></div>
-  <label class="f" for="r2">Working in (channel / paper)</label><input id="r2" name="org" value="${esc(m?m.org:'')}" placeholder="e.g. MAVY NEWS" required>
+  ${chField('r2',m)}
   ${m&&m.admin?'':`  <label class="f" for="r3">Designation</label><select id="r3" name="job">${JOBS.map(x=>`<option ${m&&m.job===x?'selected':''}>${x}</option>`).join('')}</select>
   <label class="f" for="r4">District</label><select id="r4" name="district" data-dsel required ${m&&m.district?'disabled':''}><option value="">Choose district</option>${DISTRICTS.map(d=>`<option ${(m?m.district:'')===d?'selected':''}>${d}</option>`).join('')}</select>
   <div data-mwrap>${mandalField('r5',m?m.district:'',m?m.area:'',true)}</div>
@@ -376,7 +387,7 @@ function addm(){
   <label class="f" for="a1">Full name</label><input id="a1" name="name" required>
   <div class="row" style="gap:10px"><div class="grow"><label class="f" for="ad">Date of birth</label><input id="ad" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}"></div>
   <div style="width:120px"><label class="f" for="ab">Blood group</label><select id="ab" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option>${b}</option>`).join('')}</select></div></div>
-  <label class="f" for="a2">Working in (channel / paper)</label><input id="a2" name="org" required>
+  ${chField('a2',null)}
   <label class="f" for="a3">Designation</label><select id="a3" name="job">${JOBS.map(x=>`<option>${x}</option>`).join('')}</select>
   ${v.admin?`<label class="f" for="a4">District</label><select id="a4" name="district" data-dsel required><option value="">Choose district</option>${DISTRICTS.map(x=>`<option ${x===d?'selected':''}>${x}</option>`).join('')}</select>`:''}
   <div data-mwrap>${mandalField('a5',d,'',true)}</div>
@@ -518,7 +529,7 @@ function member(){
     <label class="f" for="e2">Mobile</label><input id="e2" name="phone" inputmode="numeric" maxlength="10" value="${esc(m.phone)}">
   <div class="row" style="gap:10px"><div class="grow"><label class="f" for="ed">Date of birth</label><input id="ed" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}" value="${esc(m&&m.dob||'')}"></div>
   <div style="width:120px"><label class="f" for="eb">Blood group</label><select id="eb" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option ${m&&m.blood===b?'selected':''}>${b}</option>`).join('')}</select></div></div>
-    <label class="f" for="e3">Channel</label><input id="e3" name="org" value="${esc(m.org)}">
+    ${chField('e3',m,false)}
     <label class="f" for="e4">District</label><select id="e4" name="district" data-dsel>${DISTRICTS.map(d=>`<option ${m.district===d?'selected':''}>${d}</option>`).join('')}</select>
     <div data-mwrap>${mandalField('e5',m.district,m.area,false)}</div>
     <button class="btn ghost">Save details</button></form>
@@ -674,7 +685,7 @@ function meView(){
   <label class="f" for="p1">Name</label><input id="p1" name="name" value="${esc(v.name)}" required>
   <div class="row" style="gap:10px"><div class="grow"><label class="f" for="pd">Date of birth</label><input id="pd" type="date" name="dob" max="${new Date().toISOString().slice(0,10)}" value="${esc(v&&v.dob||'')}"></div>
   <div style="width:120px"><label class="f" for="pb">Blood group</label><select id="pb" name="blood"><option value="">Choose</option>${BLOODS.map(b=>`<option ${v&&v.blood===b?'selected':''}>${b}</option>`).join('')}</select></div></div>
-  <label class="f" for="p2">Working in (channel)</label><input id="p2" name="org" value="${esc(v.org)}">
+  ${chField('p2',v,false)}
   <label class="f" for="p3">Designation</label><select id="p3" name="job"><option value="">Choose your designation</option>${JOBS.map(x=>`<option ${v.job===x?'selected':''}>${x}</option>`).join('')}</select>
   ${v.district?mandalField('p4',v.district,v.area,false):`<label class="f" for="p4">Area</label><input id="p4" name="area" value="${esc(v.area)}">`}
   <label class="f" for="p5">Address</label><textarea id="p5" name="address">${esc(v.address)}</textarea>
@@ -813,6 +824,10 @@ function duead(){
   <div class="list">${list.slice(0,200).map(m=>{const p=duePaid(m,d);return `<div class="it">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${esc(m.phone||'no mobile')}</span><span class="mut" style="font-size:12.5px">${p?fmt(p.at)+' · '+esc(p.ref)+(p.mode==='cash'?' · cash':p.mode==='test'?' · test':''):d.needKyc?(kycDone(m)?'✓ ID & nominee filled':'ID & nominee not filled'):''}</span></span>${d.closed?'':`<button class="btn sm ${p?'ghost':''}" data-act="duemark" data-id="${m.id}" ${p?'data-undo="1"':''} style="width:auto;flex:none">${p?'Undo':'Mark paid'}</button>`}</div>`}).join('')||'<p class="mut" style="margin-top:10px">Nobody here.</p>'}</div>
   ${list.length>200?'<p class="mut">Showing 200. Use search to find others.</p>':''}</main>`;
 }
+function chlist(){
+  return bar('Channel list','Shown in the Channel drop-down')+`<main><p class="mut" style="margin-top:0">One satellite channel per line. "Cable TV" and "Others" are always added at the end of the list automatically.</p>
+  <form data-form="chlist"><textarea name="list" rows="18" style="min-height:360px">${esc((S.channels||CHL).join('\n'))}</textarea><button class="btn">Save list</button></form></main>`;
+}
 function alldata(){
   const n=approved().filter(m=>!m.admin).length;
   return bar('Download all data','All '+DISTRICTS.length+' districts · '+n+' members')+`<main>
@@ -834,6 +849,7 @@ function drawer(){
   ${v.admin?it('open','payments','card','Payments'):''}
   ${v.admin?it('open','dues','card','Payment requests'):myDues(v).length?it('opendue','due','card','Payment due',myDues(v).length):''}
   ${v.admin?it('open','alldata','dl','Download all data'):''}
+  ${v.admin?it('open','chlist','news','Channel list'):''}
   ${v.admin?it('open','statecom','star','State committee'):''}
   ${v.admin?it('open','heads','check','Heads and In-charges'):''}
   ${it(L?'open':'tab','committees','team',v.admin||v.head?'Committees':'My committee')}
@@ -853,7 +869,7 @@ function payments(){
   <h3>Payments <small>${list.length}</small></h3><input data-q placeholder="Search name, mobile, district, reference" value="${esc(V.q)}" aria-label="Search payments">
   <div class="list">${list.slice(0,200).map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${fmt(m.paid.at)}</span><span class="mut" style="font-size:12.5px">${esc(m.paid.ref)} · ${m.paid.mode==='cash'?'Cash':m.paid.mode==='test'?'Online (test)':'Online'}</span></span><b style="color:#137a3f;flex:none">₹${m.paid.amount}</b></button>`).join('')||'<p class="mut" style="margin-top:10px">No payments yet.</p>'}</div></main>`;
 }
-const SCREENS={kyc,due:dueView,dues,duead,alldata,addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+const SCREENS={chlist,kyc,due:dueView,dues,duead,alldata,addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
@@ -928,6 +944,7 @@ app.addEventListener('change',e=>{
       try{let blob=f,type=f.type||'video/mp4';if(!isV){const r=await shrinkImage(f);if(!r)throw new Error('Could not read that photo');blob=r.blob;type='image/jpeg';item.preview=r.preview;render(true)}
         item.url=await uploadFile(blob,type,p=>{item.pct=p;const tiles=document.querySelectorAll('.thumb .pg');const i=V.draft.media.indexOf(item);const tile=document.querySelectorAll('.thumb')[i];const pg=tile&&tile.querySelector('.pg');if(pg)pg.textContent=p+'%'});
         render(true)}catch(err){V.draft.media=V.draft.media.filter(x=>x!==item);toast(err.message);render(true)}});return}
+  if(d.chsel!==undefined){const w=el.parentNode.querySelector('[data-chother]'),o=w.querySelector('input'),on=el.value==='__cable'||el.value==='__other';w.style.display=on?'block':'none';o.required=on&&el.required;w.querySelector('label').textContent=el.value==='__cable'?'Cable TV channel name':'Channel / paper name';o.placeholder=el.value==='__cable'?'e.g. Sai Cable TV':'e.g. MAVY NEWS';if(on)o.focus();return}
   if(d.who!==undefined){V.dnew={who:el.value};const fm=el.form;fm.querySelector('[data-dlist]').style.display=el.value==='some'?'grid':'none';fm.querySelectorAll('[data-who]').forEach(r=>r.closest('.opt').classList.toggle('on',r.checked));return}
   if(d.dsel!==undefined){const w=el.form&&el.form.querySelector('[data-mwrap]');if(w){const id=w.querySelector('select').id;w.innerHTML=mandalField(id,el.value,'',w.querySelector('select').required)}return}
   if(d.mandal!==undefined){const o=el.parentNode.querySelector('[data-other]');if(o){o.style.display=el.value==='__other'?'block':'none';o.required=el.value==='__other';if(el.value==='__other')o.focus()}return}
@@ -955,10 +972,10 @@ app.addEventListener('submit',async e=>{
   const btn=f.querySelector('.btn');
   if(k==='phone'){const p=d.ph.replace(/\D/g,'').slice(-10);if(p.length!==10)return toast('Enter a 10-digit mobile number');V.phone=p;V.view='otp';render()}
   else if(k==='otp'){const code=[...f.querySelectorAll('[data-otp]')].map(i=>i.value).join('');
-    try{const j=await api('login',{phone:V.phone,otp:code});TOKEN=j.token;try{localStorage.setItem(TK,TOKEN)}catch(e){}setState(j.state);afterLogin()}
+    try{const j=await api('login',{phone:V.phone,otp:code});TOKEN=j.token;try{localStorage.setItem(TK,TOKEN)}catch(e){}if(j.channels)CHL=j.channels;setState(j.state);afterLogin()}
     catch(err){f.querySelectorAll('[data-otp]').forEach(i=>i.value='');f.querySelector('[data-otp]').focus();toast(err.message==='Wrong OTP'?'Wrong OTP. Use 1234 for testing.':err.message)}}
   else if(k==='reg'){if(btn)btn.disabled=true;
-    const ok=await act({type:'register',dob:d.dob,blood:d.blood,name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address,district:d.district,photo:V.photo||''});
+    const ok=await act({type:'register',dob:d.dob,blood:d.blood,name:d.name,...orgVal(d),job:d.job,area:areaVal(d),address:d.address,district:d.district,photo:V.photo||''});
     if(btn)btn.disabled=false;if(!ok)return;V.photo='';const m=me();toast(m&&m.status==='approved'?'Profile saved':'Sent for approval');V.view=m&&m.status==='approved'?'home':'waiting';render()}
   else if(k==='send'){const to=recipients().map(m=>m.id);if(!to.length)return toast('Choose who should get it');if(btn)btn.disabled=true;
     if(await act({type:'send',to,label:audLabel(),title:d.title,body:d.body},'✓ Sent to '+to.length+' people')){V.st='';V.sb='';V.sp=[];V.tab='notices';tab('inbox')}else if(btn)btn.disabled=false}
@@ -966,21 +983,22 @@ app.addEventListener('submit',async e=>{
   else if(k==='setpres'){const p=d.ph.replace(/\D/g,'').slice(-10);if(p.length!==10)return toast('Enter a 10-digit mobile number');
     if(await act({type:'setpres',district:V.d,phone:p})){const m=presOf(V.d);toast('✓ '+(m&&m.name||p)+' is now President of '+V.d);render(true)}}
   else if(k==='post'){const m=Mb(V.sel);if(await act({type:'post',id:m.id,key:d.post})){toast('✓ '+m.name+': '+postName(Mb(V.sel)));render(true)}}
-  else if(k==='editm'){if(await act({type:'editm',id:V.sel,dob:d.dob,blood:d.blood,name:d.name,phone:(d.phone||'').replace(/\D/g,''),org:d.org,district:d.district,area:areaVal(d)},'Saved'))render(true)}
+  else if(k==='editm'){if(await act({type:'editm',id:V.sel,dob:d.dob,blood:d.blood,name:d.name,phone:(d.phone||'').replace(/\D/g,''),...orgVal(d),district:d.district,area:areaVal(d)},'Saved'))render(true)}
   else if(k==='head'){if(d.title.trim()===ROLES[0].title)return toast('Use the Head of all Presidents box for that role');if(await act({type:'head',id:V.sel,title:d.title,districts:V.hd||[]})){toast('✓ '+Mb(V.sel).name+' is now '+d.title);V.view=V.stack.pop();render()}}
   else if(k==='spost'){const m=Mb(V.sel);if(await act({type:'statepost',id:m.id,key:d.key},d.key==='none'?'State post removed':'✓ '+m.name+' is now '+stateName(Mb(V.sel))))render(true)}
   else if(k==='news'){const dr=V.draft;if(dr.media.some(m=>!m.url))return toast('Wait for the upload to finish');if(btn)btn.disabled=true;
     if(await act({type:'news',id:dr.id||undefined,title:d.title,body:d.body,yt:d.yt,media:dr.media.map(m=>m.url)},dr.id?'News updated':'✓ News published for everyone')){V.draft=null;V.view=V.stack.pop()||'home';render()}else if(btn)btn.disabled=false}
   else if(k==='delreq'){const m=Mb(V.sel);if(await act({type:'delreq',id:m.id,reason:d.reason},'Sent to the In-charge for approval'))render(true)}
+  else if(k==='chlist'){if(await act({type:'channels',list:d.list},'✓ Channel list saved')){V.view=V.stack.pop()||'home';render()}}
   else if(k==='kyc'){const v=me(),m=v.admin&&V.kycFor?V.kycFor:'';if(await act({type:'kyc',id:m,...d},'✓ Details saved')){V.kycFor='';V.view=V.stack.pop()||'home';render()}}
   else if(k==='duenew'){const ds=[...f.querySelectorAll('[name=districts]:checked')].map(x=>x.value);if(d.who==='some'&&!ds.length)return toast('Choose at least one district');
     if(!confirm('Send this payment request to '+(d.who==='some'?ds.length+' districts':'everyone')+'?'))return;
     if(await act({type:'duenew',title:d.title,amount:d.amount,due:d.due,note:d.note,needKyc:!!d.needKyc,districts:d.who==='some'?ds:[]},'✓ Payment request sent')){V.dnew={};f.reset();render(true)}}
-  else if(k==='addm'){const v=me();if(await act({type:'addmember',phone:(d.phone||'').replace(/\D/g,''),name:d.name,org:d.org,job:d.job,dob:d.dob,blood:d.blood,district:v.admin?d.district:v.district,area:areaVal(d),address:d.address,photo:V.photo||''},v.admin?'✓ '+d.name+' added':'✓ '+d.name+' added — sent to admin for final approval')){V.photo='';V.view=V.stack.pop()||'home';render()}}
-  else if(k==='profile'){if(await act({type:'profile',dob:d.dob,blood:d.blood,name:d.name,org:d.org,job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
+  else if(k==='addm'){const v=me();if(await act({type:'addmember',phone:(d.phone||'').replace(/\D/g,''),name:d.name,...orgVal(d),job:d.job,dob:d.dob,blood:d.blood,district:v.admin?d.district:v.district,area:areaVal(d),address:d.address,photo:V.photo||''},v.admin?'✓ '+d.name+' added':'✓ '+d.name+' added — sent to admin for final approval')){V.photo='';V.view=V.stack.pop()||'home';render()}}
+  else if(k==='profile'){if(await act({type:'profile',dob:d.dob,blood:d.blood,name:d.name,...orgVal(d),job:d.job,area:areaVal(d),address:d.address},'Profile saved'))render(true)}
 });
 async function refresh(){if(!TOKEN||!V.me||busy||document.hidden)return;const a=document.activeElement;if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))return;
-  try{const j=await api('state');setState(j.state);if(['home','inbox','members','district','waiting','thread','news'].includes(V.view)){if(V.view==='waiting'&&me()&&me().status==='approved')V.view='home';render(true)}}catch(e){}}
+  try{const j=await api('state');if(j.channels)CHL=j.channels;setState(j.state);if(['home','inbox','members','district','waiting','thread','news'].includes(V.view)){if(V.view==='waiting'&&me()&&me().status==='approved')V.view='home';render(true)}}catch(e){}}
 setInterval(refresh,30000);document.addEventListener('visibilitychange',refresh);
 (async()=>{
   if(TOKEN){app.innerHTML=`<div class="login-hero" style="min-height:100dvh;display:grid;place-content:center"><img src="${LOGO}" alt=""><h1>APBJA</h1><p>Loading…</p></div>`;

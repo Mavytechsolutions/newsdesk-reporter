@@ -19,7 +19,10 @@ const emailOk = s => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s);
 const KYC = ['email', 'aadhaar', 'pan', 'nomName', 'nomRel', 'nomPhone'];
 const kycDone = m => !!m.kyc && KYC.every(k => m.kyc[k]);
 const dueFor = (d, m) => !m.admin && m.status === 'approved' && (!d.districts || !d.districts.length || d.districts.includes(m.district));
-const extra = a => ({ ...(dobOk(a.dob) ? { dob: a.dob } : {}), ...(BLOODS.includes(a.blood) ? { blood: a.blood } : {}) });
+const CHANNELS = ["TV9", "NTV", "TV5", "ABN Andhra Jyothi", "ETV Andhra Pradesh", "Sakshi TV", "10TV", "HMTV", "Mahaa News", "iNews", "Raj News", "Prime9 News", "6TV", "V6 News", "T News", "CVR News", "BIG TV", "Swatantra TV", "Bharat Today", "Zee Telugu News", "ABP Desam", "News18 Telugu", "DD Saptagiri", "DD News", "Aaj Tak", "ABP News", "CNN-News18", "India Today", "NDTV", "Republic TV", "Times Now", "TV9 Bharatvarsh", "Zee News"]; // default list; the admin can change it in the app
+const chKey = x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const media = a => ['satellite', 'cable', 'other'].includes(a.media) ? { media: a.media } : {};
+const extra = a => ({ ...media(a), ...(dobOk(a.dob) ? { dob: a.dob } : {}), ...(BLOODS.includes(a.blood) ? { blood: a.blood } : {}) });
 const yearNow = () => +new Date().toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' });
 const payYear = p => p ? (p.year || +new Date(p.at).toLocaleString('en-CA', { timeZone: 'Asia/Kolkata', year: 'numeric' })) : 0;
 const paidNow = m => payYear(m.paid) >= yearNow();
@@ -151,6 +154,11 @@ function dmPeople(v) {
 }
 const SERIES = '2027';
 const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).map(m => +m.mid.slice(4))) + 1).padStart(3, '0');
+(function tagChannels() {
+  if (S.chDone) return; const L = S.channels || CHANNELS, map = new Map(L.map(c => [chKey(c), c]));
+  S.members.forEach(m => { const c = map.get(chKey(m.org)); if (c) { m.org = c; m.media = 'satellite'; } });
+  S.chDone = true; save();
+})();
 // Admins who are real journalists (have a name) get a normal membership number in the same series
 const adminMids = () => { let n = 0; S.members.filter(m => m.admin && m.name && !/^apbja admin$/i.test(m.name) && !new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).forEach(m => { m.oldMid = m.mid; m.mid = nextMid(); n++; }); if (n) { save(); console.log('numbered', n, 'admin(s)'); } };
 adminMids();
@@ -210,7 +218,7 @@ function view(v) {
   put(v, true);
   const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
   const dues = (S.dues || []).filter(d => v.admin || dueFor(d, v));
-  return { me: v.id, members: [...vis.values()], msgs, posts, dues, editLock: !!S.editLock };
+  return { me: v.id, members: [...vis.values()], msgs, posts, dues, editLock: !!S.editLock, channels: S.channels || CHANNELS };
 }
 
 /* ---------- actions ---------- */
@@ -273,6 +281,7 @@ function act(sess, a) {
     }
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
+    case 'channels': { need(v.admin); const list = [...new Set(String(a.list || '').split('\n').map(x => clean(x, 60)).filter(Boolean))]; if (list.length < 1) throw new Error('Add at least one channel'); S.channels = list; return; }
     case 'lockedit': need(v.admin); S.editLock = !!a.on; return;
     case 'addmember': { // President / General Secretary (own district) or admin adds a member directly
       need(v.admin || isLead(v));
@@ -413,9 +422,9 @@ http.createServer(async (req, res) => {
       const m = S.members.find(x => x.phone === phone), token = crypto.randomBytes(24).toString('hex');
       S.sessions[token] = { phone, member: m ? m.id : null, at: now };
       for (const [k, s] of Object.entries(S.sessions)) if (now - s.at > 180 * 864e5) delete S.sessions[k];
-      save(); return send(res, 200, { token, state: m ? view(m) : null });
+      save(); return send(res, 200, { token, state: m ? view(m) : null, channels: S.channels || CHANNELS });
     }
-    if (url.pathname === '/api/state') { const s = session(req); if (!s) return send(res, 401, { error: 'Please log in again' }); const m = Mb(s.member); return send(res, 200, { state: m ? view(m) : null }); }
+    if (url.pathname === '/api/state') { const s = session(req); if (!s) return send(res, 401, { error: 'Please log in again' }); const m = Mb(s.member); return send(res, 200, { state: m ? view(m) : null, channels: S.channels || CHANNELS }); }
     if (url.pathname === '/api/act' && req.method === 'POST') {
       const s = session(req); if (!s) return send(res, 401, { error: 'Please log in again' });
       const a = await body(req);
