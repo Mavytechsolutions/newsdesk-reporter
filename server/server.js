@@ -82,6 +82,18 @@ load();
   });
   S.acDone = true; save(); console.log('mandals converted to constituencies');
 })();
+(function renumber() {
+  if (S.midV2) return;
+  const ok = m => !m.admin && m.status === 'approved';
+  const old = m => parseInt(m.mid) || 1e9;
+  const first = S.members.find(m => m.phone === '8886688864');
+  const anant = S.members.filter(m => ok(m) && m !== first && m.district === 'Anantapuramu').sort((a, b) => old(a) - old(b) || (a.approvedAt || 0) - (b.approvedAt || 0));
+  const rest = S.members.filter(m => ok(m) && m !== first && m.district !== 'Anantapuramu').sort((a, b) => (a.approvedAt || 0) - (b.approvedAt || 0) || old(a) - old(b));
+  let n = 0;
+  [first, ...anant, ...rest].filter(m => m && ok(m)).forEach(m => { m.oldMid = m.mid; m.mid = '2027' + String(++n).padStart(3, '0'); });
+  S.members.filter(m => !m.admin && m.status !== 'approved' && m.mid && !/^2027\d{3,}$/.test(m.mid)).forEach(m => { m.oldMid = m.mid; m.mid = ''; });
+  S.midV2 = true; save(); console.log('renumbered', n, 'members from APBJA2027001');
+})();
 function escalationCheck() {
   let changed = false;
   S.members.filter(m => escalated(m) && !m.escalatedAt).forEach(m => {
@@ -127,7 +139,8 @@ function dmPeople(v) {
   S.msgs.filter(x => x.kind === 'dm' && x.to.includes(v.id)).forEach(x => { const f = Mb(x.from); if (f) set.set(f.id, f); });
   return [...set.values()];
 }
-const nextMid = () => String(Math.max(8000, ...S.members.map(m => parseInt(m.mid) || 0)) + 1);
+const SERIES = '2027';
+const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => !m.admin && new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).map(m => +m.mid.slice(4))) + 1).padStart(3, '0');
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
   if (key === 'Member') { m.post = 'Member'; m.no = 0; return; }
@@ -344,7 +357,7 @@ http.createServer(async (req, res) => {
         const dt = t => new Date(t).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Kolkata' });
         const mode = p => p.mode === 'cash' ? 'Cash (recorded by admin)' : p.mode === 'test' ? 'Online (TEST - no money)' : 'Online';
         const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Assembly constituency', 'Address', 'Date of birth', 'Blood group', 'Status', 'Amount (Rs)', 'Membership year', 'Valid till', 'Paid on', 'Payment reference', 'Payment mode', 'Recorded by'];
-        const rows = paid.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', m.status === 'approved' ? 'Active' : m.status, m.paid.amount, payYear(m.paid), '31 Dec ' + payYear(m.paid), dt(m.paid.at), m.paid.ref, mode(m.paid), m.paid.by ? (Mb(m.paid.by) || {}).name || '' : m.name]);
+        const rows = paid.map((m, i) => [i + 1, m.mid ? 'APBJA' + m.mid : '', m.name, post(m), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', m.status === 'approved' ? 'Active' : m.status, m.paid.amount, payYear(m.paid), '31 Dec ' + payYear(m.paid), dt(m.paid.at), m.paid.ref, mode(m.paid), m.paid.by ? (Mb(m.paid.by) || {}).name || '' : m.name]);
         const total = paid.reduce((a, m) => a + (m.paid.amount || 0), 0);
         const title = 'APBJA membership fee payments - ' + paid.length + ' payments - Rs ' + total;
         const fname = 'APBJA-payments.' + q.fmt;
@@ -356,7 +369,7 @@ http.createServer(async (req, res) => {
       const list = approved().filter(m => q.ds.includes(m.district) && !m.admin).sort((a, b) => a.district.localeCompare(b.district) || rank(a) - rank(b) || a.name.localeCompare(b.name));
       const post = m => m.post === 'Member' ? 'Member' : m.post + (m.no ? ' ' + m.no : '');
       const head = ['S.No', 'Membership no.', 'Name', 'Designation', 'Channel', 'Mobile', 'District', 'Assembly constituency', 'Address', 'DOB', 'Blood', 'Fee'];
-      const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA-' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', paidNow(m) ? 'Paid ' + yearNow() : 'Not paid']);
+      const rows = list.map((m, i) => [i + 1, m.mid ? 'APBJA' + m.mid : '', m.name, post(m) + (m.head ? ' / ' + m.head.title : ''), m.org, m.phone, m.district, m.area, m.address, m.dob || '', m.blood || '', paidNow(m) ? 'Paid ' + yearNow() : 'Not paid']);
       const title = 'APBJA members - ' + (q.ds.length === 1 ? q.ds[0] : q.ds.length === DISTRICTS.length ? 'all districts' : q.ds.length + ' districts');
       const sub = list.length + ' members - downloaded by ' + v.name + ' on ' + new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Kolkata' });
       const fname = decodeURIComponent(url.pathname.split('/')[4] || 'members.' + q.fmt).replace(/[^\w.-]/g, '');

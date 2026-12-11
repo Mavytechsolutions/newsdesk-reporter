@@ -299,7 +299,7 @@ function dmPeople(v){
 }
 const myNotices=v=>S.msgs.filter(x=>x.kind==='notice'&&x.to.includes(v.id)).sort((a,b)=>b.ts-a.ts);
 const unread=v=>S.msgs.filter(x=>x.to.includes(v.id)&&!x.read.includes(v.id)).length;
-function nextMid(){return String(Math.max(8000,...S.members.map(m=>parseInt(m.mid)||0))+1)}
+function nextMid(){const n=Math.max(0,...S.members.filter(m=>!m.admin&&/^2027\d{3,}$/.test(m.mid||'')).map(m=>+m.mid.slice(4)));return '2027'+String(n+1).padStart(3,'0')}
 function setPresident(d,m){const old=presOf(d);if(old&&old.id!==m.id){old.post='Member';old.no=0}m.district=d;m.post='President';m.no=0;m.status='approved';if(!m.mid)m.mid=nextMid();if(!m.approvedAt)m.approvedAt=Date.now()}
 function givePost(m,key){
   if(key==='Member'){m.post='Member';m.no=0;return}
@@ -324,15 +324,15 @@ function idCard(m){
   const valid=!ok?'Not yet approved':m.admin?'Association Admin':paid?'31 Dec '+y:m.paid?'Expired — renew':'Fee not paid';
   const f=(k,v,cls='')=>`<div class="${cls}"><dt>${k}</dt><dd>${v||'—'}</dd></div>`;
   return `<div class="pc"><div class="pc-press" aria-hidden="true"><span>PRESS</span></div><div class="pc-body">
-  <div class="pc-head"><img src="${LOGO}" alt=""><div><b>AP BROADCAST JOURNALISTS ASSOCIATION</b><span>Recognised by Govt. of A.P.</span><span>Affiliated to NAJ</span></div></div>
-  <div class="pc-title"><span>MEMBERSHIP CARD</span><span>${m.mid?'APBJA-'+esc(m.mid):''}</span></div>
+  <div class="pc-head"><img src="${LOGO}" alt=""><div><b>AP BROADCAST JOURNALISTS ASSOCIATION (APBJA)</b><span>Reg. No. H-111</span><span>Recognised by Govt. of A.P.</span><span>Affiliated to NAJ</span></div></div>
+  <div class="pc-title"><span>MEMBERSHIP CARD</span><span>${m.mid?'APBJA'+esc(m.mid):''}</span></div>
   <div class="pc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div>
     <div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):m.admin?'Association Admin':postName(m))}</div>
     ${ok?'<span class="ver"><i>✓</i>Verified member</span>':`<span class="ver pend"><i>…</i>${m.status==='pending_admin'?'Waiting for admin approval':'Waiting for approval'}</span>`}
     ${m.blood?`<div class="pc-blood">Blood group <b>${esc(m.blood)}</b></div>`:''}</div></div>
   <dl>${f('Channel',esc(m.org))}${f('Designation',esc(m.job))}${f('District',esc(m.district))}${f('Constituency',esc(m.area))}${f('Mobile',esc(ph5(m.phone)))}${f('Date of birth',esc(fdob(m.dob)))}${m.address?f('Address',esc(m.address),'w'):''}</dl>
   <div class="pc-foot"><div><span>Valid till</span><b class="${paid||m.admin?'':'bad'}">${valid}</b></div><div class="pc-sign"><i></i><span>Authorised Signatory</span></div></div>
-  <div class="pc-note">Valid for one year · Must be renewed every year · Not transferable</div></div></div>`;
+  <div class="pc-note">Valid till 31st December · Must be renewed every year · Not transferable</div></div></div>`;
 }
 
 /* ---------- screens ---------- */
@@ -377,7 +377,7 @@ function home(){
   const lead=leaders(v);
   return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button></div></div>
   <main style="padding-top:0"><div class="lift">${L?`<div class="stats"><button class="stat" data-act="tab" data-v="members"><b>${members.length}</b><span>${v.admin?'All members':'Members'}</span></button><button class="stat ${pend.length?'hot':''}" data-act="tab" data-v="members"><b>${pend.length}</b><span>To approve</span></button><button class="stat" data-act="tab" data-v="inbox"><b>${unread(v)}</b><span>Unread</span></button></div>`
-  :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut" style="display:block">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA-${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
+  :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut" style="display:block">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
   <div style="margin-top:16px">
   ${L&&needsFee(v)?`<button class="act alert" data-act="tab" data-v="idcard"><span class="ic">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:''}
   ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
@@ -633,7 +633,7 @@ function receipt(){
   <div style="text-align:center;margin:18px 0"><div style="width:56px;height:56px;border-radius:50%;background:#1f9d55;color:#fff;display:grid;place-items:center;margin:0 auto;font-size:28px">✓</div><div style="font:800 34px var(--F);margin-top:8px">₹${p.amount}</div><div class="mut">${p.mode==='cash'?'Paid in person':'Paid'}${p.mode==='test'?' (test payment)':''}</div></div>
   <dl style="display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 14px;margin:0;font-size:15px">
   <dt class="mut">Name</dt><dd style="margin:0;font-weight:700">${esc(v.name)}</dd>
-  <dt class="mut">Membership no.</dt><dd style="margin:0;font-weight:700">APBJA-${esc(v.mid)}</dd>
+  <dt class="mut">Membership no.</dt><dd style="margin:0;font-weight:700">APBJA${esc(v.mid)}</dd>
   <dt class="mut">District</dt><dd style="margin:0;font-weight:700">${esc(v.district)}</dd>
   <dt class="mut">Valid till</dt><dd style="margin:0;font-weight:700">31 Dec ${payYear(p)}</dd>
   <dt class="mut">Reference</dt><dd style="margin:0;font-weight:700">${esc(p.ref)}</dd>
