@@ -181,6 +181,22 @@ adminMids();
   });
   S.imported[name] = Date.now(); save(); console.log('imported', added, 'members, skipped', skipped);
 })();
+(function removeApwjf() { // APWJF-only people are not APBJA members: hide them (status removed, can be restored)
+  S.imported = S.imported || {};
+  if (S.imported.remove1 || !process.env.SEED_KEY) return;
+  let rows = [];
+  try {
+    const b = Buffer.from(fs.readFileSync(path.join(__dirname, 'remove1.enc'), 'utf8'), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.SEED_KEY, 'hex'), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));
+    rows = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+  } catch (e) { console.error('remove list read failed', e.message); return; }
+  let n = 0;
+  rows.forEach(r => {
+    const m = S.members.find(x => !x.admin && x.status !== 'removed' && x.approvedBy === 'import' && (r.p ? x.phone === r.p : (x.name === r.n && x.org === r.c && x.district === r.d)));
+    if (m && !m.paid && !isLead(m)) { m.status = 'removed'; m.removed = { by: 'import', approvedBy: 'import', at: Date.now(), reason: 'Not in the APBJA list (APWJF list only)' }; n++; }
+  });
+  S.imported.remove1 = Date.now(); save(); console.log('removed', n, 'APWJF-only members');
+})();
 adminMids();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
