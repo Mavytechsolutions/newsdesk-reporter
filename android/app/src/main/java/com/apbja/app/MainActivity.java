@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.CookieManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -65,13 +66,22 @@ public class MainActivity extends Activity {
             });
         }
 
+        // The admin can switch screenshot blocking off (e.g. to present on a video call) and on again from the app.
+        web.addJavascriptInterface(new Object() {
+            @JavascriptInterface public void setSecure(final boolean on) {
+                runOnUiThread(() -> {
+                    if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                    else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SECURE);
+                });
+            }
+        }, "APBJANative");
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setDatabaseEnabled(true);
         s.setAllowFileAccess(false);
         s.setMediaPlaybackRequiresUserGesture(false);
-        s.setUserAgentString(s.getUserAgentString() + " APBJA-Android/5");
+        s.setUserAgentString(s.getUserAgentString() + " APBJA-Android/6");
         CookieManager.getInstance().setAcceptCookie(true);
 
         web.setWebViewClient(new WebViewClient() {
