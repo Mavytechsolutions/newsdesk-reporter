@@ -23,13 +23,19 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
-          cd android && gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee ../build.log
+          cd android
+          for i in 1 2 3; do
+            gradle assembleRelease --no-daemon --stacktrace > ../build.log 2>&1 && exit 0
+            echo "attempt $i failed, retrying in 60s"; tail -20 ../build.log; sleep 60
+          done
+          exit 1
       - name: Publish APK to the apbja-build branch
         if: always()
         run: |
           mkdir out
           cp build.log out/ || true
-          cp android/app/build/outputs/apk/release/app-release.apk out/APBJA.apk || true
+          # keep the last good APK if this build failed, so the download link never breaks
+          cp android/app/build/outputs/apk/release/app-release.apk out/APBJA.apk || curl -fsSL -o out/APBJA.apk https://raw.githubusercontent.com/${{ github.repository }}/${{ github.sha }}/android/last-good.apk || true
           echo "commit=${GITHUB_SHA} result=${{ steps.build.outcome }} run=${GITHUB_RUN_NUMBER}" > out/RESULT.txt
           cd out
           git init -q -b apbja-build
