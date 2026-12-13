@@ -333,7 +333,7 @@ async function api(p,data){
   if(r.status===401&&p!=='login'){TOKEN='';try{localStorage.removeItem(TK)}catch(e){}V.me=null;V.view='login';render()}
   if(!r.ok)throw new Error(j.error||'Something went wrong');return j;
 }
-function setState(st){S=st||{me:null,members:[],msgs:[],posts:[]};S.posts=S.posts||[];V.me=S.me}
+function setState(st){S=st||{me:null,members:[],msgs:[],posts:[]};S.posts=S.posts||[];V.me=S.me;try{window.APBJANative&&APBJANative.setSecure(!S.allowShots)}catch(e){}}
 let busy=false;
 async function act(a,okMsg){if(busy)return false;busy=true;document.body.style.cursor='progress';
   try{const j=await api('act',a);setState(j.state);if(okMsg)toast(okMsg);return true}catch(e){toast(e.message);return false}finally{busy=false;document.body.style.cursor=''}}
@@ -772,6 +772,7 @@ function meView(){
   return bar('My profile',role(v),false)+`<main>
   ${v.admin?`<div class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><b>Members can edit their details</b><div class="mut">${S.editLock?'Off — profile and card details are locked':'On — members can change their profile and card details'}</div></div><button class="btn sm ${S.editLock?'':'ghost'}" data-act="lockedit" style="width:auto">${S.editLock?'Turn on':'Turn off'}</button></div></div>`:''}
   ${v.admin?'':`<button class="act" data-act="open" data-v="kyc" style="margin-bottom:12px"><span class="ic">${kycDone(v)?'✓':'!'}</span><span class="grow"><b>ID & nominee details</b><span class="mut">${kycDone(v)?'Aadhaar, PAN, email and nominee filled':'Add Aadhaar, PAN, email and nominee (for insurance)'}</span></span><span class="chev">›</span></button>`}
+  ${v.admin?`<div class="card" style="margin-bottom:12px"><div class="row"><div class="grow"><b>Block screenshots & screen recording</b><div class="mut">${S.allowShots?'Off — anyone can take screenshots, record or share the screen (e.g. WhatsApp video call)':'On — screenshots, recording and screen sharing are blocked'}</div></div><button class="btn sm ${S.allowShots?'':'ghost'}" data-act="shots" style="width:auto">${S.allowShots?'Turn on':'Turn off'}</button></div>${APPV&&APPV<6?'<p class="mut" style="margin:8px 0 0;font-size:13px">Your phone needs app 1.0.5 or newer for this switch to work. <a href="/download">Update the app</a></p>':''}</div>`:''}
   ${lk?`<div class="card" style="margin-bottom:12px;background:#fff6e5"><b>Editing is locked</b><div class="mut">The admin has turned off editing. Ask your President or the admin to change any details.</div></div>`:''}
   <fieldset ${lk?'disabled':''} style="border:0;padding:0;margin:0">
   <label class="photo-pick"><input type="file" accept="image/*" data-photo="me"><span class="ph">${v.photo?`<img src="${v.photo}" alt="">`:'+'}</span><span><b>${v.photo?'Change photo':'Add your photo'}</b><br><span class="mut">Shown on your membership card</span></span></label>
@@ -1006,6 +1007,7 @@ app.addEventListener('click',async e=>{
   else if(a==='duemark'){const m=Mb(t.dataset.id);if(await act({type:'duemark',due:V.due,id:t.dataset.id,undo:!!t.dataset.undo},t.dataset.undo?'Payment removed':'✓ '+(m?m.name:'')+' marked paid'))render(true)}
   else if(a==='dueclose'){const d=(S.dues||[]).find(x=>x.id===V.due);if(await act({type:'dueclose',due:V.due,closed:!d.closed},d.closed?'Request reopened':'Request closed'))render(true)}
   else if(a==='duedel'){if(!confirm('Delete this payment request?'))return;if(await act({type:'duedel',due:V.due},'Request deleted')){V.view='dues';V.stack=['home'];render()}}
+  else if(a==='shots'){const on=!S.allowShots;if(await act({type:'shots',on},on?'Screenshots allowed — you can present now':'Screenshots blocked again'))render(true)}
   else if(a==='lockedit'){const on=!S.editLock;if(await act({type:'lockedit',on},on?'Editing turned off for members':'Members can edit again'))render(true)}
   else if(a==='logout'){V.menu=false;api('logout',{}).catch(()=>{});TOKEN='';try{localStorage.removeItem(TK)}catch(e){}setState(null);V.phone='';V.stack=[];V.view='login';render()}
   else if(a==='seg'){V.tab=t.dataset.t;render()}

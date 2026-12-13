@@ -234,7 +234,7 @@ function view(v) {
   put(v, true);
   const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
   const dues = (S.dues || []).filter(d => v.admin || dueFor(d, v));
-  return { me: v.id, members: [...vis.values()], msgs, posts, dues, editLock: !!S.editLock, channels: S.channels || CHANNELS };
+  return { me: v.id, members: [...vis.values()], msgs, posts, dues, editLock: !!S.editLock, allowShots: !!S.allowShots, channels: S.channels || CHANNELS };
 }
 
 /* ---------- actions ---------- */
@@ -298,6 +298,7 @@ function act(sess, a) {
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
     case 'channels': { need(v.admin); const list = [...new Set(String(a.list || '').split('\n').map(x => clean(x, 60)).filter(Boolean))]; if (list.length < 1) throw new Error('Add at least one channel'); S.channels = list; return; }
+    case 'shots': need(v.admin); S.allowShots = !!a.on; return;
     case 'lockedit': need(v.admin); S.editLock = !!a.on; return;
     case 'addmember': { // President / General Secretary (own district) or admin adds a member directly
       need(v.admin || isLead(v));
