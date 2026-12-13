@@ -967,7 +967,17 @@ function payments(){
 }
 const SCREENS={chlist,kyc,due:dueView,dues,duead,alldata,addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
-function render(keepScroll){const y=window.scrollY;app.innerHTML=SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
+/* Screenshots can only be blocked inside the latest Android app. Old app versions must update; phone browsers are sent to the app. */
+const APP_MIN=5,APPV=+((navigator.userAgent.match(/APBJA-Android\/(\d+)/)||[])[1]||0),LOCAL=/^(localhost|127\.)/.test(location.hostname);
+function gate(){
+  if(LOCAL&&!APPV)return '';
+  const m=S&&me&&me();
+  if(APPV&&APPV<APP_MIN)return gateCard('Please update the APBJA app','A new version is ready. It protects members\' details by blocking screenshots and screen recording. Tap below, install it, then open the app again. Your login stays.','Download the new app');
+  if(!APPV&&m&&!m.admin)return gateCard('Please use the APBJA app','For members\' privacy, APBJA works only in the official app, which blocks screenshots and screen recording.','Download the app');
+  return '';
+}
+const gateCard=(t,b,btn)=>`<main style="min-height:100vh;display:grid;place-items:center;text-align:center;padding:24px"><div><img src="${LOGO}" alt="" style="width:96px;height:96px;border-radius:50%;box-shadow:var(--sh2)"><h2 style="margin:18px 0 8px">${t}</h2><p class="mut" style="max-width:320px;margin:0 auto 20px">${b}</p><a class="btn" href="/download" style="display:flex;text-decoration:none">${btn}</a>${S&&me&&me()?'<button class="btn ghost" data-act="logout" style="margin-top:10px">Log out</button>':''}</div></main>`;
+function render(keepScroll){const y=window.scrollY,g=gate();app.innerHTML=g||SCREENS[V.view]()+(V.menu?drawer():'');window.scrollTo(0,keepScroll?y:0)}
 function open(view){V.stack.push(V.view);V.view=view;V.q='';render()}
 function tab(view){V.stack=[];V.view=view;V.q='';render()}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2400)}
