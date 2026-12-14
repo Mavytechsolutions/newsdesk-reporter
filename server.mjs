@@ -482,6 +482,15 @@ if (!one('SELECT 1 x FROM users') && process.env.OWNER_PHONE && process.env.OWNE
   console.log('Owner account created');
 }
 
+// owner password set from the environment: applied once per new value (so later changes in the app are kept)
+if (process.env.OWNER_PHONE && process.env.OWNER_PASSWORD) {
+  db.exec('CREATE TABLE IF NOT EXISTS kv(k TEXT PRIMARY KEY, v TEXT)');
+  const h = crypto.createHash('sha256').update(process.env.OWNER_PASSWORD).digest('hex'), done = one("SELECT v FROM kv WHERE k='owner_pw'");
+  const ow = one('SELECT id FROM users WHERE phone=?', phoneOf(process.env.OWNER_PHONE));
+  if (ow && done?.v !== h) { if (done) { run('UPDATE users SET pw=? WHERE id=?', hashPw(process.env.OWNER_PASSWORD), ow.id); run('DELETE FROM sessions WHERE user_id=?', ow.id); console.log('Owner password updated'); }
+    run("INSERT OR REPLACE INTO kv VALUES('owner_pw',?)", h); }
+}
+
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json', '.txt': 'text/plain' };
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
