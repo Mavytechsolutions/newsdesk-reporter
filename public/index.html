@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ziqrax – Every work order, from quotation to handover</title>
+<meta name="description" content="Assign tasks, forward documents, get approvals, invite tenders, compare quotes, issue POs and track payments – for hospitals, colleges and contractors. Web and mobile app.">
+<meta property="og:title" content="Ziqrax – Tasks, approvals, tenders & payments in one app">
+<meta property="og:description" content="Assign work, forward documents, approve or send back with remarks, collect quotes from companies, issue POs and track payments.">
+<meta name="theme-color" content="#1D3FD8"><link rel="icon" href="/icon.svg" type="image/svg+xml"><link rel="manifest" href="/manifest.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--p:#1D3FD8;--ink:#0F172A;--mute:#64748B;--line:#E2E8F0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font:16px/1.6 Inter,system-ui,sans-serif;color:var(--ink);background:#fff;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}.wrap{max-width:1120px;margin:0 auto;padding:0 18px}
+header{position:sticky;top:0;z-index:10;background:rgba(255,255,255,.9);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;height:62px;gap:14px}.brand{display:flex;gap:9px;align-items:center;font-weight:800;font-size:21px}.brand img{width:32px}
+.nav .r{margin-left:auto;display:flex;gap:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:11px 18px;font-weight:700;background:var(--p);color:#fff;border:0;cursor:pointer}
+.btn.gh{background:#fff;color:var(--ink);border:1px solid var(--line)}.btn.lg{padding:15px 24px;font-size:17px}
+.hero{padding:52px 0 40px;background:radial-gradient(circle at 85% 0,#DCE5FF,transparent 45%),radial-gradient(circle at 0 100%,#F1E9FF,transparent 40%)}
+.hg{display:grid;gap:34px;align-items:center}
+.pill{display:inline-block;background:#EAF0FF;color:#1E3A8A;font-weight:700;font-size:13px;border-radius:99px;padding:6px 12px}
+h1{font-size:clamp(34px,7vw,56px);line-height:1.08;letter-spacing:-.03em;margin:14px 0}
+h1 em{font-style:normal;color:var(--p)}
+.lead{color:#475569;font-size:18px;max-width:560px}
+.cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}
+.mock{background:#0F172A;border-radius:22px;padding:16px;color:#E2E8F0;box-shadow:0 30px 60px -30px rgba(15,23,42,.6)}
+.mock .bar{display:flex;gap:6px;margin-bottom:12px}.mock .bar i{width:10px;height:10px;border-radius:50%;background:#334155}
+.mk{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.mk div{background:#1E293B;border-radius:12px;padding:12px}.mk b{display:block;font-size:24px;color:#fff}.mk span{font-size:12px;color:#94A3B8}
+.mrow{display:flex;justify-content:space-between;align-items:center;background:#1E293B;border-radius:12px;padding:10px 12px;margin-top:8px;font-size:13.5px}
+.ch{font-size:11px;font-weight:700;border-radius:99px;padding:3px 8px}
+section{padding:60px 0}.k{color:var(--p);font-weight:800;font-size:13px;letter-spacing:.1em;text-transform:uppercase}
+h2{font-size:clamp(26px,5vw,38px);letter-spacing:-.02em;line-height:1.15;margin:8px 0 10px}
+.sub{color:var(--mute);max-width:640px}
+.flow{display:grid;gap:12px;margin-top:28px;counter-reset:f}
+.flow div{border:1px solid var(--line);border-radius:16px;padding:18px;position:relative;background:#fff}
+.flow div:before{counter-increment:f;content:counter(f);position:absolute;top:16px;right:16px;width:30px;height:30px;border-radius:9px;background:#EAF0FF;color:var(--p);font-weight:800;display:grid;place-items:center}
+.flow b{display:block;font-size:17px;margin-bottom:4px}.flow p{color:var(--mute);font-size:14.5px}
+.feat{display:grid;gap:12px;margin-top:28px}.feat div{background:#F8FAFC;border-radius:16px;padding:20px}.feat b{display:block;font-size:17px;margin-bottom:4px}.feat p{color:var(--mute);font-size:14.5px}
+.who{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.who span{border:1px solid var(--line);border-radius:99px;padding:9px 16px;font-weight:600}
+.plans{display:grid;gap:14px;margin-top:28px}
+.plan{border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column}
+.plan.hot{border:2px solid var(--p);box-shadow:0 20px 40px -24px rgba(29,63,216,.5)}
+.plan .pr{font-size:34px;font-weight:800;letter-spacing:-.02em;margin:10px 0 2px}.plan .pr small{font-size:15px;color:var(--mute);font-weight:600}
+.plan ul{list-style:none;margin:14px 0 20px;display:grid;gap:8px;font-size:14.5px}.plan li:before{content:"✓ ";color:#16A34A;font-weight:800}
+.plan .btn{margin-top:auto}
+table{width:100%;border-collapse:collapse;margin-top:22px;font-size:15px}td,th{padding:12px 10px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:600}td b{color:#16A34A}
+.band{background:var(--ink);color:#fff;border-radius:24px;padding:40px 24px;text-align:center}.band p{color:#CBD5E1;margin:8px 0 20px}
+footer{padding:30px 0;color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+@media(min-width:860px){.hg{grid-template-columns:1.1fr .9fr}.flow{grid-template-columns:repeat(4,1fr)}.feat{grid-template-columns:repeat(3,1fr)}.plans{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<header><div class="wrap nav"><a class="brand" href="/"><img src="/icon.svg" alt="">Ziqrax</a><div class="r"><a class="btn gh" href="/app">Log in</a><a class="btn" href="/app?signup">Start free</a></div></div></header>
+<section class="hero"><div class="wrap hg">
+  <div><span class="pill">Web + mobile app</span>
+    <h1>Every work order, from <em>quotation to handover</em> — in one place.</h1>
+    <p class="lead">Assign tasks, forward documents, approve or send back with remarks, invite tenders, compare quotes, issue purchase orders and track payments. Built for hospitals, colleges and contractors.</p>
+    <div class="cta"><a class="btn lg" href="/app?signup">Start free</a><a class="btn gh lg" href="/app">Log in</a></div></div>
+  <div class="mock" aria-hidden="true"><div class="bar"><i></i><i></i><i></i></div>
+    <div style="font-weight:700;margin-bottom:10px">Block renovation · Sample data</div>
+    <div class="mk"><div><b>6</b><span>Quotes pending</span></div><div><b>14</b><span>POs issued</span></div><div><b>3</b><span>Payments due</span></div></div>
+    <div class="mrow">OT layout – 4th floor <span class="ch" style="background:#FEF3C7;color:#92400E">Waiting approval</span></div>
+    <div class="mrow">Modular OT tender · 3 quotes <span class="ch" style="background:#DCFCE7;color:#166534">L1 ₹1.36 Cr</span></div>
+    <div class="mrow">Radiology wiring <span class="ch" style="background:#FEE2E2;color:#991B1B">Correction</span></div>
+    <div class="mrow">PO-2026-0007 · 40% paid <span class="ch" style="background:#E0F2FE;color:#075985">In progress</span></div></div>
+</div></section>
+
+<section><div class="wrap"><div class="k">How work moves</div><h2>One simple flow for every job</h2><p class="sub">From the first instruction to the final payment – every step, remark and document is saved in one place.</p>
+  <div class="flow">
+    <div><b>Assign</b><p>Dean, GM, Admin or Department Head gives a task to a person, with drawings and documents.</p></div>
+    <div><b>Forward & work</b><p>The person can forward it – with all documents and remarks – to anyone who must work on it.</p></div>
+    <div><b>Approve or correct</b><p>Submitted work goes to the approver: approve, or send back with correction remarks.</p></div>
+    <div><b>Invite tenders</b><p>From the approved design, invite companies. Each gets a link to see documents and send a quote.</p></div>
+    <div><b>Compare quotes</b><p>All quotes sit under that department – lowest (L1) first, with GST shown separately.</p></div>
+    <div><b>Purchase order</b><p>Management approves one quote and the PO is created automatically.</p></div>
+    <div><b>Payments</b><p>Advance, part and final payments tracked per PO – paid, balance and due at a glance.</p></div>
+    <div><b>Progress & handover</b><p>Site photos and % complete from a phone, with every document in one file.</p></div>
+  </div></div></section>
+
+<section style="background:#F8FAFC"><div class="wrap"><div class="k">Features</div><h2>Built so anyone can use it</h2>
+  <div class="feat">
+    <div><b>Hand over any task</b><p>Forward or reassign work mid-way – the full history stays with the task.</p></div>
+    <div><b>Approvals in one tap</b><p>Approve or send back from the phone, with remarks and an audit trail.</p></div>
+    <div><b>Documents with every step</b><p>Drawings, letters, quotations and photos attached exactly where they belong.</p></div>
+    <div><b>Payment status at a glance</b><p>Paid, balance and due amounts in rupees, GST shown separately.</p></div>
+    <div><b>Floor-wise & department-wise</b><p>Organise by project, block, floor and department.</p></div>
+    <div><b>Right access for each person</b><p>Admin, Dean, GM, Department Head, Staff and Accounts each see what they need.</p></div>
+  </div></div></section>
+
+<section><div class="wrap"><div class="k">Built for</div><h2>Made for site work, not for sales</h2>
+  <div class="who"><span>Hospitals</span><span>Medical colleges</span><span>Diagnostic centres</span><span>Civil & MEP contractors</span><span>Biomedical engineering teams</span></div>
+  <table><tr><th></th><th>Ziqrax</th><th>A typical global CRM</th></tr>
+    <tr><td>Quotes → approval → PO → payments</td><td><b>✓ Built in</b></td><td>Needs add-ons</td></tr>
+    <tr><td>Forward tasks with documents & remarks</td><td><b>✓</b></td><td>Partly</td></tr>
+    <tr><td>Companies send quotes from a link</td><td><b>✓</b></td><td>✕</td></tr>
+    <tr><td>Rupees, GST, Indian workflow</td><td><b>✓</b></td><td>✕</td></tr>
+    <tr><td>Flat fee – not per user</td><td><b>✓</b></td><td>✕</td></tr></table></div></section>
+
+<section style="background:#F8FAFC" id="pricing"><div class="wrap"><div class="k">Pricing</div><h2>Simple pricing. One flat fee — not per user.</h2><p class="sub">Prices in Indian rupees, plus GST. Pay yearly and save 2 months.</p>
+  <div class="plans">
+    <div class="plan"><b>Basic</b><div class="pr">₹0 <small>free forever</small></div><ul><li>2 users</li><li>1 project</li><li>Tasks, documents & approvals</li><li>Tenders, quotes & POs</li></ul><a class="btn gh" href="/app?signup">Start free</a></div>
+    <div class="plan hot"><b>Standard</b><div class="pr">₹50,000 <small>/month</small></div><div class="sub" style="font-size:14px">or ₹5,00,000 yearly</div><ul><li>Up to 25 users</li><li>Unlimited projects</li><li>Approval workflow</li><li>GST payment tracking</li><li>Mobile app for supervisors</li><li>WhatsApp alerts</li></ul><a class="btn" href="https://wa.me/919959959524?text=I%20want%20Ziqrax%20Standard" target="_blank" rel="noopener">Talk to us</a></div>
+    <div class="plan"><b>Pro / Enterprise</b><div class="pr">₹1,00,000 <small>/month</small></div><div class="sub" style="font-size:14px">or ₹10,00,000 yearly</div><ul><li>Unlimited users</li><li>Custom workflows & reports</li><li>Own logo and domain</li><li>Tally / accounts integration</li><li>Dedicated support manager</li></ul><a class="btn gh" href="https://wa.me/919959959524?text=I%20want%20Ziqrax%20Pro" target="_blank" rel="noopener">Talk to us</a></div>
+  </div></div></section>
+
+<section><div class="wrap"><div class="band"><h2 style="color:#fff">Put your next project on Ziqrax today.</h2><p>Free for 2 users. Works on any phone and computer – install it like an app.</p><a class="btn lg" href="/app?signup">Start free</a></div></div></section>
+<footer><div class="wrap">© 2026 Ziqrax · Anantapur, Andhra Pradesh · WhatsApp <a href="https://wa.me/919959959524">+91 99599 59524</a></div></footer>
+</body>
+</html>

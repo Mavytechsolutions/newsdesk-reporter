@@ -1,0 +1,666 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ziqrax</title>
+<meta name="theme-color" content="#1D3FD8">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--p:#1D3FD8;--p2:#2F55F0;--pl:#EAF0FF;--ink:#0F172A;--ink2:#334155;--mute:#64748B;--line:#E2E8F0;--bg:#F4F6FB;--card:#fff;--amber:#F59E0B;--green:#16A34A;--red:#DC2626;--violet:#7C3AED;--r:16px}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+html,body{height:100%}
+body{font:15px/1.5 Inter,system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+a{color:var(--p);text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+h1{font-size:22px;letter-spacing:-.01em}h2{font-size:17px}h3{font-size:15px}
+.mute{color:var(--mute)}.sm{font-size:13px}.xs{font-size:12px}.b{font-weight:700}.right{margin-left:auto}
+/* layout */
+#shell{display:flex;min-height:100%}
+#side{display:none}
+#main{flex:1;min-width:0;padding:0 0 96px}
+.top{position:sticky;top:0;z-index:20;background:rgba(244,246,251,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line)}
+.top .back{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;background:#fff;border:1px solid var(--line);cursor:pointer}
+.top h1{font-size:18px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wrap{max-width:900px;margin:0 auto;padding:14px 16px}
+.brand{display:flex;align-items:center;gap:9px;font-weight:800;font-size:19px;letter-spacing:.01em}
+.brand img{width:30px;height:30px}
+#nav{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#fff;border-top:1px solid var(--line);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+#nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;font-weight:600;color:var(--mute);padding:4px 0;position:relative}
+#nav a svg{width:23px;height:23px}
+#nav a.on{color:var(--p)}
+.dot{position:absolute;top:0;right:calc(50% - 18px);background:var(--red);color:#fff;font-size:10px;font-weight:800;min-width:17px;height:17px;border-radius:9px;display:grid;place-items:center;padding:0 4px}
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:12px}
+.card.tight{padding:12px 14px}
+.row{display:flex;align-items:center;gap:10px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px}
+.stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;cursor:pointer}
+.stat b{display:block;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.stat span{font-size:12.5px;color:var(--mute);font-weight:600}
+.stat.hot{background:linear-gradient(135deg,var(--p),#4F6BFF);color:#fff;border:0}.stat.hot span{color:#dbe3ff}
+.stat.warn b{color:var(--red)}
+.list .item{color:var(--ink);display:flex;gap:12px;padding:13px 2px;border-top:1px solid var(--line);cursor:pointer;align-items:flex-start}
+.list .item:first-child{border-top:0}
+.item .ttl{font-weight:600;line-height:1.35}
+.item .meta{font-size:12.5px;color:var(--mute);margin-top:3px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;padding:3px 9px;border-radius:99px;background:#EEF2F7;color:var(--ink2);white-space:nowrap}
+.chip.assigned{background:#EEF2FF;color:#3730A3}.chip.in_progress{background:#E0F2FE;color:#075985}.chip.under_review{background:#FEF3C7;color:#92400E}
+.chip.correction{background:#FEE2E2;color:#991B1B}.chip.completed{background:#DCFCE7;color:#166534}.chip.cancelled{background:#F1F5F9;color:#64748B}
+.chip.urgent{background:#DC2626;color:#fff}.chip.high{background:#FFEDD5;color:#9A3412}
+.chip.open{background:#DCFCE7;color:#166534}.chip.closed{background:#F1F5F9;color:#475569}.chip.awarded{background:#EDE9FE;color:#5B21B6}
+.chip.paid{background:#DCFCE7;color:#166534}.chip.issued{background:#E0F2FE;color:#075985}
+.av{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:13px;color:#fff;flex:none}
+/* buttons & forms */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:12px;padding:11px 16px;font-weight:700;cursor:pointer;background:var(--p);color:#fff;-webkit-tap-highlight-color:transparent;white-space:nowrap}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.55}
+.btn.gh{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn.ok{background:var(--green)}.btn.no{background:#fff;color:var(--red);border:1px solid #FECACA}.btn.am{background:var(--amber);color:#1f1300}
+.btn.wa{background:#1FAF5A}.btn.full{width:100%}.btn.sm{padding:8px 12px;font-size:13px;border-radius:10px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.fab{position:fixed;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:25;border-radius:16px;padding:14px 18px;box-shadow:0 10px 24px -8px rgba(29,63,216,.6)}
+label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:12px 0 5px}
+input,select,textarea{width:100%;background:#fff;border:1px solid #CBD5E1;border-radius:11px;padding:11px 12px;font-size:16px;outline:none}
+textarea{min-height:84px;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(29,63,216,.12)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.err{color:var(--red);font-size:13.5px;margin-top:8px;min-height:18px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;margin-bottom:10px;scrollbar-width:none}
+.tabs a{padding:8px 13px;border-radius:99px;background:#fff;border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--ink2);white-space:nowrap}
+.tabs a.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* timeline */
+.tl{position:relative;padding-left:22px}
+.tl:before{content:"";position:absolute;left:7px;top:6px;bottom:6px;width:2px;background:var(--line)}
+.ev{position:relative;padding:0 0 16px}
+.ev:before{content:"";position:absolute;left:-20px;top:4px;width:12px;height:12px;border-radius:50%;background:#fff;border:3px solid var(--p)}
+.ev.correction:before{border-color:var(--red)}.ev.approved:before,.ev.completed:before{border-color:var(--green)}.ev.submitted:before{border-color:var(--amber)}.ev.forwarded:before{border-color:var(--violet)}
+.rm{background:#F8FAFC;border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-top:6px;white-space:pre-wrap;font-size:14px}
+.ev.correction .rm{background:#FEF2F2;border-color:#FECACA}
+.file{display:flex;align-items:center;gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;margin-top:6px;background:#fff;font-size:13.5px}
+.file svg{width:20px;height:20px;color:var(--p);flex:none}.file span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:14px}.kv dt{color:var(--mute)}
+.banner{border-radius:14px;padding:12px 14px;margin-bottom:12px;font-weight:600;font-size:14px}
+.banner.blue{background:var(--pl);color:#1E3A8A}.banner.red{background:#FEF2F2;color:#991B1B}.banner.amber{background:#FFFBEB;color:#92400E}.banner.green{background:#F0FDF4;color:#166534}
+.q{border:1px solid var(--line);border-radius:14px;padding:12px;margin-top:10px;background:#fff}
+.q.l1{border:2px solid var(--green)}.q.win{border:2px solid var(--violet);background:#FAF5FF}
+.amt{font-size:20px;font-weight:800;letter-spacing:-.01em}
+.bar{height:8px;border-radius:9px;background:#E2E8F0;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.empty{text-align:center;color:var(--mute);padding:30px 10px}
+/* sheet */
+#sheet{position:fixed;inset:0;z-index:60;background:rgba(15,23,42,.5);display:none;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+#sheet .in{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:22px 22px 0 0;padding:8px 18px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.grab{width:42px;height:5px;border-radius:9px;background:#CBD5E1;margin:6px auto 12px}
+#toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);z-index:80;background:var(--ink);color:#fff;padding:11px 16px;border-radius:12px;font-weight:600;font-size:14px;display:none;max-width:90vw;text-align:center}
+/* login */
+#login{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 80% 0,#DCE5FF,transparent 50%),var(--bg)}
+#login .box{width:100%;max-width:400px}
+.attach{display:flex;flex-direction:column;gap:6px;margin-top:8px}
+.pick{display:flex;align-items:center;justify-content:center;gap:8px;border:1.5px dashed #94A3B8;border-radius:12px;padding:12px;color:var(--ink2);font-weight:600;cursor:pointer;background:#F8FAFC}
+.pick input{display:none}
+.upl{display:flex;align-items:center;gap:8px;font-size:13px;background:#F1F5F9;border-radius:10px;padding:8px 10px}
+.upl span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.upl b{color:var(--green)}
+.upl button{border:0;background:none;color:var(--red);font-weight:700;cursor:pointer}
+table.cmp{width:100%;border-collapse:collapse;font-size:13.5px}table.cmp th,table.cmp td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:left}table.cmp th{color:var(--mute);font-weight:600}
+@media(min-width:980px){
+  #side{display:flex;flex-direction:column;width:240px;flex:none;background:#0F172A;color:#CBD5E1;padding:18px 14px;position:sticky;top:0;height:100vh}
+  #side .brand{color:#fff;margin:0 8px 22px}
+  #side a{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;color:#CBD5E1;font-weight:600;margin-bottom:2px;position:relative}
+  #side a svg{width:20px;height:20px}#side a.on{background:#1E293B;color:#fff}
+  #side .dot{right:10px;top:10px}
+  #side .who{margin-top:auto;font-size:13px;padding:10px 12px;border-top:1px solid #1E293B}
+  #nav{display:none}#main{padding-bottom:30px}.fab{bottom:24px;right:28px}
+  .stats{grid-template-columns:repeat(4,1fr)}
+  #sheet{align-items:center}#sheet .in{border-radius:22px}
+}
+@media print{#side,#nav,.top,.fab,.noprint{display:none!important}body{background:#fff}.card{border:0;padding:0}#main{padding:0}}
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <div class="box">
+    <div class="brand" style="font-size:24px;margin-bottom:6px"><img src="/icon.svg" alt="">Ziqrax</div>
+    <p class="mute" style="margin-bottom:18px">Tasks, documents, tenders & payments – in one place.</p>
+    <div class="card" id="loginCard">
+      <h2>Log in</h2>
+      <label>Mobile number</label><input id="l-phone" inputmode="numeric" autocomplete="username" maxlength="13" placeholder="10-digit mobile">
+      <label>Password</label><input id="l-pw" type="password" autocomplete="current-password">
+      <div class="err" id="l-err"></div>
+      <button class="btn full" id="l-go">Log in</button>
+      <p class="sm mute" style="margin-top:12px;text-align:center">Forgot password? Ask your Admin to reset it.<br>New organisation? <a href="#" id="toSignup">Create a free account</a></p>
+    </div>
+    <div class="card" id="signupCard" hidden>
+      <h2>Create your free account</h2>
+      <label>Your name</label><input id="s-name" autocomplete="name">
+      <label>Organisation / company name</label><input id="s-org">
+      <label>Mobile number</label><input id="s-phone" inputmode="numeric" maxlength="13">
+      <label>Choose a password (6+ characters)</label><input id="s-pw" type="password" autocomplete="new-password">
+      <div class="err" id="s-err"></div>
+      <button class="btn full" id="s-go">Create account</button>
+      <p class="sm mute" style="margin-top:12px;text-align:center"><a href="#" id="toLogin">I already have an account</a></p>
+    </div>
+  </div>
+</div>
+
+<div id="shell" hidden>
+  <aside id="side"></aside>
+  <main id="main"><div id="view"></div></main>
+  <nav id="nav"></nav>
+</div>
+<div id="sheet"><div class="in" id="sheetIn"></div></div>
+<div id="toast"></div>
+
+<script>
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 });
+const d8 = s => s ? new Date(s.length <= 10 ? s + 'T00:00:00' : s.replace(' ', 'T') + (s.includes('Z') || s.length <= 10 ? '' : 'Z')).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+const ago = s => { const t = new Date(s.replace(' ', 'T') + (s.includes('Z') ? '' : 'Z')).getTime(), m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : d8(s); };
+const today = () => new Date().toISOString().slice(0, 10);
+const colors = ['#1D3FD8', '#7C3AED', '#0891B2', '#16A34A', '#EA580C', '#DB2777', '#4F46E5', '#0D9488'];
+const av = n => `<div class="av" style="background:${colors[[...String(n)].reduce((a, c) => a + c.charCodeAt(0), 0) % colors.length]}">${esc(String(n || '?').split(' ').map(x => x[0]).join('').slice(0, 2).toUpperCase())}</div>`;
+const wa = (phone, text) => `https://wa.me/${phone ? '91' + phone : ''}?text=${encodeURIComponent(text)}`;
+const I = {
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  task: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>',
+  tender: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M9 14h6M9 17h4"/></svg>',
+  po: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M2 10h20M6 15h4"/></svg>',
+  bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/></svg>',
+  more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+  people: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 1 0 0-6M22 21c0-3-2-5-5-5"/></svg>',
+  file: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M15 18l-6-6 6-6"/></svg>',
+  clip: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12l-9 9a6 6 0 0 1-8-8l9-9a4 4 0 0 1 6 6l-9 9a2 2 0 0 1-3-3l8-8"/></svg>',
+  plus: '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.6"><path d="M12 5v14M5 12h14"/></svg>',
+  set: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V14M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>',
+};
+const ACT = { created: 'assigned the task to', accepted: 'started working', forwarded: 'forwarded to', submitted: 'submitted for approval to', correction: 'sent back for correction to', approved: 'approved ✓', completed: 'marked completed ✓', comment: 'added a note', reassigned: 'reassigned to', reopened: 'reopened for', cancelled: 'cancelled the task' };
+
+// ---------- api
+async function api(path, data, method) {
+  const r = await fetch(path, { method: method || (data ? 'POST' : 'GET'), headers: data ? { 'Content-Type': 'application/json' } : {}, body: data ? JSON.stringify(data) : undefined, credentials: 'same-origin' });
+  const j = await r.json().catch(() => ({ error: 'Network problem. Please try again.' }));
+  if (r.status === 401 && !path.startsWith('/api/login')) { showLogin(); throw new Error(j.error); }
+  if (!r.ok) throw new Error(j.error || 'Something went wrong');
+  return j;
+}
+function toast(t) { const e = $('#toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 2800); }
+
+// chunked upload (pieces under 1 MB)
+async function uploadFile(file, onp, base = '/api/upload') {
+  const u = Date.now().toString(36) + Math.random().toString(36).slice(2, 10), C = 700 * 1024;
+  for (let i = 0, off = 0; off < file.size || i === 0; i++, off += C) {
+    const r = await fetch(`${base}?u=${u}&i=${i}`, { method: 'POST', body: file.slice(off, off + C), credentials: 'same-origin' });
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'Upload failed'); onp && onp(Math.min(100, Math.round((off + C) / Math.max(file.size, 1) * 100)));
+    if (file.size === 0) break;
+  }
+  const r = await fetch(`${base}?u=${u}&done=1&size=${file.size}&name=${encodeURIComponent(file.name)}&mime=${encodeURIComponent(file.type)}`, { method: 'POST', credentials: 'same-origin' });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error); return j.upload_id;
+}
+// attachment picker widget -> returns {html, ids()}
+function attachBox(id) {
+  return `<div class="attach" id="${id}"><label class="pick">${I.clip} Attach documents / photos<input type="file" multiple></label><div class="ups"></div></div>`;
+}
+function wireAttach(id) {
+  const box = $('#' + id), list = box.querySelector('.ups'), ids = [], busy = new Set();
+  box.querySelector('input').onchange = async e => {
+    for (const f of e.target.files) {
+      const row = document.createElement('div'); row.className = 'upl'; row.innerHTML = `<span>${esc(f.name)}</span><em class="xs mute">0%</em>`; list.appendChild(row);
+      const key = Symbol(); busy.add(key);
+      try { const uid = await uploadFile(f, p => row.querySelector('em').textContent = p + '%'); ids.push(uid); row.querySelector('em').outerHTML = '<b>✓</b><button type="button">✕</button>'; row.querySelector('button').onclick = () => { ids.splice(ids.indexOf(uid), 1); row.remove(); }; }
+      catch (x) { row.querySelector('em').textContent = '✕ ' + x.message; }
+      busy.delete(key);
+    }
+    e.target.value = '';
+  };
+  return { ids: () => ids.slice(), busy: () => busy.size > 0 };
+}
+const fileRow = f => `<a class="file" href="/api/file/${f.id}?view=1" target="_blank" rel="noopener">${I.file}<span>${esc(f.name)}</span><em class="xs mute">${f.size > 1048576 ? (f.size / 1048576).toFixed(1) + ' MB' : Math.ceil(f.size / 1024) + ' KB'}</em></a>`;
+
+// ---------- state & routing
+let ME = null, LK = null;
+async function lookups(force) { if (!LK || force) LK = await api('/api/lookups'); return LK; }
+const userById = id => LK?.users.find(u => u.id === id);
+function showLogin() { $('#shell').hidden = true; $('#login').hidden = false; }
+async function boot() {
+  try { ME = await api('/api/me'); } catch { return showLogin(); }
+  $('#login').hidden = true; $('#shell').hidden = false; await lookups(true); drawNav(); route();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+function drawNav() {
+  const items = [['#/', 'Home', I.home], ['#/tasks', 'Tasks', I.task], ['#/tenders', 'Tenders', I.tender], ['#/notes', 'Alerts', I.bell], ['#/more', 'More', I.more]];
+  const side = [...items.slice(0, 3), ['#/pos', 'Orders & payments', I.po], ['#/people', 'People', I.people], ['#/setup', 'Projects & depts', I.set], ['#/notes', 'Alerts', I.bell], ['#/more', 'Settings', I.more]];
+  const dot = ME.unread ? `<span class="dot">${ME.unread > 99 ? '99+' : ME.unread}</span>` : '';
+  $('#nav').innerHTML = items.map(([h, t, ic]) => `<a href="${h}">${ic}${t}${h === '#/notes' ? dot : ''}</a>`).join('');
+  $('#side').innerHTML = `<div class="brand"><img src="/icon.svg" alt="">Ziqrax</div>` + side.map(([h, t, ic]) => `<a href="${h}">${ic}${t}${h === '#/notes' ? dot : ''}</a>`).join('') + `<div class="who"><b style="color:#fff">${esc(ME.user.name)}</b><br>${esc(ME.user.designation || ME.user.role_name)}<br><span class="xs">${esc(ME.org.name)}</span></div>`;
+  hl();
+}
+function hl() { const h = location.hash || '#/'; $$('#nav a, #side a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' ? h === '#/' || h === '' : h.startsWith(a.getAttribute('href').replace(/s$/, '')))); }
+setInterval(async () => { if (!ME || document.hidden) return; try { const m = await api('/api/me'); if (m.unread !== ME.unread) { ME = m; drawNav(); } } catch {} }, 45000);
+window.addEventListener('hashchange', route);
+const V = () => $('#view');
+function topBar(title, back, extra = '') { return `<div class="top">${back ? `<a class="back" href="${back}">${I.back}</a>` : `<div class="brand" style="font-size:17px"><img src="/icon.svg" alt="" style="width:26px;height:26px"></div>`}<h1>${esc(title)}</h1><div class="right">${extra}</div></div>`; }
+async function route() {
+  hl(); closeSheet(); window.scrollTo(0, 0);
+  const h = (location.hash || '#/').slice(1), [_, a, b] = h.split('/');
+  V().innerHTML = topBar('Loading…') + '<div class="wrap"><p class="mute">Loading…</p></div>';
+  try {
+    if (!a) return await pgHome();
+    if (a === 'tasks') return await pgTasks(b || 'mine');
+    if (a === 'task') return await pgTask(+b);
+    if (a === 'new-task') return await pgNewTask();
+    if (a === 'tenders') return await pgTenders();
+    if (a === 'tender') return await pgTender(+b);
+    if (a === 'new-tender') return await pgNewTender(b);
+    if (a === 'pos') return await pgPos();
+    if (a === 'po') return await pgPo(+b);
+    if (a === 'people') return await pgPeople();
+    if (a === 'setup') return await pgSetup();
+    if (a === 'notes') return await pgNotes();
+    if (a === 'more') return pgMore();
+    location.hash = '#/';
+  } catch (e) { V().innerHTML = topBar('Problem', '#/') + `<div class="wrap"><div class="banner red">${esc(e.message)}</div></div>`; }
+}
+
+// ---------- sheet (bottom panel)
+function openSheet(html, after) { $('#sheetIn').innerHTML = '<div class="grab"></div>' + html; $('#sheet').classList.add('on'); document.body.style.overflow = 'hidden'; after && after(); }
+function closeSheet() { $('#sheet').classList.remove('on'); document.body.style.overflow = ''; }
+$('#sheet').addEventListener('click', e => { if (e.target.id === 'sheet') closeSheet(); });
+const peopleOptions = (sel, exclude = []) => '<option value="">— choose a person —</option>' + LK.users.filter(u => !exclude.includes(u.id)).map(u => `<option value="${u.id}" ${u.id === sel ? 'selected' : ''}>${esc(u.name)} – ${esc(u.designation || u.role_name)}</option>`).join('');
+const deptOptions = (sel) => '<option value="">— department —</option>' + LK.depts.map(d => `<option value="${d.id}" ${d.id === sel ? 'selected' : ''}>${esc(d.name)}${d.floor ? ' · ' + esc(d.floor) : ''}${d.block ? ' · ' + esc(d.block) : ''}</option>`).join('');
+
+// ---------- home
+async function pgHome() {
+  const d = await api('/api/dashboard'), u = ME.user;
+  const hr = new Date().getHours(), hi = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
+  V().innerHTML = topBar(ME.org.name, null, `<a class="btn gh sm" href="#/notes">${I.bell.replace('<svg', '<svg width="18" height="18"')}${ME.unread ? ' ' + ME.unread : ''}</a>`) + `<div class="wrap">
+    <p class="mute" style="margin:2px 0 12px">${hi}, <b style="color:var(--ink)">${esc(u.name.split(' ')[0])}</b> · ${esc(u.designation || u.role_name)}</p>
+    ${d.my_correction ? `<a href="#/tasks/mine" class="banner red" style="display:block">⚠ ${d.my_correction} task${d.my_correction > 1 ? 's need' : ' needs'} correction – tap to see remarks</a>` : ''}
+    ${d.my_review ? `<a href="#/tasks/mine" class="banner amber" style="display:block">⏳ ${d.my_review} waiting for your approval</a>` : ''}
+    <div class="stats">
+      <div class="stat hot" onclick="location.hash='#/tasks/mine'"><b>${d.my_todo + d.my_review}</b><span>With me now</span></div>
+      <div class="stat ${d.overdue ? 'warn' : ''}" onclick="location.hash='#/tasks/open'"><b>${d.overdue}</b><span>Overdue</span></div>
+      <div class="stat" onclick="location.hash='#/tasks/open'"><b>${d.open_tasks}</b><span>Open tasks</span></div>
+      <div class="stat" onclick="location.hash='#/tasks/done'"><b>${d.done_tasks}</b><span>Completed</span></div>
+      <div class="stat" onclick="location.hash='#/tenders'"><b>${d.open_tenders}</b><span>Open tenders · ${d.quotes} quotes</span></div>
+      <div class="stat" onclick="location.hash='#/pos'"><b>${d.pos}</b><span>Purchase orders</span></div>
+      <div class="stat" onclick="location.hash='#/pos'" style="grid-column:span 2"><b>${inr(d.paid)} <span style="font-size:14px;color:var(--mute)">paid of ${inr(d.po_value)}</span></b><div class="bar" style="margin-top:8px"><i style="width:${d.po_value ? Math.round(d.paid / d.po_value * 100) : 0}%"></i></div></div>
+    </div>
+    ${ME.can.assign ? `<div class="btns" style="margin-bottom:12px"><a class="btn" href="#/new-task">${I.plus} Assign a task</a>${ME.can.tender ? `<a class="btn gh" href="#/new-tender">${I.plus} New tender</a>` : ''}</div>` : ''}
+    ${d.by_dept.length ? `<div class="card"><h2 style="margin-bottom:6px">Departments</h2><div class="list">${d.by_dept.map(x => `<a class="item" href="#/tasks/open?dept=${x.id}" onclick="location.hash='#/tasks/open';sessionStorage.zxDept=${x.id};return false"><div style="flex:1"><div class="ttl">${esc(x.name)}</div><div class="meta">${esc(x.floor || '')}</div></div><span class="chip in_progress">${x.open || 0} open</span><span class="chip completed">${x.done || 0} done</span></a>`).join('')}</div></div>` : ''}
+    <div class="card"><h2 style="margin-bottom:4px">Recent activity</h2>${d.recent.length ? '<div class="list">' + d.recent.map(e => `<a class="item" href="#/task/${e.task_id}">${av(e.who)}<div style="flex:1;min-width:0"><div class="sm"><b>${esc(e.who)}</b> ${ACT[e.action] || e.action} ${e.to ? '<b>' + esc(e.to) + '</b>' : ''}</div><div class="ttl sm" style="font-weight:500">${esc(e.title)}</div><div class="meta">${ago(e.created_at)}</div></div></a>`).join('') + '</div>' : `<div class="empty">No activity yet.${ME.can.assign ? '<br><a href="#/new-task">Assign the first task →</a>' : ''}</div>`}</div>
+    ${!LK.projects.length && ME.user.role === 'admin' ? `<div class="banner blue">Start here: <a href="#/setup">add your project & departments</a>, then <a href="#/people">add your people</a>.</div>` : ''}
+  </div>`;
+}
+
+// ---------- tasks
+async function pgTasks(view) {
+  const dept = +(sessionStorage.zxDept || 0);
+  const tabs = [['mine', 'With me'], ['open', 'All open'], ['created', 'Given by me'], ['done', 'Completed']];
+  const { tasks } = await api(`/api/tasks?view=${view}${dept ? '&dept=' + dept : ''}`);
+  const dname = dept && LK.depts.find(d => d.id === dept);
+  V().innerHTML = topBar('Tasks') + `<div class="wrap">
+    <div class="tabs">${tabs.map(([k, t]) => `<a href="#/tasks/${k}" class="${k === view ? 'on' : ''}">${t}</a>`).join('')}</div>
+    <div class="row" style="margin-bottom:10px"><select id="fdept" style="max-width:340px">${deptOptions(dept).replace('— department —', 'All departments')}</select></div>
+    ${dname ? '' : ''}
+    <div class="card tight">${tasks.length ? '<div class="list">' + tasks.map(taskItem).join('') + '</div>' : `<div class="empty">${view === 'mine' ? 'Nothing with you right now 🎉' : 'No tasks here.'}</div>`}</div>
+  </div>${ME.can.assign ? `<a class="btn fab" href="#/new-task">${I.plus} Task</a>` : ''}`;
+  $('#fdept').onchange = e => { sessionStorage.zxDept = e.target.value; pgTasks(view); };
+}
+function taskItem(t) {
+  const over = t.due_date && t.due_date < today() && !['completed', 'cancelled'].includes(t.status);
+  return `<a class="item" href="#/task/${t.id}"><div style="flex:1;min-width:0"><div class="ttl">${esc(t.title)}</div>
+    <div class="meta"><span class="chip ${t.status}">${ME.statuses[t.status]}</span>${t.priority !== 'normal' && t.priority !== 'low' ? `<span class="chip ${t.priority}">${t.priority}</span>` : ''}
+    ${t.holder_name ? `<span>👤 ${esc(t.holder_name)}</span>` : ''}${t.dept_name ? `<span>🏥 ${esc(t.dept_name)}</span>` : ''}${t.due_date ? `<span style="${over ? 'color:var(--red);font-weight:700' : ''}">📅 ${d8(t.due_date)}${over ? ' overdue' : ''}</span>` : ''}${t.nfiles ? `<span>📎 ${t.nfiles}</span>` : ''}</div></div></a>`;
+}
+async function pgNewTask(prefill = {}) {
+  await lookups(true);
+  if (!LK.users.length) return;
+  V().innerHTML = topBar('Assign a task', '#/tasks') + `<div class="wrap"><div class="card">
+    <label>What has to be done? *</label><input id="t-title" placeholder="e.g. Prepare OT complex layout for 4th floor">
+    <label>Details / instructions</label><textarea id="t-desc" placeholder="Write clear instructions, sizes, norms to follow…"></textarea>
+    <label>Assign to *</label><select id="t-to">${peopleOptions()}</select>
+    <div class="two"><div><label>Department</label><select id="t-dept">${deptOptions()}</select></div><div><label>Due date</label><input id="t-due" type="date" min="${today()}"></div></div>
+    <div class="two"><div><label>Priority</label><select id="t-pr"><option value="normal">Normal</option><option value="high">High</option><option value="urgent">Urgent</option><option value="low">Low</option></select></div>
+    <div><label>Who approves the work?</label><select id="t-rev">${peopleOptions(ME.user.id)}</select></div></div>
+    <label>Documents (drawings, design, letters)</label>${attachBox('t-att')}
+    <div class="err" id="t-err"></div>
+    <button class="btn full" id="t-go">Assign task</button></div></div>`;
+  const att = wireAttach('t-att');
+  $('#t-go').onclick = async () => {
+    if (att.busy()) return $('#t-err').textContent = 'Please wait – files are still uploading';
+    const dept = +$('#t-dept').value || null, dp = dept && LK.depts.find(d => d.id === dept);
+    $('#t-go').disabled = true;
+    try { const r = await api('/api/tasks', { title: $('#t-title').value, description: $('#t-desc').value, assignee_id: +$('#t-to').value, dept_id: dept, project_id: dp ? dp.project_id : (LK.projects[0]?.id || null), due_date: $('#t-due').value, priority: $('#t-pr').value, reviewer_id: +$('#t-rev').value || null, files: att.ids() });
+      const who = userById(+$('#t-to').value); toast('Task assigned to ' + who.name); location.hash = '#/task/' + r.id;
+      setTimeout(() => offerWA(who, `New task from ${ME.user.name}: ${$('#t-title')?.value || ''}`, r.id), 400);
+    } catch (e) { $('#t-err').textContent = e.message; $('#t-go').disabled = false; }
+  };
+}
+function offerWA(user, text, taskId) {
+  if (!user?.phone) return;
+  openSheet(`<h2>Tell ${esc(user.name)} on WhatsApp?</h2><p class="mute sm" style="margin:6px 0 14px">They also see it in their Ziqrax alerts.</p>
+    <a class="btn wa full" target="_blank" rel="noopener" href="${wa(user.phone, text + '\nOpen: ' + location.origin + '/app#/task/' + taskId)}" onclick="closeSheet()">Send WhatsApp message</a>
+    <button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">No, thanks</button>`);
+}
+async function pgTask(id) {
+  const { task: t, events, tenders } = await api('/api/tasks/' + id);
+  const me = ME.user.id, isH = t.holder?.id === me, boss = ['admin', 'dean', 'gm'].includes(ME.user.role) || t.creator?.id === me;
+  const st = t.status, over = t.due_date && t.due_date < today() && !['completed', 'cancelled'].includes(st);
+  let banner = '', acts = [];
+  if (st === 'correction' && isH) { const last = [...events].reverse().find(e => e.action === 'correction'); banner = `<div class="banner red">Correction needed – remarks from ${esc(last?.who)}:<div style="font-weight:500;margin-top:4px;white-space:pre-wrap">${esc(last?.remarks)}</div></div>`; }
+  if (st === 'under_review' && isH) banner = `<div class="banner amber">This work is waiting for your approval. Check the documents below, then approve or send back with remarks.</div>`;
+  if (st === 'assigned' && isH) banner = `<div class="banner blue">This task is with you. Tap <b>Start work</b> when you begin.</div>`;
+  if (st === 'completed') banner = `<div class="banner green">✓ Completed ${t.done_at ? 'on ' + d8(t.done_at) : ''}</div>`;
+  if (isH && ['assigned', 'correction'].includes(st)) acts.push(['accept', 'Start work', 'btn']);
+  if (isH && ['assigned', 'in_progress', 'correction'].includes(st)) acts.push(['submit', 'Submit as done', 'btn ok']);
+  if (st === 'under_review' && (isH || ['admin', 'dean', 'gm'].includes(ME.user.role))) acts.push(['approve', 'Approve ✓', 'btn ok'], ['correction', 'Send back for correction', 'btn no']);
+  if ((isH || boss) && !['completed', 'cancelled'].includes(st)) acts.push(['forward', 'Forward to someone', 'btn gh']);
+  acts.push(['comment', 'Add note / document', 'btn gh']);
+  if (boss && !['completed', 'cancelled'].includes(st)) acts.push(['reassign', 'Reassign', 'btn gh sm'], ['cancel', 'Cancel task', 'btn no sm']);
+  if (boss && ['completed', 'cancelled'].includes(st)) acts.push(['reopen', 'Reopen', 'btn gh']);
+  V().innerHTML = topBar('Task #' + t.id, '#/tasks') + `<div class="wrap">
+    ${banner}
+    <div class="card"><div class="row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px"><span class="chip ${st}">${ME.statuses[st]}</span>${t.priority !== 'normal' ? `<span class="chip ${t.priority}">${t.priority}</span>` : ''}${over ? '<span class="chip urgent">overdue</span>' : ''}</div>
+      <h1 style="margin-bottom:10px">${esc(t.title)}</h1>
+      <dl class="kv"><dt>${st === 'completed' ? 'Done by' : 'Now with'}</dt><dd><b>${esc(t.holder?.name || '—')}</b></dd><dt>Given by</dt><dd>${esc(t.creator?.name)}</dd><dt>Approver</dt><dd>${esc(t.reviewer?.name || t.creator?.name)}</dd>
+      ${t.dept ? `<dt>Department</dt><dd>${esc(t.dept.name)}${t.dept.floor ? ' · ' + esc(t.dept.floor) : ''}</dd>` : ''}${t.due_date ? `<dt>Due</dt><dd>${d8(t.due_date)}</dd>` : ''}<dt>Created</dt><dd>${d8(t.created_at)}</dd></dl>
+      ${t.description ? `<div class="rm" style="margin-top:12px">${esc(t.description)}</div>` : ''}
+    </div>
+    <div class="btns noprint" style="margin-bottom:12px">${acts.map(([a, l, c]) => `<button class="${c}" data-a="${a}">${l}</button>`).join('')}
+      ${ME.can.tender && st === 'completed' ? `<a class="btn am" href="#/new-tender/${t.id}">Invite tenders for this</a>` : ''}
+      <button class="btn gh sm" onclick="window.print()">Print</button></div>
+    ${tenders.length ? `<div class="card tight"><h3>Tenders from this task</h3>${tenders.map(x => `<a class="item" style="display:flex;padding:8px 0" href="#/tender/${x.id}">${esc(x.title)} <span class="chip ${x.status} right">${x.status}</span></a>`).join('')}</div>` : ''}
+    <div class="card"><h2 style="margin-bottom:14px">History & documents</h2><div class="tl">${events.map(e => `<div class="ev ${e.action}">
+      <div class="sm"><b>${esc(e.who)}</b> ${ACT[e.action] || e.action} ${e.to ? '<b>' + esc(e.to) + '</b>' : ''}</div>
+      <div class="xs mute">${esc(e.who_des || '')} · ${ago(e.created_at)}</div>
+      ${e.remarks && e.action !== 'created' ? `<div class="rm">${esc(e.remarks)}</div>` : ''}${e.files.map(fileRow).join('')}</div>`).join('')}</div></div>
+  </div>`;
+  $$('[data-a]').forEach(b => b.onclick = () => actionSheet(t, b.dataset.a, b.textContent));
+}
+function actionSheet(t, a, label) {
+  const needTo = a === 'forward' || a === 'reassign', needRm = a === 'correction';
+  const hint = { submit: 'Write what you did and attach the final documents.', correction: 'Write clearly what must be corrected. The task goes back to the person who submitted it.', approve: 'Optional remarks. The task is marked completed.', forward: 'The task and all its documents go to this person. Add instructions.', accept: 'Optional note.', comment: 'Add a note or upload documents. The task stays where it is.', reassign: 'Give this task to someone else.', cancel: 'Why is it cancelled?', reopen: 'Why is it reopened?' }[a] || '';
+  openSheet(`<h2>${esc(label)}</h2><p class="mute sm" style="margin-top:4px">${hint}</p>
+    ${needTo ? `<label>Send to *</label><select id="a-to">${peopleOptions(null, [t.holder?.id])}</select>` : ''}
+    <label>Remarks${needRm ? ' *' : ''}</label><textarea id="a-rm" placeholder="${needRm ? 'e.g. Increase scrub area, shift CSSD door…' : 'Write here…'}"></textarea>
+    ${a === 'cancel' ? '' : attachBox('a-att')}
+    <div class="err" id="a-err"></div>
+    <button class="btn full ${a === 'correction' || a === 'cancel' ? 'no' : a === 'approve' || a === 'submit' ? 'ok' : ''}" id="a-go">${esc(label)}</button>
+    <button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">Close</button>`);
+  const att = a === 'cancel' ? { ids: () => [], busy: () => false } : wireAttach('a-att');
+  $('#a-go').onclick = async () => {
+    if (att.busy()) return $('#a-err').textContent = 'Please wait – files are still uploading';
+    $('#a-go').disabled = true;
+    try {
+      const to = needTo ? +$('#a-to').value : null;
+      await api(`/api/tasks/${t.id}/action`, { action: a, to, remarks: $('#a-rm').value, files: att.ids() });
+      closeSheet(); toast('Done ✓'); await pgTask(t.id);
+      const target = to ? userById(to) : a === 'submit' ? userById(t.reviewer?.id || t.creator?.id) : a === 'correction' || a === 'approve' ? null : null;
+      if (target && target.id !== ME.user.id) offerWA(target, `${ME.user.name} ${a === 'submit' ? 'submitted for your approval' : 'sent you a task'}: ${t.title}`, t.id);
+    } catch (e) { $('#a-err').textContent = e.message; $('#a-go').disabled = false; }
+  };
+}
+
+// ---------- tenders
+async function pgTenders() {
+  const { tenders } = await api('/api/tenders');
+  V().innerHTML = topBar('Tenders & quotes') + `<div class="wrap">
+    <p class="mute sm" style="margin-bottom:10px">Invite companies for each department, collect their quotes, compare, approve the best – a purchase order is made automatically.</p>
+    <div class="card tight">${tenders.length ? '<div class="list">' + tenders.map(t => `<a class="item" href="#/tender/${t.id}"><div style="flex:1;min-width:0"><div class="ttl">${esc(t.title)}</div>
+      <div class="meta"><span class="chip ${t.status}">${t.status}</span><span>🏥 ${esc(t.dept_name || '')}</span><span>✉ ${t.ninvites} invited</span><span>📄 ${t.nquotes} quotes</span>${t.lowest ? `<span>Lowest ${inr(t.lowest)}</span>` : ''}${t.last_date ? `<span>Last date ${d8(t.last_date)}</span>` : ''}</div></div></a>`).join('') + '</div>' : '<div class="empty">No tenders yet.</div>'}</div>
+  </div>${ME.can.tender ? `<a class="btn fab" href="#/new-tender">${I.plus} Tender</a>` : ''}`;
+}
+async function pgNewTender(taskId) {
+  await lookups(true);
+  let task = null; if (taskId) { try { task = (await api('/api/tasks/' + taskId)).task; } catch {} }
+  if (!LK.depts.length) { V().innerHTML = topBar('New tender', '#/tenders') + `<div class="wrap"><div class="banner amber">First add your departments in <a href="#/setup">Projects & departments</a>.</div></div>`; return; }
+  V().innerHTML = topBar('New tender', '#/tenders') + `<div class="wrap"><div class="card">
+    ${task ? `<div class="banner blue">From task: <b>${esc(task.title)}</b><label style="display:flex;gap:8px;align-items:center;margin:8px 0 0"><input type="checkbox" id="n-copy" checked style="width:auto"> Attach all its documents (approved design)</label></div>` : ''}
+    <label>Tender title *</label><input id="n-title" value="${esc(task ? task.title.replace(/^(design|prepare)\s+/i, '') : '')}" placeholder="e.g. Modular OT – 8 theatres">
+    <label>Department *</label><select id="n-dept">${deptOptions(task?.dept?.id)}</select>
+    <label>Scope of work / specifications</label><textarea id="n-scope" style="min-height:120px" placeholder="Items, quantities, specifications, warranty, installation…"></textarea>
+    <label>Last date for quotes</label><input id="n-last" type="date" min="${today()}">
+    <label>Tender documents (design, BOQ, drawings)</label>${attachBox('n-att')}
+    <div class="err" id="n-err"></div><button class="btn full" id="n-go">Create tender</button></div></div>`;
+  const att = wireAttach('n-att');
+  $('#n-go').onclick = async () => {
+    if (att.busy()) return $('#n-err').textContent = 'Please wait – files are still uploading';
+    $('#n-go').disabled = true;
+    try { const r = await api('/api/tenders', { title: $('#n-title').value, dept_id: +$('#n-dept').value, scope: $('#n-scope').value, last_date: $('#n-last').value, files: att.ids(), task_id: task?.id, copy_task_files: !!$('#n-copy')?.checked });
+      toast('Tender created – now invite companies'); location.hash = '#/tender/' + r.id; }
+    catch (e) { $('#n-err').textContent = e.message; $('#n-go').disabled = false; }
+  };
+}
+async function pgTender(id) {
+  await lookups(true);
+  const { tender: t } = await api('/api/tenders/' + id);
+  const l1 = t.quotes[0], open = t.status === 'open';
+  V().innerHTML = topBar('Tender', '#/tenders') + `<div class="wrap">
+    <div class="card"><div class="row" style="gap:6px;margin-bottom:8px"><span class="chip ${t.status}">${t.status}</span>${t.last_date ? `<span class="chip">Last date ${d8(t.last_date)}</span>` : ''}</div>
+      <h1>${esc(t.title)}</h1><p class="mute sm" style="margin:4px 0 10px">🏥 ${esc(t.dept?.name || '')}${t.dept?.floor ? ' · ' + esc(t.dept.floor) : ''} · by ${esc(t.creator)} · ${d8(t.created_at)}${t.task_id ? ` · <a href="#/task/${t.task_id}">from task #${t.task_id}</a>` : ''}</p>
+      ${t.scope ? `<div class="rm">${esc(t.scope)}</div>` : ''}
+      <h3 style="margin-top:12px">Tender documents</h3>${t.files.map(fileRow).join('') || '<p class="mute sm">No documents.</p>'}
+      ${ME.can.tender && open ? `<div style="margin-top:8px">${attachBox('td-att')}<button class="btn gh sm" style="margin-top:6px" id="td-save">Save documents</button></div>` : ''}
+    </div>
+    ${t.po ? `<a class="banner green" style="display:block" href="#/po/${t.po.id}">✓ Approved: <b>${esc(t.po.company.name)}</b> – ${inr(t.po.total)} · Purchase order <b>${esc(t.po.po_no)}</b> →</a>` : ''}
+    <div class="card"><div class="row"><h2>Quotes (${t.quotes.length})</h2>${ME.can.tender && open ? `<button class="btn gh sm right" id="addQ">${I.plus} Add quote</button>` : ''}</div>
+      ${t.quotes.length ? t.quotes.map((x, i) => `<div class="q ${x.status === 'approved' ? 'win' : i === 0 && !t.po ? 'l1' : ''}">
+        <div class="row"><b>${esc(x.company)}</b>${i === 0 ? '<span class="chip completed right">L1 · lowest</span>' : `<span class="chip right">L${i + 1}</span>`}</div>
+        <div class="row" style="margin-top:6px;align-items:baseline"><span class="amt">${inr(x.total)}</span><span class="mute sm">= ${inr(x.amount)} + ${x.gst_pct}% GST</span></div>
+        ${i > 0 && l1 ? `<div class="xs" style="color:var(--red)">${inr(x.total - l1.total)} more than L1</div>` : ''}
+        <div class="meta xs mute" style="margin-top:4px">${x.validity ? 'Valid: ' + esc(x.validity) + ' · ' : ''}${x.delivery ? 'Delivery: ' + esc(x.delivery) + ' · ' : ''}${esc(x.source || '')} · ${d8(x.created_at)}</div>
+        ${x.remarks ? `<div class="sm" style="margin-top:4px">${esc(x.remarks)}</div>` : ''}${x.files.map(fileRow).join('')}
+        ${x.status === 'approved' ? '<div class="chip awarded" style="margin-top:8px">✓ Approved</div>' : ''}
+        ${ME.can.approveQuote && !t.po ? `<button class="btn ok sm" style="margin-top:8px" data-award="${x.id}" data-n="${esc(x.company)}" data-t="${x.total}">Approve this quote → make PO</button>` : ''}
+      </div>`).join('') : '<p class="mute sm" style="margin-top:6px">No quotes yet. Invite companies below – they can send their quote from their phone.</p>'}
+      ${t.quotes.length > 1 ? `<details style="margin-top:10px"><summary class="sm b" style="cursor:pointer">Comparison table</summary><table class="cmp" style="margin-top:8px"><tr><th>Rank</th><th>Company</th><th>Amount</th><th>GST</th><th>Total</th></tr>${t.quotes.map((x, i) => `<tr><td>L${i + 1}</td><td>${esc(x.company)}</td><td>${inr(x.amount)}</td><td>${x.gst_pct}%</td><td><b>${inr(x.total)}</b></td></tr>`).join('')}</table></details>` : ''}
+    </div>
+    <div class="card"><div class="row"><h2>Invited companies (${t.invites.length})</h2>${ME.can.tender && open ? `<button class="btn gh sm right" id="inv">${I.plus} Invite</button>` : ''}</div>
+      ${t.invites.length ? '<div class="list">' + t.invites.map(i => `<div class="item" style="cursor:default"><div style="flex:1;min-width:0"><div class="ttl">${esc(i.name)}</div><div class="meta"><span>${i.quoted ? '✓ Quote received' : i.viewed_at ? '👁 Opened the link' : 'Not opened yet'}</span></div></div>
+        ${open ? `<a class="btn wa sm" target="_blank" rel="noopener" href="${wa(i.phone, inviteText(t, i))}">WhatsApp</a><button class="btn gh sm" data-copy="${location.origin}/q/${i.token}">Copy link</button>` : ''}</div>`).join('') + '</div>' : '<p class="mute sm" style="margin-top:6px">No companies invited yet.</p>'}
+    </div>
+    ${ME.can.tender && t.status !== 'awarded' ? `<button class="btn gh sm" id="tst">${open ? 'Close tender (stop quotes)' : 'Re-open tender'}</button>` : ''}
+  </div>`;
+  if ($('#td-save')) { const att = wireAttach('td-att'); $('#td-save').onclick = async () => { if (att.busy()) return toast('Files still uploading'); if (!att.ids().length) return toast('Choose files first'); await api(`/api/tenders/${t.id}/files`, { files: att.ids() }); toast('Saved'); pgTender(t.id); }; }
+  $$('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); toast('Link copied'); } catch { prompt('Copy this link', b.dataset.copy); } });
+  $$('[data-award]').forEach(b => b.onclick = () => openSheet(`<h2>Approve this quote?</h2><p style="margin:8px 0"><b>${esc(b.dataset.n)}</b> – ${inr(+b.dataset.t)}</p><p class="mute sm">A purchase order will be created and Accounts will be told. Other quotes are marked "not selected".</p><label>Remarks (optional)</label><textarea id="aw-rm"></textarea><div class="err" id="aw-err"></div><button class="btn ok full" id="aw-go">Approve & create PO</button><button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">Cancel</button>`, () => {
+    $('#aw-go').onclick = async () => { $('#aw-go').disabled = true; try { const r = await api(`/api/tenders/${t.id}/award`, { quote_id: +b.dataset.award, remarks: $('#aw-rm').value }); toast('PO created'); location.hash = '#/po/' + r.po_id; } catch (e) { $('#aw-err').textContent = e.message; $('#aw-go').disabled = false; } };
+  }));
+  $('#addQ') && ($('#addQ').onclick = () => quoteSheet(t));
+  $('#inv') && ($('#inv').onclick = () => inviteSheet(t));
+  $('#tst') && ($('#tst').onclick = async () => { await api(`/api/tenders/${t.id}/status`, { status: open ? 'closed' : 'open' }); pgTender(t.id); });
+}
+const inviteText = (t, i) => `Dear ${i.name},\n\nYou are invited to quote for: *${t.title}*${t.dept ? ' (' + t.dept.name + ')' : ''}.${t.last_date ? '\nLast date: ' + d8(t.last_date) + '.' : ''}\n\nSee the documents and send your quote here:\n${location.origin}/q/${i.token}\n\n– ${ME.org.name}`;
+function companyForm(prefix) { return `<label>Company name *</label><input id="${prefix}-name"><div class="two"><div><label>Contact person</label><input id="${prefix}-contact"></div><div><label>Mobile (WhatsApp)</label><input id="${prefix}-phone" inputmode="numeric" maxlength="13"></div></div><div class="two"><div><label>Email</label><input id="${prefix}-email"></div><div><label>GST no.</label><input id="${prefix}-gst"></div></div>`; }
+async function saveCompany(prefix) { return (await api('/api/companies', { name: $(`#${prefix}-name`).value, contact: $(`#${prefix}-contact`).value, phone: $(`#${prefix}-phone`).value, email: $(`#${prefix}-email`).value, gst: $(`#${prefix}-gst`).value })).id; }
+function inviteSheet(t) {
+  const invited = new Set(t.invites.map(i => i.company_id));
+  const list = LK.companies.filter(c => !invited.has(c.id));
+  openSheet(`<h2>Invite companies</h2><p class="mute sm">Each company gets its own link to see the documents and send a quote from their phone.</p>
+    ${list.length ? `<div style="margin:10px 0">${list.map(c => `<label style="display:flex;gap:10px;align-items:center;font-weight:500;margin:6px 0"><input type="checkbox" value="${c.id}" style="width:auto"> ${esc(c.name)} <span class="mute xs">${esc(c.phone || '')}</span></label>`).join('')}</div>` : '<p class="mute sm" style="margin:10px 0">No other companies saved yet – add one below.</p>'}
+    <details ${list.length ? '' : 'open'}><summary class="b sm" style="cursor:pointer">+ Add a new company</summary>${companyForm('c')}</details>
+    <div class="err" id="i-err"></div><button class="btn full" id="i-go">Invite</button><button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">Close</button>`, () => {
+    $('#i-go').onclick = async () => {
+      $('#i-go').disabled = true;
+      try { const ids = $$('#sheetIn input[type=checkbox]:checked').map(x => +x.value); if ($('#c-name').value.trim()) ids.push(await saveCompany('c'));
+        if (!ids.length) throw new Error('Tick at least one company or add a new one');
+        await api(`/api/tenders/${t.id}/invite`, { company_ids: ids }); toast('Invited – now send them the link on WhatsApp'); await pgTender(t.id); }
+      catch (e) { $('#i-err').textContent = e.message; $('#i-go').disabled = false; }
+    };
+  });
+}
+function quoteSheet(t) {
+  openSheet(`<h2>Add a quote received</h2><p class="mute sm">For quotes that came by email, post or hand.</p>
+    <label>Company *</label><select id="q-co"><option value="">— choose —</option>${LK.companies.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('')}<option value="new">+ New company…</option></select>
+    <div id="q-new" hidden>${companyForm('qc')}</div>
+    <div class="two"><div><label>Amount without GST (₹) *</label><input id="q-amt" inputmode="decimal"></div><div><label>GST %</label><input id="q-gst" inputmode="decimal" value="18"></div></div>
+    <div class="two"><div><label>Valid for</label><input id="q-val" placeholder="e.g. 60 days"></div><div><label>Delivery</label><input id="q-del" placeholder="e.g. 8 weeks"></div></div>
+    <label>Remarks</label><textarea id="q-rm" style="min-height:60px"></textarea>
+    <label>Quote document</label>${attachBox('q-att')}
+    <div class="err" id="q-err"></div><button class="btn full" id="q-go">Save quote</button><button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">Close</button>`, () => {
+    const att = wireAttach('q-att'); $('#q-co').onchange = e => $('#q-new').hidden = e.target.value !== 'new';
+    $('#q-go').onclick = async () => {
+      if (att.busy()) return $('#q-err').textContent = 'Please wait – files are still uploading';
+      $('#q-go').disabled = true;
+      try { let co = $('#q-co').value; if (co === 'new') co = await saveCompany('qc'); await lookups(true);
+        await api(`/api/tenders/${t.id}/quote`, { company_id: +co, amount: $('#q-amt').value, gst_pct: $('#q-gst').value, validity: $('#q-val').value, delivery: $('#q-del').value, remarks: $('#q-rm').value, files: att.ids() });
+        toast('Quote saved'); pgTender(t.id); }
+      catch (e) { $('#q-err').textContent = e.message; $('#q-go').disabled = false; }
+    };
+  });
+}
+
+// ---------- purchase orders
+async function pgPos() {
+  const { pos } = await api('/api/pos');
+  V().innerHTML = topBar('Orders & payments') + `<div class="wrap"><div class="card tight">${pos.length ? '<div class="list">' + pos.map(p => `<a class="item" href="#/po/${p.id}"><div style="flex:1;min-width:0"><div class="ttl">${esc(p.po_no)} · ${esc(p.company.name)}</div>
+    <div class="meta"><span class="chip ${p.status}">${p.status}</span><span>${esc(p.tender?.title || '')}</span><span>Total ${inr(p.total)}</span><span>Paid ${inr(p.paid)}</span>${p.balance > 0 && p.status !== 'cancelled' ? `<span style="color:var(--red);font-weight:700">Due ${inr(p.balance)}</span>` : ''}</div>
+    <div class="bar" style="margin-top:6px"><i style="width:${p.total ? Math.round(p.paid / p.total * 100) : 0}%"></i></div></div></a>`).join('') + '</div>' : '<div class="empty">No purchase orders yet. They are created when a quote is approved.</div>'}</div></div>`;
+}
+async function pgPo(id) {
+  const { po: p, org } = await api('/api/pos/' + id);
+  const dept = p.tender && LK.depts.find(d => d.id === p.tender.dept_id);
+  V().innerHTML = topBar(p.po_no, '#/pos', `<button class="btn gh sm" onclick="window.print()">Print PO</button>`) + `<div class="wrap">
+    <div class="card"><div class="row"><div><div class="xs mute b">PURCHASE ORDER</div><h1>${esc(p.po_no)}</h1><div class="sm mute">${esc(org)} · ${d8(p.issued_at)}</div></div><span class="chip ${p.status} right">${p.status}</span></div>
+      <dl class="kv" style="margin-top:12px"><dt>Company</dt><dd><b>${esc(p.company.name)}</b>${p.company.gst ? '<br><span class="xs mute">GST ' + esc(p.company.gst) + '</span>' : ''}</dd>
+      <dt>For</dt><dd><a href="#/tender/${p.tender_id}">${esc(p.tender?.title || '')}</a>${dept ? '<br><span class="xs mute">' + esc(dept.name) + '</span>' : ''}</dd>
+      <dt>Amount</dt><dd>${inr(p.amount)} + ${p.gst_pct}% GST</dd><dt>Total</dt><dd class="amt">${inr(p.total)}</dd>
+      <dt>Paid</dt><dd style="color:var(--green);font-weight:700">${inr(p.paid)}</dd><dt>Balance</dt><dd style="color:${p.balance > 0 ? 'var(--red)' : 'var(--green)'};font-weight:700">${inr(p.balance)}</dd>
+      <dt>Work done</dt><dd><div class="row"><div class="bar" style="flex:1"><i style="width:${p.progress}%;background:var(--p)"></i></div><b>${p.progress}%</b></div></dd></dl>
+      ${p.remarks ? `<div class="rm" style="margin-top:10px">${esc(p.remarks)}</div>` : ''}
+    </div>
+    <div class="btns noprint" style="margin-bottom:12px">${ME.can.pay && p.balance > 0 && p.status !== 'cancelled' ? '<button class="btn ok" id="pay">Record a payment</button>' : ''}<button class="btn gh" id="prog">Update work progress / photos</button>
+      ${p.company.phone ? `<a class="btn wa" target="_blank" rel="noopener" href="${wa(p.company.phone, `Dear ${p.company.name}, purchase order ${p.po_no} for "${p.tender?.title}" – total ${inr(p.total)} (incl. GST) – has been issued by ${org}.`)}">WhatsApp company</a>` : ''}
+      ${ME.can.approveQuote && !p.payments.length && p.status !== 'cancelled' ? '<button class="btn no sm" id="pcan">Cancel PO</button>' : ''}</div>
+    <div class="card"><h2>Payments</h2>${p.payments.length ? '<div class="list">' + p.payments.map(x => `<div class="item" style="cursor:default"><div style="flex:1"><div class="ttl">${inr(x.amount)} <span class="chip">${x.kind}</span></div><div class="meta">${d8(x.paid_on)}${x.ref ? ' · Ref ' + esc(x.ref) : ''} · by ${esc(x.by_name || '')}</div>${x.remarks ? `<div class="sm">${esc(x.remarks)}</div>` : ''}</div></div>`).join('') + '</div>' : '<p class="mute sm" style="margin-top:6px">No payments yet.</p>'}</div>
+    <div class="card"><h2>Documents & site photos</h2>${p.files.map(fileRow).join('') || '<p class="mute sm" style="margin-top:6px">None yet.</p>'}</div>
+  </div>`;
+  $('#pay') && ($('#pay').onclick = () => openSheet(`<h2>Record a payment</h2><p class="mute sm">Balance: <b>${inr(p.balance)}</b></p>
+    <div class="two"><div><label>Type</label><select id="p-kind"><option value="advance">Advance</option><option value="part" selected>Part payment</option><option value="final">Final payment</option></select></div><div><label>Amount (₹) *</label><input id="p-amt" inputmode="decimal"></div></div>
+    <div class="two"><div><label>Paid on</label><input id="p-on" type="date" value="${today()}"></div><div><label>UTR / cheque no.</label><input id="p-ref"></div></div>
+    <label>Remarks</label><input id="p-rm"><label>Receipt / invoice</label>${attachBox('p-att')}
+    <div class="err" id="p-err"></div><button class="btn ok full" id="p-go">Save payment</button><button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">Close</button>`, () => {
+    const att = wireAttach('p-att');
+    $('#p-go').onclick = async () => { if (att.busy()) return $('#p-err').textContent = 'Files still uploading'; $('#p-go').disabled = true;
+      try { await api(`/api/pos/${p.id}/pay`, { kind: $('#p-kind').value, amount: $('#p-amt').value, paid_on: $('#p-on').value, ref: $('#p-ref').value, remarks: $('#p-rm').value, files: att.ids() }); toast('Payment saved'); pgPo(p.id); }
+      catch (e) { $('#p-err').textContent = e.message; $('#p-go').disabled = false; } };
+  }));
+  $('#prog').onclick = () => openSheet(`<h2>Work progress</h2><label>Work completed: <b id="pv">${p.progress}%</b></label><input type="range" id="p-pr" min="0" max="100" step="5" value="${p.progress}" style="padding:0">
+    <label>Site photos / documents</label>${attachBox('pr-att')}<div class="err" id="pr-err"></div><button class="btn full" id="pr-go">Save</button><button class="btn gh full" style="margin-top:8px" onclick="closeSheet()">Close</button>`, () => {
+    const att = wireAttach('pr-att'); $('#p-pr').oninput = e => $('#pv').textContent = e.target.value + '%';
+    $('#pr-go').onclick = async () => { if (att.busy()) return $('#pr-err').textContent = 'Files still uploading'; try { await api(`/api/pos/${p.id}/progress`, { progress: $('#p-pr').value, files: att.ids() }); toast('Saved'); pgPo(p.id); } catch (e) { $('#pr-err').textContent = e.message; } };
+  });
+  $('#pcan') && ($('#pcan').onclick = async () => { if (!confirm('Cancel this purchase order? The tender opens again.')) return; try { await api(`/api/pos/${p.id}/cancel`, {}); toast('PO cancelled'); location.hash = '#/tender/' + p.tender_id; } catch (e) { toast(e.message); } });
+}
+
+// ---------- people
+async function pgPeople() {
+  await lookups(true); const { users, limit, plan } = await api('/api/users'); const admin = ME.user.role === 'admin';
+  V().innerHTML = topBar('People', '#/more') + `<div class="wrap">
+    ${admin ? `<p class="mute sm" style="margin-bottom:10px">${users.filter(u => u.active).length} of ${limit > 9999 ? 'unlimited' : limit} users · ${plan} plan</p>` : ''}
+    <div class="card tight"><div class="list">${users.map(u => `<div class="item" style="cursor:default;${u.active ? '' : 'opacity:.5'}">${av(u.name)}<div style="flex:1;min-width:0"><div class="ttl">${esc(u.name)}</div><div class="meta"><span>${esc(u.designation || u.role_name)}</span><span>${esc(u.role_name)}</span><span>${esc(u.phone)}</span>${u.dept_id ? `<span>🏥 ${esc(LK.depts.find(d => d.id === u.dept_id)?.name || '')}</span>` : ''}${u.active ? '' : '<span>inactive</span>'}</div></div>
+      ${admin ? `<button class="btn gh sm" data-edit="${u.id}">Edit</button>` : `<a class="btn wa sm" target="_blank" rel="noopener" href="${wa(u.phone, '')}">WA</a>`}</div>`).join('')}</div></div>
+  </div>${admin ? `<button class="btn fab" id="addU">${I.plus} Person</button>` : ''}`;
+  if (!admin) return;
+  $('#addU').onclick = () => userSheet();
+  $$('[data-edit]').forEach(b => b.onclick = () => userSheet(users.find(u => u.id === +b.dataset.edit)));
+}
+function userSheet(u) {
+  const roles = Object.entries(ME.roles).map(([k, v]) => `<option value="${k}" ${u?.role === k ? 'selected' : ''}>${v}</option>`).join('');
+  openSheet(`<h2>${u ? 'Edit ' + esc(u.name) : 'Add a person'}</h2>
+    <label>Full name *</label><input id="u-name" value="${esc(u?.name || '')}">
+    ${u ? '' : '<label>Mobile number * (used to log in)</label><input id="u-phone" inputmode="numeric" maxlength="13">'}
+    <div class="two"><div><label>Role (what they can do)</label><select id="u-role">${roles}</select></div><div><label>Designation</label><input id="u-des" value="${esc(u?.designation || '')}" placeholder="e.g. Site Engineer"></div></div>
+    <label>Department</label><select id="u-dept">${deptOptions(u?.dept_id).replace('— department —', '— none —')}</select>
+    <p class="xs mute" style="margin-top:8px"><b>Admin</b>: everything + people. <b>Dean / GM</b>: see all, assign, approve quotes. <b>Department Head</b>: assign tasks & tenders for the department. <b>Staff</b>: work on tasks given to them. <b>Accounts</b>: payments.</p>
+    <div class="err" id="u-err"></div><button class="btn full" id="u-go">${u ? 'Save' : 'Add & get login'}</button>
+    ${u ? `<div class="btns" style="margin-top:10px"><button class="btn gh sm" id="u-reset">Reset password</button>${u.id !== ME.user.id ? `<button class="btn ${u.active ? 'no' : 'gh'} sm" id="u-act">${u.active ? 'Deactivate' : 'Activate'}</button>` : ''}</div>` : ''}
+    <div id="u-out"></div>`, () => {
+    const out = (name, phone, pw) => { $('#u-out').innerHTML = `<div class="banner green" style="margin-top:12px">Login for ${esc(name)}:<br>Mobile: <b>${esc(phone)}</b><br>Password: <b>${esc(pw)}</b><br><span class="xs">Shown only once – send it now.</span></div>
+      <a class="btn wa full" target="_blank" rel="noopener" href="${wa(phone, `Hello ${name}, your Ziqrax login for ${ME.org.name}:\n${location.origin}/app\nMobile: ${phone}\nPassword: ${pw}\nPlease change the password after logging in.`)}">Send login on WhatsApp</a>`; };
+    $('#u-go').onclick = async () => {
+      try { if (u) { await api('/api/users/' + u.id, { name: $('#u-name').value, role: $('#u-role').value, designation: $('#u-des').value, dept_id: +$('#u-dept').value || null, email: u.email }); toast('Saved'); closeSheet(); pgPeople(); }
+        else { const ph = $('#u-phone').value.replace(/\D/g, '').slice(-10); const r = await api('/api/users', { name: $('#u-name').value, phone: ph, role: $('#u-role').value, designation: $('#u-des').value, dept_id: +$('#u-dept').value || null }); $('#u-go').hidden = true; out($('#u-name').value, ph, r.password); lookups(true); pgPeopleSilent(); } }
+      catch (e) { $('#u-err').textContent = e.message; }
+    };
+    $('#u-reset') && ($('#u-reset').onclick = async () => { const r = await api('/api/users/' + u.id, { reset_password: true }); out(u.name, u.phone, r.password); });
+    $('#u-act') && ($('#u-act').onclick = async () => { try { await api('/api/users/' + u.id, { active: !u.active }); toast('Saved'); closeSheet(); pgPeople(); } catch (e) { $('#u-err').textContent = e.message; } });
+  });
+}
+async function pgPeopleSilent() { const keep = $('#sheet').classList.contains('on'); const html = $('#sheetIn').innerHTML; await pgPeople(); if (keep) { $('#sheetIn').innerHTML = html; $('#sheet').classList.add('on'); } }
+
+// ---------- setup: projects, departments, companies
+async function pgSetup() {
+  await lookups(true); const can = ['admin', 'dean', 'gm'].includes(ME.user.role);
+  V().innerHTML = topBar('Projects & departments', '#/more') + `<div class="wrap">
+    ${LK.projects.map(pr => `<div class="card"><div class="row"><div><h2>${esc(pr.name)}</h2><div class="sm mute">${esc(pr.location || '')} · ${pr.status}</div></div>${can ? `<button class="btn gh sm right" data-pe="${pr.id}">Edit</button>` : ''}</div>
+      <div class="list" style="margin-top:8px">${LK.depts.filter(d => d.project_id === pr.id).map(d => `<div class="item" style="cursor:default"><div style="flex:1"><div class="ttl">${esc(d.name)}</div><div class="meta">${[d.block, d.floor].filter(Boolean).map(esc).join(' · ')}${d.head_id ? ' · Head: ' + esc(userById(d.head_id)?.name || '') : ''}</div></div>${can ? `<button class="btn gh sm" data-de="${d.id}">Edit</button>` : ''}</div>`).join('') || '<p class="mute sm">No departments yet.</p>'}</div>
+      ${can ? `<button class="btn sm" style="margin-top:10px" data-da="${pr.id}">${I.plus} Department</button>` : ''}</div>`).join('') || '<div class="empty">No projects yet.</div>'}
+    ${can ? `<button class="btn gh" id="padd">${I.plus} Project</button>` : ''}
+    <div class="card" style="margin-top:14px"><div class="row"><h2>Companies / vendors</h2>${ME.can.tender || ME.can.pay ? `<button class="btn gh sm right" id="cadd">${I.plus} Company</button>` : ''}</div>
+      <div class="list">${LK.companies.map(c => `<div class="item" style="cursor:default"><div style="flex:1"><div class="ttl">${esc(c.name)}</div><div class="meta">${[c.contact, c.phone, c.gst].filter(Boolean).map(esc).join(' · ')}</div></div>${c.phone ? `<a class="btn wa sm" target="_blank" rel="noopener" href="${wa(c.phone, '')}">WA</a>` : ''}</div>`).join('') || '<p class="mute sm">None yet.</p>'}</div></div>
+  </div>`;
+  const projSheet = pr => openSheet(`<h2>${pr ? 'Edit project' : 'New project'}</h2><label>Project name *</label><input id="p-n" value="${esc(pr?.name || '')}" placeholder="e.g. Main Hospital Building"><label>Location</label><input id="p-l" value="${esc(pr?.location || '')}">${pr ? `<label>Status</label><select id="p-s"><option value="active">Active</option><option value="closed" ${pr.status === 'closed' ? 'selected' : ''}>Closed</option></select>` : ''}<div class="err" id="p-e"></div><button class="btn full" id="p-g">Save</button>`, () =>
+    $('#p-g').onclick = async () => { try { await api('/api/projects', { id: pr?.id, name: $('#p-n').value, location: $('#p-l').value, status: $('#p-s')?.value }); toast('Saved'); pgSetup(); } catch (e) { $('#p-e').textContent = e.message; } });
+  const deptSheet = (d, pid) => openSheet(`<h2>${d ? 'Edit department' : 'New department'}</h2><label>Department name *</label><input id="d-n" value="${esc(d?.name || '')}" placeholder="e.g. Operation Theatres, Radiology, Emergency"><div class="two"><div><label>Block</label><input id="d-b" value="${esc(d?.block || '')}"></div><div><label>Floor</label><input id="d-f" value="${esc(d?.floor || '')}" placeholder="e.g. 4th floor"></div></div><label>Department head</label><select id="d-h">${peopleOptions(d?.head_id)}</select><div class="err" id="d-e"></div><button class="btn full" id="d-g">Save</button>`, () =>
+    $('#d-g').onclick = async () => { try { await api('/api/depts', { id: d?.id, project_id: d?.project_id || pid, name: $('#d-n').value, block: $('#d-b').value, floor: $('#d-f').value, head_id: +$('#d-h').value || null }); toast('Saved'); pgSetup(); } catch (e) { $('#d-e').textContent = e.message; } });
+  $('#padd') && ($('#padd').onclick = () => projSheet());
+  $$('[data-pe]').forEach(b => b.onclick = () => projSheet(LK.projects.find(x => x.id === +b.dataset.pe)));
+  $$('[data-da]').forEach(b => b.onclick = () => deptSheet(null, +b.dataset.da));
+  $$('[data-de]').forEach(b => b.onclick = () => deptSheet(LK.depts.find(x => x.id === +b.dataset.de)));
+  $('#cadd') && ($('#cadd').onclick = () => openSheet(`<h2>New company</h2>${companyForm('cc')}<div class="err" id="cc-e"></div><button class="btn full" id="cc-g">Save</button>`, () => $('#cc-g').onclick = async () => { try { await saveCompany('cc'); toast('Saved'); pgSetup(); } catch (e) { $('#cc-e').textContent = e.message; } }));
+}
+
+// ---------- notifications & more
+async function pgNotes() {
+  const { notes } = await api('/api/notes'); await api('/api/notes/read', {}); ME.unread = 0; drawNav();
+  V().innerHTML = topBar('Alerts') + `<div class="wrap"><div class="card tight">${notes.length ? '<div class="list">' + notes.map(n => `<a class="item" href="${esc(n.link || '#/')}" style="${n.read ? '' : 'background:#F5F8FF;margin:0 -14px;padding-left:14px;padding-right:14px'}"><div style="flex:1"><div class="${n.read ? '' : 'b'} sm">${esc(n.text)}</div><div class="meta">${ago(n.created_at)}</div></div></a>`).join('') + '</div>' : '<div class="empty">No alerts yet.</div>'}</div></div>`;
+}
+function pgMore() {
+  const u = ME.user;
+  V().innerHTML = topBar('More') + `<div class="wrap">
+    <div class="card"><div class="row">${av(u.name)}<div><b>${esc(u.name)}</b><div class="sm mute">${esc(u.designation || u.role_name)} · ${esc(u.phone)}</div><div class="xs mute">${esc(ME.org.name)} · ${esc(ME.org.plan)} plan</div></div></div></div>
+    <div class="card tight"><div class="list">
+      <a class="item" href="#/pos">${I.po.replace('<svg', '<svg width="22" height="22"')}<div class="ttl" style="flex:1">Orders & payments</div></a>
+      <a class="item" href="#/people">${I.people.replace('<svg', '<svg width="22" height="22"')}<div class="ttl" style="flex:1">People</div></a>
+      <a class="item" href="#/setup">${I.set.replace('<svg', '<svg width="22" height="22"')}<div class="ttl" style="flex:1">Projects, departments & companies</div></a>
+      <a class="item" href="#" id="pw">🔒<div class="ttl" style="flex:1">Change my password</div></a>
+      ${u.role === 'admin' ? '<a class="item" href="#" id="orgn">🏢<div class="ttl" style="flex:1">Organisation name</div></a>' : ''}
+      <a class="item" href="#" id="inst">📲<div class="ttl" style="flex:1">Install Ziqrax on this phone</div></a>
+      <a class="item" href="#" id="out">↩<div class="ttl" style="flex:1;color:var(--red)">Log out</div></a>
+    </div></div>
+    <div class="card"><h2>How work moves in Ziqrax</h2><ol class="sm" style="padding-left:18px;margin-top:8px;line-height:1.8">
+      <li><b>Assign</b> – Admin / Dean / GM / Department Head gives a task to a person, with documents.</li>
+      <li><b>Start</b> – the person taps "Start work".</li>
+      <li><b>Forward</b> – they can pass it, with all documents and remarks, to anyone who must work on it.</li>
+      <li><b>Submit</b> – when done, it goes to the approver.</li>
+      <li><b>Approve or send back</b> – the approver approves, or writes correction remarks and it goes back.</li>
+      <li><b>Tender</b> – from the approved design, invite companies; they send quotes from their phone.</li>
+      <li><b>Compare & approve</b> – lowest (L1) is shown first; management approves one → purchase order.</li>
+      <li><b>Pay & track</b> – Accounts records advance / part / final payments; site progress and photos are added.</li></ol></div>
+  </div>`;
+  $('#out').onclick = async e => { e.preventDefault(); await api('/api/logout', {}); ME = null; showLogin(); };
+  $('#pw').onclick = e => { e.preventDefault(); openSheet(`<h2>Change password</h2><label>Current password</label><input id="o" type="password"><label>New password (6+ characters)</label><input id="n" type="password"><div class="err" id="pe"></div><button class="btn full" id="pg">Save</button>`, () => $('#pg').onclick = async () => { try { await api('/api/password', { old: $('#o').value, new: $('#n').value }); toast('Password changed'); closeSheet(); } catch (x) { $('#pe').textContent = x.message; } }); };
+  $('#orgn') && ($('#orgn').onclick = e => { e.preventDefault(); openSheet(`<h2>Organisation name</h2><input id="on" value="${esc(ME.org.name)}"><div class="err" id="oe"></div><button class="btn full" style="margin-top:10px" id="og">Save</button>`, () => $('#og').onclick = async () => { try { await api('/api/org', { name: $('#on').value }); ME = await api('/api/me'); drawNav(); toast('Saved'); closeSheet(); pgMore(); } catch (x) { $('#oe').textContent = x.message; } }); });
+  $('#inst').onclick = e => { e.preventDefault(); if (window.zxInstall) { window.zxInstall.prompt(); return; } openSheet(`<h2>Install on your phone</h2><p style="margin-top:8px"><b>Android (Chrome):</b> tap ⋮ menu → <b>Add to Home screen</b> / <b>Install app</b>.</p><p style="margin-top:8px"><b>iPhone / iPad (Safari):</b> tap Share □↑ → <b>Add to Home Screen</b>.</p><p class="mute sm" style="margin-top:8px">Ziqrax then opens like an app from your home screen.</p>`); };
+}
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.zxInstall = e; });
+
+// ---------- login / signup
+$('#toSignup').onclick = e => { e.preventDefault(); $('#loginCard').hidden = true; $('#signupCard').hidden = false; };
+$('#toLogin').onclick = e => { e.preventDefault(); $('#loginCard').hidden = false; $('#signupCard').hidden = true; };
+if (location.search.includes('signup')) { $('#loginCard').hidden = true; $('#signupCard').hidden = false; }
+$('#l-go').onclick = async () => { $('#l-err').textContent = ''; try { await api('/api/login', { phone: $('#l-phone').value, password: $('#l-pw').value }); await boot(); } catch (e) { $('#l-err').textContent = e.message; } };
+$('#l-pw').onkeydown = e => { if (e.key === 'Enter') $('#l-go').click(); };
+$('#s-go').onclick = async () => { $('#s-err').textContent = ''; try { await api('/api/signup', { name: $('#s-name').value, org: $('#s-org').value, phone: $('#s-phone').value, password: $('#s-pw').value }); location.hash = '#/setup'; await boot(); } catch (e) { $('#s-err').textContent = e.message; } };
+boot();
+</script>
+</body>
+</html>

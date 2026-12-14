@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Send your quote – Ziqrax</title><meta name="robots" content="noindex"><meta name="theme-color" content="#1D3FD8">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{font:15px/1.55 Inter,system-ui,sans-serif;background:#F4F6FB;color:#0F172A}
+.top{background:#1D3FD8;color:#fff;padding:18px 18px 46px}.top small{opacity:.8}
+.wrap{max-width:620px;margin:-30px auto 0;padding:0 14px 40px}
+.card{background:#fff;border:1px solid #E2E8F0;border-radius:16px;padding:18px;margin-bottom:12px}
+h1{font-size:21px;line-height:1.3}h2{font-size:16px;margin-bottom:6px}
+.mute{color:#64748B}.sm{font-size:13px}
+.scope{white-space:pre-wrap;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:10px;margin-top:10px;font-size:14px}
+.file{display:flex;gap:9px;align-items:center;padding:10px;border:1px solid #E2E8F0;border-radius:10px;margin-top:6px;color:#1D3FD8;text-decoration:none;font-weight:600;font-size:14px}
+label{display:block;font-size:13px;font-weight:600;color:#334155;margin:12px 0 5px}
+input,textarea{width:100%;border:1px solid #CBD5E1;border-radius:11px;padding:11px 12px;font:16px Inter,sans-serif;outline:none}input:focus,textarea:focus{border-color:#1D3FD8}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:14px;font:700 16px Inter,sans-serif;background:#1D3FD8;color:#fff;cursor:pointer;margin-top:14px}.btn:disabled{opacity:.6}
+.pick{display:block;border:1.5px dashed #94A3B8;border-radius:12px;padding:12px;text-align:center;font-weight:600;color:#334155;cursor:pointer;background:#F8FAFC;margin-top:4px}.pick input{display:none}
+.upl{font-size:13px;background:#F1F5F9;border-radius:9px;padding:7px 10px;margin-top:6px}
+.err{color:#DC2626;font-size:14px;margin-top:8px}.ok{background:#F0FDF4;color:#166534;border-radius:12px;padding:14px;font-weight:600}
+.total{background:#EAF0FF;border-radius:10px;padding:10px;margin-top:10px;font-weight:700}
+</style>
+</head>
+<body>
+<div class="top"><small>Request for quotation</small><div id="org" style="font-weight:800;font-size:19px"></div></div>
+<div class="wrap">
+  <div class="card" id="bad" hidden><p>This link is not valid. Please contact the organisation that sent it.</p></div>
+  <div id="main" hidden>
+    <div class="card"><p class="mute sm">For: <b id="co"></b></p><h1 id="title"></h1><p class="mute sm" id="meta"></p><div class="scope" id="scope" hidden></div>
+      <h2 style="margin-top:14px">Documents</h2><div id="files"></div></div>
+    <div class="card" id="done" hidden><div class="ok" id="doneTxt"></div></div>
+    <div class="card" id="form">
+      <h2>Your quote</h2><p class="mute sm">Fill in and tap Send. You can send a revised quote later from this same link.</p>
+      <div class="two"><div><label>Amount without GST (₹) *</label><input id="amt" inputmode="decimal" placeholder="e.g. 1250000"></div><div><label>GST %</label><input id="gst" inputmode="decimal" value="18"></div></div>
+      <div class="total" id="tot" hidden></div>
+      <div class="two"><div><label>Quote valid for</label><input id="val" placeholder="e.g. 60 days"></div><div><label>Delivery / completion</label><input id="del" placeholder="e.g. 8 weeks"></div></div>
+      <label>Remarks (make, model, warranty, terms)</label><textarea id="rm" rows="3"></textarea>
+      <label>Attach your quotation (PDF / photo)</label><label class="pick">📎 Choose files<input type="file" id="f" multiple></label><div id="ups"></div>
+      <div class="err" id="err"></div><button class="btn" id="go">Send quote</button>
+    </div>
+    <p class="mute sm" style="text-align:center">Sent securely through Ziqrax</p>
+  </div>
+</div>
+<script>
+const T = location.pathname.split('/')[2], $ = id => document.getElementById(id), esc = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const inr = n => '₹' + Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 }), ids = []; let busy = 0;
+fetch('/api/v/' + T).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+  $('main').hidden = false; $('org').textContent = d.org; $('co').textContent = d.company; $('title').textContent = d.tender.title;
+  $('meta').textContent = [d.tender.dept && d.tender.dept.name, d.tender.dept && d.tender.dept.floor, d.tender.last_date && 'Last date: ' + new Date(d.tender.last_date).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })].filter(Boolean).join(' · ');
+  if (d.tender.scope) { $('scope').hidden = false; $('scope').textContent = d.tender.scope; }
+  $('files').innerHTML = d.files.map(f => `<a class="file" href="/api/v/${T}/file/${f.id}">📄 ${esc(f.name)}</a>`).join('') || '<p class="mute sm">No documents attached.</p>';
+  if (d.quote) { $('done').hidden = false; $('doneTxt').innerHTML = `✓ Your quote of ${inr(d.quote.amount)} + ${d.quote.gst_pct}% GST was received. You can send a revised quote below.`; }
+  if (d.tender.status !== 'open') { $('form').innerHTML = '<p class="mute">This tender is closed for new quotes.</p>'; }
+}).catch(() => { $('bad').hidden = false; });
+const calc = () => { const a = +$('amt').value.replace(/[,\s₹]/g, ''), g = +$('gst').value; $('tot').hidden = !(a > 0); $('tot').textContent = `Total with GST: ${inr(a * (1 + (g || 0) / 100))}`; };
+$('amt').oninput = calc; $('gst').oninput = calc;
+$('f').onchange = async e => { for (const f of e.target.files) { const row = document.createElement('div'); row.className = 'upl'; row.textContent = f.name + ' – uploading…'; $('ups').appendChild(row); busy++;
+  try { const u = Date.now().toString(36) + Math.random().toString(36).slice(2, 10), C = 700 * 1024;
+    for (let i = 0, off = 0; off < f.size || i === 0; i++, off += C) { const r = await fetch(`/api/v/${T}/upload?u=${u}&i=${i}`, { method: 'POST', body: f.slice(off, off + C) }); if (!r.ok) throw new Error((await r.json()).error); if (!f.size) break; }
+    const r = await fetch(`/api/v/${T}/upload?u=${u}&done=1&size=${f.size}&name=${encodeURIComponent(f.name)}&mime=${encodeURIComponent(f.type)}`, { method: 'POST' }); const j = await r.json(); if (!r.ok) throw new Error(j.error);
+    ids.push(j.upload_id); row.textContent = '✓ ' + f.name; } catch (x) { row.textContent = '✕ ' + f.name + ' – ' + x.message; } busy--; } e.target.value = ''; };
+$('go').onclick = async () => { $('err').textContent = ''; if (busy) return $('err').textContent = 'Please wait – files are still uploading';
+  $('go').disabled = true; try { const r = await fetch(`/api/v/${T}/quote`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ amount: $('amt').value, gst_pct: $('gst').value, validity: $('val').value, delivery: $('del').value, remarks: $('rm').value, files: ids }) });
+    const j = await r.json(); if (!r.ok) throw new Error(j.error); $('form').innerHTML = '<div class="ok">✓ Thank you! Your quote has been sent. You will be contacted if it is selected.</div>'; window.scrollTo(0, 0);
+  } catch (x) { $('err').textContent = x.message; $('go').disabled = false; } };
+</script>
+</body>
+</html>
