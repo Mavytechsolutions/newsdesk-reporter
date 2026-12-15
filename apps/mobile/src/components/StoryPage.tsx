@@ -1,11 +1,10 @@
 /**
- * MAVY NEWS full-screen story card (own MAVY design):
- *  - photo with the category label and a "place · time" label on it
- *  - a rounded story sheet that overlaps the photo, with a category-coloured accent line beside the headline
- *  - reporter badge (initials) and a "Read full story" button
- *  - a thin category-coloured progress line on the right edge (how far you are in the feed)
- *  - a floating dock: green WhatsApp "Send" button, a capsule with like / dislike / comments / more, and share
- * Tap the story to show/hide the app bars; swipe left to open the full story.
+ * MAVY NEWS full-screen story card — clean layout:
+ *  - photo on top (only a "Breaking" label when it is breaking news, and a small MAVY NEWS mark)
+ *  - bold headline, then the whole short story (about 60 words — no "Read more" button)
+ *  - one grey line: place · time · who wrote it
+ *  - one action bar: like · dislike · big round WhatsApp button · comments · more (save, listen, report, full story) · share
+ * Tap the story to show/hide the top bar; swipe left to open the full story.
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { Animated, Modal, PanResponder, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -51,96 +50,49 @@ export function StoryPage({ a, height, index, total, onTap }: { a: ArticleCard; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [a.slug],
   );
-  const hint = dx.interpolate({ inputRange: [-120, -30, 0], outputRange: [1, 0.3, 0] });
-  const imageH = Math.round(height * 0.46);
+  const imageH = Math.round(height * 0.42);
   const place = a.locations[0] ? name(a.locations[0]) : '';
-  const DOCK = 76;
-  const summaryLines = Math.max(3, Math.floor((height - imageH - 150 - DOCK) / 28));
-  const progress = total ? Math.min(1, (index + 1) / total) : 0;
+  const BAR = 64;
+  const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - 130) / 28));
+  const who = a.reporter || 'MAVY NEWS';
+  const meta = [place, timeAgo(a.publishedAt, t), a.sourceType === 'CITIZEN' ? `${who} · ${t.citizen}` : who].filter(Boolean).join('  ·  ');
 
   return (
     <View style={{ height, backgroundColor: th.card }}>
-      <Animated.View style={{ position: 'absolute', right: 14, top: imageH + 40, opacity: hint, alignItems: 'center', zIndex: 2 }} pointerEvents="none">
-        <Ionicons name="chevron-back-circle" size={44} color={accent} />
-        <T bold size={12} color={accent}>{t.readMore}</T>
-      </Animated.View>
-
       <Animated.View style={{ flex: 1, transform: [{ translateX: dx }] }} {...pan.panHandlers}>
         <Pressable onPress={onTap ?? open} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={a.headline}>
-          {/* photo with labels on it */}
           <View>
             <HeroImage a={a} height={imageH} instant />
+            {a.isBreaking ? <View style={[styles.breaking, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
+            <View style={styles.brand}><T bold size={11} color="#fff">MAVY <T bold size={11} color="#7CE3A1">NEWS</T></T></View>
             {a.heroImageCredit ? <T size={9} color="rgba(255,255,255,0.85)" style={styles.credit}>📷 {a.heroImageCredit}</T> : null}
-            <View style={styles.photoLabels}>
-              <View style={styles.row}>
-                <View style={[styles.catPill, { backgroundColor: accent }]}><T bold size={12} color="#fff">{name(a.category)}</T></View>
-                {a.isBreaking && <View style={[styles.catPill, { backgroundColor: th.red, marginLeft: 6 }]}><T bold size={12} color="#fff">● {t.breaking}</T></View>}
-              </View>
-              <View style={styles.glass}>
-                <Ionicons name="location-sharp" size={12} color="#fff" />
-                <T size={12} color="#fff" numberOfLines={1} style={{ marginLeft: 3, maxWidth: 150 }}>
-                  {place ? `${place} · ` : ''}{timeAgo(a.publishedAt, t)}
-                </T>
-              </View>
-            </View>
           </View>
-
-          {/* rounded story sheet overlapping the photo */}
-          <View style={[styles.storySheet, { backgroundColor: th.card }]}>
-            {a.sourceType === 'CITIZEN' && (
-              <View style={[styles.citizen, { borderColor: th.citizen }]}><T bold size={11} color={th.citizen}>👥 {t.citizen}</T></View>
-            )}
-            <View style={styles.headRow}>
-              <View style={[styles.accentBar, { backgroundColor: accent }]} />
-              <T bold size={20} style={{ lineHeight: 30, flex: 1 }} numberOfLines={3}>{a.headline}</T>
-            </View>
-            <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.88 }} numberOfLines={summaryLines}>
-              {a.summary}
-            </T>
-            <View style={styles.byline}>
-              <View style={[styles.avatar, { backgroundColor: accent }]}><T bold size={12} color="#fff">{initials(a.reporter)}</T></View>
-              <View style={{ flex: 1, marginLeft: 8 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <T bold size={12.5} numberOfLines={1} style={{ flexShrink: 1 }}>{a.reporter || 'MAVY NEWS'}</T>
-                  {a.reporterLevel === 'SENIOR' ? <Ionicons name="ribbon" size={14} color="#D4A017" style={{ marginLeft: 3 }} accessibilityLabel="Senior Journalist" /> : null}
-                </View>
-                <T size={11} color={th.muted} numberOfLines={1}>{a.reporterLevel ? `${levelName(a.reporterLevel, lang)} · MAVY NEWS` : a.sourceLabel}</T>
-              </View>
-              <Pressable onPress={open} hitSlop={8} accessibilityRole="link" style={[styles.readPill, { borderColor: accent }]}>
-                <T bold size={12.5} color={accent}>{t.readMore}</T>
-                <Ionicons name="arrow-forward" size={14} color={accent} style={{ marginLeft: 3 }} />
-              </Pressable>
+          <View style={{ paddingHorizontal: 18, paddingTop: 14, flex: 1 }}>
+            <T bold size={21} style={{ lineHeight: 31 }} numberOfLines={3}>{a.headline}</T>
+            <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.9 }} numberOfLines={summaryLines}>{a.summary}</T>
+            <View style={[styles.row, { marginTop: 12 }]}>
+              <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
+              {a.reporterLevel === 'SENIOR' ? <Ionicons name="ribbon" size={14} color="#D4A017" style={{ marginLeft: 4 }} accessibilityLabel="Senior Journalist" /> : null}
             </View>
           </View>
         </Pressable>
       </Animated.View>
 
-      {/* progress line on the right edge */}
-      {total ? (
-        <View style={[styles.rail, { top: imageH + 24, bottom: DOCK + 8, backgroundColor: th.border }]} pointerEvents="none">
-          <View style={{ height: `${progress * 100}%`, backgroundColor: accent, borderRadius: 2 }} />
-        </View>
-      ) : null}
-
-      {/* floating action dock */}
-      <View style={styles.dock}>
+      {/* one simple action bar: like · dislike · big WhatsApp · comments · more · share */}
+      <View style={[styles.bar, { height: BAR, borderColor: th.border, backgroundColor: th.card }]}>
+        <DockBtn icon={r.liked ? 'thumbs-up' : 'thumbs-up-outline'} color={r.liked ? th.green : th.text} label={t.like} count={r.likeCount} onPress={r.like} />
+        <DockBtn icon={r.disliked ? 'thumbs-down' : 'thumbs-down-outline'} color={th.text} label={t.dislike} count={r.dislikeCount} onPress={r.dislike} />
         <Pressable onPress={() => shareArticle(a, 'whatsapp')} accessibilityRole="button" accessibilityLabel={t.whatsapp}
-          style={({ pressed }) => [styles.waPill, { opacity: pressed ? 0.85 : 1 }]}>
-          <Ionicons name="logo-whatsapp" size={22} color="#fff" />
-          <T bold size={14} color="#fff" style={{ marginLeft: 6 }}>{t.sendWa}</T>
+          style={({ pressed }) => [styles.wa, { opacity: pressed ? 0.85 : 1 }]}>
+          <Ionicons name="logo-whatsapp" size={28} color="#fff" />
         </Pressable>
-        <View style={[styles.capsule, { backgroundColor: th.chip }]}>
-          <DockBtn icon={r.liked ? 'heart' : 'heart-outline'} color={r.liked ? '#E11D48' : th.text} label={t.like} count={r.likeCount} onPress={r.like} />
-          <DockBtn icon={r.disliked ? 'heart-dislike' : 'heart-dislike-outline'} color={r.disliked ? th.muted : th.text} label={t.dislike} count={r.dislikeCount} onPress={r.dislike} />
-          <DockBtn icon="chatbubble-ellipses-outline" color={th.text} label={t.comments} count={a.commentCount}
-            onPress={() => nav.navigate('Comments', { articleId: a.id, headline: a.headline })} />
-          <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.more} style={styles.dockBtn}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={th.text} />
-          </Pressable>
-        </View>
-        <Pressable onPress={() => shareArticle(a)} hitSlop={6} accessibilityRole="button" accessibilityLabel={t.share}
-          style={({ pressed }) => [styles.shareBtn, { backgroundColor: th.navy, opacity: pressed ? 0.85 : 1 }]}>
-          <Ionicons name="paper-plane" size={18} color="#fff" />
+        <DockBtn icon="chatbubble-ellipses-outline" color={th.text} label={t.comments} count={a.commentCount}
+          onPress={() => nav.navigate('Comments', { articleId: a.id, headline: a.headline })} />
+        <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.more} style={styles.dockBtn}>
+          <Ionicons name="ellipsis-vertical" size={20} color={th.text} />
+        </Pressable>
+        <Pressable onPress={() => shareArticle(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.share} style={styles.dockBtn}>
+          <Ionicons name="arrow-redo" size={22} color="#2563EB" />
         </Pressable>
       </View>
 
@@ -242,7 +194,11 @@ function ReportForm({ a, onDone }: { a: ArticleCard; onDone: () => void }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
-  credit: { position: 'absolute', right: 8, top: 8, textShadowColor: '#000', textShadowRadius: 3 },
+  credit: { position: 'absolute', right: 8, bottom: 6, textShadowColor: '#000', textShadowRadius: 3 },
+  breaking: { position: 'absolute', left: 12, top: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 },
+  brand: { position: 'absolute', left: 12, bottom: 10, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  wa: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#1FAF54', alignItems: 'center', justifyContent: 'center', marginTop: -18, elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   photoLabels: { position: 'absolute', left: 12, right: 12, bottom: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   catPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 14 },
   glass: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 14 },
