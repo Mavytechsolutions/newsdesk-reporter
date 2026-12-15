@@ -498,6 +498,16 @@ ${officer}</div>`;
     this.send(res, layout(ctx, { title: T(ctx, 'ఖాతా తొలగింపు — MAVY NEWS', 'Delete account — MAVY NEWS'), description: 'Delete your MAVY NEWS account', canonical: absolute('/delete-account'), body, side: await this.sideHtml(ctx) }), 200, 3600);
   }
 
+  /** Android App Links: proves the MAVY NEWS app (in.mavynews.app) belongs to this website, so links open in the app.
+   *  Fingerprint = Play App Signing key (Play Console → App integrity → App signing). */
+  @Get('.well-known/assetlinks.json')
+  assetlinks(@Res() res: Response) {
+    const fps = (process.env.ANDROID_SHA256_FINGERPRINTS || 'C8:5E:46:1A:F7:88:60:38:D4:D1:D0:2B:6B:EC:75:4A:88:E3:12:C8:84:A2:1D:00:9E:74:CF:AA:5A:6B:E7:5C')
+      .split(',').map((x) => x.trim()).filter(Boolean);
+    res.type('application/json').setHeader('Cache-Control', 'public, max-age=3600')
+      .send(JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'in.mavynews.app', sha256_cert_fingerprints: fps } }]));
+  }
+
   @Get('robots.txt')
   robots(@Res() res: Response) {
     res.type('text/plain').setHeader('Cache-Control', 'public, max-age=86400')

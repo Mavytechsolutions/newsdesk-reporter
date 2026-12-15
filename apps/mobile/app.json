@@ -16,7 +16,7 @@
       "supportsTablet": true,
       "bundleIdentifier": "in.mavynews.app",
       "associatedDomains": [
-        "applinks:mavynews.in"
+        "applinks:www.mavynews.com", "applinks:mavynews.com"
       ],
       "infoPlist": {
         "LSApplicationQueriesSchemes": [
@@ -39,7 +39,12 @@
           "data": [
             {
               "scheme": "https",
-              "host": "mavynews.in",
+              "host": "www.mavynews.com",
+              "pathPrefix": "/n/"
+            },
+            {
+              "scheme": "https",
+              "host": "mavynews.com",
               "pathPrefix": "/n/"
             }
           ],

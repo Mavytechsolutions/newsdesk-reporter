@@ -37,6 +37,7 @@ export function configureApp(app: INestApplication) {
       { path: 'release/:file', method: RequestMethod.GET },
       { path: 'site/:file', method: RequestMethod.GET },
       { path: 'robots.txt', method: RequestMethod.GET },
+      { path: '.well-known/assetlinks.json', method: RequestMethod.GET },
       { path: 'sitemap.xml', method: RequestMethod.GET },
       { path: 'news-sitemap.xml', method: RequestMethod.GET },
       { path: 'media/:file', method: RequestMethod.GET },
