@@ -15,7 +15,7 @@ import type { JournalistLevel, MyPost, Place } from '../api/types';
 import { Button, Chip, ErrorState, T } from '../components/ui';
 import { useTheme } from '../theme';
 import { useName, useT } from '../i18n';
-import { PlaceSelect, placeOf, type PlaceValue } from './PlacesScreen';
+import { DropField, PickSheet, PlaceSelect, placeOf, type PlaceValue } from './PlacesScreen';
 import { useSettings } from '../store/settings';
 
 /** Success message that also works in the web preview (where Alert does nothing). */
@@ -411,6 +411,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [headline, setHeadline] = useState(editing?.headline ?? '');
   const [body, setBody] = useState(editing?.body ?? '');
   const [categoryId, setCategoryId] = useState<string | undefined>(editing?.category.id);
+  const [catSheet, setCatSheet] = useState(false);
+  const catList = (cats.data ?? []).filter((c) => !c.isVirtual);
   const [place, setPlace] = useState<PlaceValue>(
     editing?.location ? { district: { ...editing.location, type: 'DISTRICT' } as Place } : {});
   const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
@@ -463,10 +465,11 @@ export function WriteStoryScreen({ navigation, route }: any) {
         style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card, minHeight: 180, lineHeight: 26 }]} accessibilityLabel={w.body} />
       <T size={11.5} color={th.muted} style={{ textAlign: 'right', marginTop: 3 }}>{body.length} / 5000</T>
 
-      <T bold style={styles.label}>{w.category} *</T>
-      <View style={[styles.row, { flexWrap: 'wrap' }]}>
-        {(cats.data ?? []).filter((c) => !c.isVirtual).map((c) => <Chip key={c.id} label={name(c)} active={categoryId === c.id} onPress={() => setCategoryId(c.id)} />)}
+      <View style={{ marginTop: 18 }}>
+        <DropField label={`${w.category} *`} value={catList.find((c) => c.id === categoryId) ? name(catList.find((c) => c.id === categoryId)!) : null} onPress={() => setCatSheet(true)} />
       </View>
+      <PickSheet visible={catSheet} title={w.category} items={catList as any} selectedId={categoryId} search
+        onPick={(c) => { if (c) setCategoryId(c.id); setCatSheet(false); }} onClose={() => setCatSheet(false)} />
 
       <T bold style={styles.label}>{w.place} *</T>
       <PlaceSelect value={place} onChange={setPlace} />

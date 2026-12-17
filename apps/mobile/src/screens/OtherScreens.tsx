@@ -58,7 +58,8 @@ export function LoginScreen({ navigation }: any) {
   const qc = useQueryClient();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
-  const [step, setStep] = useState<'phone' | 'code'>('phone');
+  const [step, setStep] = useState<'phone' | 'code' | 'name'>('phone');
+  const [fullName, setFullName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [wait, setWait] = useState(0);
@@ -98,6 +99,7 @@ export function LoginScreen({ navigation }: any) {
       mergeSaved(serverSaved);
       for (const a of useSettings.getState().saved) if (!serverSaved.some((x) => x.id === a.id)) api(`/me/bookmarks/${a.id}`, { method: 'PUT' }).catch(() => undefined);
       qc.invalidateQueries();
+      if (!me.name) { setStep('name'); return; } // first time: ask the name shown with comments and stories
       navigation.goBack();
     } catch (e) {
       setError(e instanceof ApiError ? e.message : 'Something went wrong');
@@ -112,7 +114,21 @@ export function LoginScreen({ navigation }: any) {
       <Ionicons name="phone-portrait-outline" size={48} color={th.green} />
       <T bold size={22} style={{ marginTop: 12 }}>{t.login}</T>
       <T color={th.muted} style={{ marginTop: 4, marginBottom: 20 }}>{t.loginHint}</T>
-      {step === 'phone' ? (
+      {step === 'name' ? (
+        <>
+          <T bold size={14}>{t.name}</T>
+          <TextInput value={fullName} onChangeText={setFullName} maxLength={80} placeholder={t.name} placeholderTextColor={th.muted}
+            style={[...input, { marginTop: 8 }]} autoFocus accessibilityLabel={t.name} />
+          <Button title={t.saveBtn} disabled={fullName.trim().length < 2} loading={busy} style={{ marginTop: 16 }} onPress={async () => {
+            setBusy(true);
+            await api('/me', { method: 'PATCH', body: { name: fullName.trim() } }).catch(() => undefined);
+            setBusy(false);
+            qc.invalidateQueries({ queryKey: ['me'] });
+            navigation.goBack();
+          }} />
+          <Pressable onPress={() => navigation.goBack()} style={{ marginTop: 16, alignItems: 'center' }}><T color={th.muted}>{t.skip}</T></Pressable>
+        </>
+      ) : step === 'phone' ? (
         <>
           <T bold size={14}>{t.phone}</T>
           <View style={styles.row}>
@@ -135,10 +151,10 @@ export function LoginScreen({ navigation }: any) {
         </>
       )}
       {error ? <T color={th.red} style={{ marginTop: 14 }}>{error}</T> : null}
-      <Pressable onPress={() => navigation.replace('AdminLogin')} style={[styles.row, { marginTop: 36, justifyContent: 'center' }]} accessibilityRole="link">
+      {step !== 'name' && <Pressable onPress={() => navigation.replace('AdminLogin')} style={[styles.row, { marginTop: 36, justifyContent: 'center' }]} accessibilityRole="link">
         <Ionicons name="shield-checkmark-outline" size={18} color={th.muted} />
         <T color={th.muted} style={{ marginLeft: 6 }}>{useSettings.getState().language === 'te' ? 'అడ్మిన్ / సబ్-అడ్మిన్ లాగిన్ (ఈమెయిల్)' : 'Admin / sub-admin login (email)'}</T>
-      </Pressable>
+      </Pressable>}
     </ScrollView>
   );
 }
@@ -193,7 +209,7 @@ export function ProfileScreen({ navigation }: any) {
             </Pressable>
           )
         ) : null}
-        {loggedIn && me.data ? <T color={th.muted}>{isAdmin ? me.data.email : me.data.phone}</T> : null}
+        {loggedIn && me.data ? <T color={th.muted}>{isAdmin ? me.data.email : (me.data.phone ?? '').replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2')}</T> : null}
         {loggedIn && me.isError ? <ErrorState error={me.error} onRetry={() => me.refetch()} /> : null}
         {!loggedIn && (
           <>
@@ -268,7 +284,7 @@ export function ProfileScreen({ navigation }: any) {
       {devTaps >= 7 ? <ServerSetting /> : null}
       <Pressable onPress={() => setDevTaps((n) => n + 1)} accessibilityRole="text">
         <T size={12} color={th.muted} style={{ textAlign: 'center', marginTop: 20 }}>
-          MAVY TECH SOLUTIONS PVT LTD · {t.version} {Constants.expoConfig?.version ?? '1.0.0'}
+          MAVY TECH SOLUTIONS PVT LTD · {t.version} {process.env.EXPO_PUBLIC_APP_VERSION ?? Constants.expoConfig?.version ?? '1.0.0'}
         </T>
       </Pressable>
     </ScrollView>

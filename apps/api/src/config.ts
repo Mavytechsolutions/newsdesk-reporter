@@ -40,7 +40,8 @@ export const config = {
   /** Public address of this server, used in shared story links (e.g. http://194.238.17.81:8474 or https://api.mavynews.in) */
   publicWebUrl: (process.env.PUBLIC_WEB_URL ?? `http://localhost:${num('PORT', 4000)}`).replace(/\/$/, ''),
   /** Where people can get the app (shown on shared story pages) */
-  appDownloadUrl: process.env.APP_DOWNLOAD_URL ?? '',
+  /** "Get the app" on the website: the Play Store page (the old direct-APK address is no longer used) */
+  appDownloadUrl: process.env.PLAY_STORE_URL ?? 'https://play.google.com/store/apps/details?id=in.mavynews.app',
   /** Folder where uploaded photos are stored */
   mediaDir: path.resolve(process.env.MEDIA_DIR ?? './media'),
 };
