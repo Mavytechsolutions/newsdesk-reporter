@@ -1,6 +1,6 @@
 import { BadRequestException, HttpException, HttpStatus, Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { and, count, desc, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull, or, sql } from 'drizzle-orm';
 import { createHash, createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from 'crypto';
 import bcrypt from 'bcryptjs';
 import { config } from '../config';
@@ -43,7 +43,7 @@ export class AuthService {
     return { sent: true, phone, expiresInSeconds: config.otpTtlSeconds, codeLength: code.length };
   }
 
-  async verifyOtp(rawPhone: string, code: string, ip: string) {
+  async verifyOtp(rawPhone: string, code: string, ip: string, guestId?: string) {
     const phone = normalizeIndianPhone(rawPhone);
     if (!phone) throw new BadRequestException('Enter a valid 10-digit Indian mobile number.');
     const [otp] = await this.db.select().from(otpRequests)
@@ -67,6 +67,8 @@ export class AuthService {
       await this.audit.log({ actorId: user.id, action: 'user.register', entity: 'user', entityId: user.id, ip });
     }
     if (user.status !== 'ACTIVE') throw new UnauthorizedException('This account is not active.');
+    // the dashboard counts this phone once: its guest row now belongs to this person
+    if (guestId) await this.db.execute(sql`update app_devices set user_id = ${user.id} where subject = ${guestId} and user_id is null`).catch(() => undefined);
     return { ...(await this.issueTokens(user.id, user.role, 'otp')), isNewUser: isNew };
   }
 

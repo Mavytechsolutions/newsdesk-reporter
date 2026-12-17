@@ -78,6 +78,13 @@
       "when": 1795693283989,
       "tag": "0010_auto_news_claude",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797522049309,
+      "tag": "0011_app_activity",
+      "breakpoints": true
     }
   ]
 }

@@ -4,7 +4,7 @@ import { Throttle } from '@nestjs/throttler';
 import { IsString, Length, MaxLength, MinLength } from 'class-validator';
 import { AuthService } from './auth.service';
 import { createSmsProvider, SMS_PROVIDER } from './sms/sms.provider';
-import { ClientIp, Public } from '../common/auth.decorators';
+import { AuthUser, ClientIp, CurrentUser, Public } from '../common/auth.decorators';
 
 class OtpRequestDto { @IsString() @Length(10, 16) phone: string; }
 class OtpVerifyDto { @IsString() @Length(10, 16) phone: string; @IsString() @Length(4, 6) code: string; }
@@ -32,8 +32,8 @@ class AuthController {
 
   @Post('otp/verify') @HttpCode(200)
   @Throttle({ default: { limit: 10, ttl: 60_000 } })
-  verifyOtp(@Body() dto: OtpVerifyDto, @ClientIp() ip: string) {
-    return this.auth.verifyOtp(dto.phone, dto.code, ip);
+  verifyOtp(@Body() dto: OtpVerifyDto, @ClientIp() ip: string, @CurrentUser() u?: AuthUser) {
+    return this.auth.verifyOtp(dto.phone, dto.code, ip, u?.guest ? u.id : undefined);
   }
 
   @Post('guest') @HttpCode(200)

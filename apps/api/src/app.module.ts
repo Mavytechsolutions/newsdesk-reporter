@@ -1,5 +1,6 @@
 import { JournalistsModule } from './journalists/journalists.module';
 import { AutoNewsModule } from './auto-news/auto-news.module';
+import { ActivityModule } from './activity/activity.module';
 import { Controller, Get, Inject, Module, ServiceUnavailableException } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
@@ -36,7 +37,7 @@ class HealthController {
 @Module({
   imports: [
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
-    DbModule, AuditModule, AuthModule, LocationsModule, CategoriesModule, UsersModule, StaffModule, JournalistsModule, ArticlesModule, FeedModule, CommunityModule, SiteModule, MediaModule, AutoNewsModule,
+    DbModule, AuditModule, ActivityModule, AuthModule, LocationsModule, CategoriesModule, UsersModule, StaffModule, JournalistsModule, ArticlesModule, FeedModule, CommunityModule, SiteModule, MediaModule, AutoNewsModule,
   ],
   controllers: [HealthController],
   providers: [

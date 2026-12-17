@@ -78,6 +78,7 @@ if (!g.includes('signingConfigs.upload')) { console.error('could not set release
 fs.writeFileSync(f, g);
 console.log('version', vc);
 NODE
+export EXPO_PUBLIC_APP_VERSION="1.0.$VC"   # the app tells the server its version (admin dashboard)
 echo "== compiling APK + Play Store bundle (longest step)"
 ./gradlew assembleRelease bundleRelease --no-daemon --console=plain -q
 

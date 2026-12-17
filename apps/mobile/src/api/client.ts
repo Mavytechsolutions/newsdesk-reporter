@@ -89,6 +89,9 @@ async function tryRefresh(): Promise<boolean> {
   return refreshing;
 }
 
+/** Tells the server which app version this is, for the admin dashboard (no personal data). Phones only. */
+const APP_HEADERS: Record<string, string> = Platform.OS === 'web' ? {} : { 'X-App-Platform': Platform.OS, 'X-App-Version': process.env.EXPO_PUBLIC_APP_VERSION ?? 'dev' };
+
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; retry?: boolean } = {}): Promise<T> {
   if (!useAuth.getState().access) await getGuestToken().catch(() => undefined);
   const { access } = useAuth.getState();
@@ -96,7 +99,7 @@ export async function api<T>(path: string, opts: { method?: string; body?: unkno
   try {
     res = await fetch(`${base()}${path}`, {
       method: opts.method ?? 'GET',
-      headers: { 'Content-Type': 'application/json', ...(access ? { Authorization: `Bearer ${access}` } : {}) },
+      headers: { 'Content-Type': 'application/json', ...APP_HEADERS, ...(access ? { Authorization: `Bearer ${access}` } : {}) },
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
     });
   } catch {

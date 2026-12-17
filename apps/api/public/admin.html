@@ -78,6 +78,44 @@ a.tel{color:var(--navy);font-weight:700}
 .ist{background:#2563EB}.ist.NEW{background:var(--green)}.ist.DUPLICATE{background:#6B7280}.ist.TIP{background:#B45309}.ist.ALERT{background:var(--red)}
 .kind{background:#2563EB}.kind.TIP_ONLY{background:#B45309}.kind.OFFICIAL_ALERT{background:var(--red)}.kind.RSS{background:#7C3AED}
 </style>
+<style>
+main.wide{max-width:1120px}
+.sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 2px 10px}
+.sec-h h2{margin:0;font-size:18px}.sec-h span{font-size:13px;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
+.tile{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.tile b{display:block;font-size:26px;color:var(--navy);font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--muted)}.tile small{display:block;font-size:12px;color:var(--green);font-weight:700;margin-top:2px}
+.tile.click{cursor:pointer}.tile.click:hover{outline:2px solid #C9D3E3}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px;margin-bottom:18px}
+.chart{background:var(--card);border-radius:14px;padding:12px 14px;box-shadow:0 1px 4px rgba(0,0,0,.05)}
+.chart h3{margin:0;font-size:14px}.chart .total{font-size:12px;color:var(--muted);margin-bottom:6px}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart rect.hit{fill:transparent}.chart g.bar:hover rect.mark{fill:#2563EB}
+.chart .axis{font-size:10px;fill:var(--muted)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:760px){.cols2{grid-template-columns:1fr}}
+.rank{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.rank:last-child{border-bottom:0}.rank .nm{flex:1;min-width:0}.rank .n{font-weight:700;font-variant-numeric:tabular-nums}
+.rank .barbg{flex:none;width:90px;height:8px;border-radius:4px;background:#E9EEF6;overflow:hidden}.rank .barbg i{display:block;height:100%;background:var(--navy);border-radius:4px}
+.rank.click{cursor:pointer}.rank.click:hover{background:#F7F9FC}
+.tblwrap{overflow-x:auto;border:1px solid var(--border);border-radius:12px;background:#fff}
+table.users{border-collapse:collapse;width:100%;font-size:14px;min-width:980px}
+table.users th{text-align:left;font-size:12px;color:var(--muted);font-weight:700;padding:10px;border-bottom:1px solid var(--border);background:#F7F9FC;white-space:nowrap}
+table.users td{padding:10px;border-bottom:1px solid var(--border);vertical-align:top}
+table.users td.num{text-align:right;font-variant-numeric:tabular-nums}
+table.users tr:hover td{background:#F7F9FC;cursor:pointer}
+table.users td .sub{font-size:12px;color:var(--muted)}
+.pill{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:2px 9px;background:#E9EEF6;color:var(--navy);white-space:nowrap}
+.pill.blocked{background:#FDECEC;color:#A11A21}.pill.staff{background:#EDE7FB;color:#5B21B6}
+.filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.filters>*{flex:1 1 150px;width:auto}
+.filters input{flex:2 1 220px}
+.pager{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;font-size:14px;color:var(--muted)}
+.overlay{position:fixed;inset:0;background:rgba(11,31,58,.45);z-index:20;display:flex;justify-content:flex-end}
+.drawer{background:var(--bg);width:min(560px,100%);height:100%;overflow-y:auto;padding:16px}
+.kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;font-size:14px}.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600;word-break:break-word}
+.mini{font-size:14px;padding:7px 0;border-bottom:1px solid var(--border)}.mini:last-child{border-bottom:0}
+</style>
 </head>
 <body>
 <header>
@@ -112,6 +150,8 @@ a.tel{color:var(--navy);font-weight:700}
       <div class="stat"><b id="cJournalists">–</b><span>Journalists</span></div>
     </div>
     <div class="tabs">
+      <button data-tab="dash" id="tabDash" class="hidden">📊 Dashboard</button>
+      <button data-tab="users" id="tabUsers" class="hidden">👥 Users</button>
       <button data-tab="review" class="on">📝 Review stories</button>
       <button data-tab="apps">🪪 Requests</button>
       <button data-tab="people">🏅 Journalists</button>
@@ -119,6 +159,38 @@ a.tel{color:var(--navy);font-weight:700}
       <button data-tab="quick">✨ Quick news</button>
       <button data-tab="auto" id="tabAuto" class="hidden">🤖 Auto News</button>
     </div>
+
+    <!-- DASHBOARD (master admin only) -->
+    <section id="dash" class="hidden">
+      <div class="sec-h"><span id="dUpdated"></span><button class="btn out small" id="dRefresh" style="flex:none">↻ Refresh</button></div>
+      <div id="dMsg"></div>
+      <div id="dBody"></div>
+    </section>
+
+    <!-- USERS (master admin only) -->
+    <section id="users" class="hidden">
+      <div class="filters">
+        <input type="text" id="uQ" placeholder="Search name, mobile or email" autocomplete="off">
+        <select id="uKind">
+          <option value="all">Everyone</option><option value="readers">Readers</option>
+          <option value="journalists">Journalists</option><option value="staff">Staff &amp; sub-admins</option>
+          <option value="suspended">Blocked</option>
+        </select>
+        <select id="uDistrict"><option value="">All districts</option></select>
+        <select id="uSort">
+          <option value="new">Newest first</option><option value="active">Last active</option>
+          <option value="reads">Most reading</option><option value="points">Most points</option><option value="name">Name A–Z</option>
+        </select>
+        <button class="btn out small" id="uCsv" style="flex:none">⬇ Download Excel</button>
+      </div>
+      <div id="uMsg"></div>
+      <div id="uCount" class="help" style="margin-bottom:8px"></div>
+      <div class="tblwrap"><table class="users"><thead><tr>
+        <th>Name</th><th>Mobile / login</th><th>Type</th><th>Places</th><th>Joined</th><th>Last active</th>
+        <th style="text-align:right">Reads</th><th style="text-align:right">Likes</th><th style="text-align:right">Comments</th><th style="text-align:right">Stories</th><th>App</th>
+      </tr></thead><tbody id="uRows"></tbody></table></div>
+      <div class="pager"><button class="btn out small" id="uPrev">← Previous</button><span id="uPage"></span><button class="btn out small" id="uNext">Next →</button></div>
+    </section>
 
     <!-- REVIEW -->
     <section id="review" class="card">

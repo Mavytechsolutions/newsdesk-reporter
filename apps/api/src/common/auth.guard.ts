@@ -6,6 +6,7 @@ import { AuthUser, IS_PUBLIC, ROLES, STAFF_ROLES } from './auth.decorators';
 import { config } from '../config';
 import { Db, InjectDb } from '../db/db.module';
 import { users, staffProfiles, Role } from '../db/schema';
+import { ActivityService } from '../activity/activity.module';
 
 /**
  * Global guard:
@@ -19,6 +20,7 @@ export class AuthGuard implements CanActivate {
     private readonly reflector: Reflector,
     private readonly jwt: JwtService,
     @InjectDb() private readonly db: Db,
+    private readonly activity: ActivityService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -32,6 +34,7 @@ export class AuthGuard implements CanActivate {
       try {
         const p = await this.jwt.verifyAsync(token, { secret: config.jwtAccessSecret });
         req.user = { id: p.sub, role: p.role, guest: p.role === 'GUEST', otp: p.amr === 'otp' } satisfies AuthUser;
+        this.activity.touch(req); // counts app use for the admin dashboard (in the background)
       } catch {
         if (!isPublic) throw new UnauthorizedException('Session expired. Please log in again.');
       }

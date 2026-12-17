@@ -86,6 +86,9 @@
     $('who').textContent = t ? (t.name || '') + (t.role ? ' · ' + (ROLE[t.role] || t.role) : '') : '';
     show('tabSubs', !!t && t.role === 'SUPER_ADMIN');
     show('tabAuto', !!t && t.role === 'SUPER_ADMIN');
+    show('tabDash', !!t && t.role === 'SUPER_ADMIN');
+    show('tabUsers', !!t && t.role === 'SUPER_ADMIN');
+    if (allowed && !state.started) { state.started = true; if (t.role === 'SUPER_ADMIN') state.tab = 'dash'; }
     if (allowed) { switchTab(state.tab); counts(); }
   }
 
@@ -100,12 +103,14 @@
     b.addEventListener('click', function () { switchTab(b.getAttribute('data-tab')); });
   });
   function switchTab(tab) {
-    if ((tab === 'subs' || tab === 'auto') && (!state.me || state.me.role !== 'SUPER_ADMIN')) tab = 'review';
+    if (['subs', 'auto', 'dash', 'users'].indexOf(tab) >= 0 && (!state.me || state.me.role !== 'SUPER_ADMIN')) tab = 'review';
     state.tab = tab;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
-    ['review', 'apps', 'people', 'subs', 'auto', 'quick'].forEach(function (id) { show(id, id === tab); });
+    ['dash', 'users', 'review', 'apps', 'people', 'subs', 'auto', 'quick'].forEach(function (id) { show(id, id === tab); });
+    document.querySelector('main').classList.toggle('wide', tab === 'dash' || tab === 'users');
+    document.querySelector('#appView > .stats').classList.toggle('hidden', tab === 'dash' || tab === 'users');
     state.objectUrls.forEach(function (u) { URL.revokeObjectURL(u); }); state.objectUrls = [];
-    ({ review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
+    ({ dash: loadDash, users: loadUsers, review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
     window.scrollTo(0, 0);
   }
 
@@ -575,5 +580,259 @@
           .catch(function (err) { busy(false); msg('qResMsg', err.message); });
       } })));
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // ================= Dashboard (master admin) =================
+  function num(n) { return (n == null ? 0 : Number(n)).toLocaleString('en-IN'); }
+  function day(iso) { return iso ? new Date(iso).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'; }
+  function tile(value, label, note, onclick) {
+    return h('div', { class: 'tile' + (onclick ? ' click' : ''), onclick: onclick || null, title: onclick ? 'Open the list' : '' },
+      h('b', { text: num(value) }), h('span', { text: label }), note ? h('small', { text: note }) : null);
+  }
+  function secHead(title, note) { return h('div', { class: 'sec-h' }, h('h2', { text: title }), note ? h('span', { text: note }) : null); }
+  function card(title, child) { var c = h('div', { class: 'card' }, h('h2', { style: 'margin:0 0 6px;font-size:16px', text: title })); c.appendChild(child); return c; }
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function svg(tag, attrs) { var el = document.createElementNS(SVGNS, tag); Object.keys(attrs || {}).forEach(function (k) { el.setAttribute(k, attrs[k]); }); return el; }
+  /** one small bar chart: 30 days, one measure, hover a bar to see the day and number */
+  function barChart(title, series, key) {
+    var W = 300, H = 96, n = series.length, gap = 2, bw = (W - gap * (n - 1)) / n;
+    var max = Math.max(1, Math.max.apply(null, series.map(function (d) { return d[key] || 0; })));
+    var total = series.reduce(function (a, d) { return a + (d[key] || 0); }, 0);
+    var s = svg('svg', { viewBox: '0 0 ' + W + ' ' + (H + 16), role: 'img', 'aria-label': title + ', last 30 days' });
+    s.appendChild(svg('line', { x1: 0, x2: W, y1: H + 0.5, y2: H + 0.5, stroke: '#E3E7EE' }));
+    series.forEach(function (d, i) {
+      var v = d[key] || 0, bh = v ? Math.max(3, (v / max) * (H - 4)) : 0, x = i * (bw + gap);
+      var g = svg('g', { class: 'bar' });
+      var t = svg('title', {}); t.textContent = day(d.day + 'T12:00:00') + ': ' + num(v); g.appendChild(t);
+      if (bh) g.appendChild(svg('rect', { class: 'mark', x: x, y: H - bh, width: bw, height: bh, rx: Math.min(3, bw / 2), fill: '#0B1F3A' }));
+      g.appendChild(svg('rect', { class: 'hit', x: x - gap / 2, y: 0, width: bw + gap, height: H }));
+      s.appendChild(g);
+    });
+    var first = svg('text', { x: 0, y: H + 13, class: 'axis' }); first.textContent = day(series[0].day + 'T12:00:00').replace(/ \d{4}$/, ''); s.appendChild(first);
+    var last = svg('text', { x: W, y: H + 13, class: 'axis', 'text-anchor': 'end' }); last.textContent = 'Today'; s.appendChild(last);
+    var c = h('div', { class: 'chart' }, h('h3', { text: title }), h('div', { class: 'total', text: num(total) + ' in the last 30 days · best day ' + num(max) }));
+    c.appendChild(s); return c;
+  }
+  function rankList(rows, label, value, onclick) {
+    var box = h('div');
+    if (!rows.length) { box.appendChild(h('p', { class: 'help', text: 'Nothing yet.' })); return box; }
+    var max = Math.max.apply(null, rows.map(value)) || 1;
+    rows.forEach(function (r) {
+      var bar = h('span', { class: 'barbg' }); bar.appendChild(h('i', { style: 'width:' + Math.round(value(r) / max * 100) + '%' }));
+      box.appendChild(h('div', { class: 'rank' + (onclick ? ' click' : ''), onclick: onclick ? function () { onclick(r); } : null },
+        h('span', { class: 'nm', text: label(r) }), bar, h('span', { class: 'n', text: num(value(r)) })));
+    });
+    return box;
+  }
+  function openUsers(filter) {
+    $('uQ').value = ''; $('uKind').value = filter.kind || 'all'; $('uSort').value = filter.sort || 'new';
+    state.uDistrictWanted = filter.districtId || ''; $('uDistrict').value = filter.districtId || '';
+    state.uPage = 1; switchTab('users');
+  }
+  function loadDash() {
+    msg('dMsg', ''); $('dUpdated').textContent = 'Loading…';
+    call('GET', '/admin/dashboard').then(function (d) {
+      state.dash = d;
+      var b = $('dBody'); b.innerHTML = '';
+      var since = d.trackingSince ? day(d.trackingSince) : 'today';
+      $('dUpdated').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+
+      b.appendChild(secHead('📱 App', 'Phones counted from ' + since));
+      var t1 = h('div', { class: 'tiles' });
+      t1.appendChild(tile(d.app.installs, 'Phones with the app', '+' + num(d.app.new_today) + ' today'));
+      t1.appendChild(tile(d.app.new_7d, 'New phones, 7 days'));
+      t1.appendChild(tile(d.app.active.today, 'Opened the app today'));
+      t1.appendChild(tile(d.app.active.week, 'Active, last 7 days'));
+      t1.appendChild(tile(d.app.active.month, 'Active, last 30 days'));
+      t1.appendChild(tile(d.app.logged_in, 'Logged in with mobile'));
+      b.appendChild(t1);
+      b.appendChild(h('p', { class: 'help', style: 'margin:-8px 2px 18px' },
+        'Total Play Store downloads (including phones from before ' + since + ') are in ',
+        h('a', { href: d.playConsoleUrl, target: '_blank', rel: 'noopener', text: 'Play Console → Statistics' }), '.'));
+
+      b.appendChild(secHead('👥 Users'));
+      var t2 = h('div', { class: 'tiles' });
+      t2.appendChild(tile(d.users.readers, 'Registered readers', '+' + num(d.users.today) + ' today', function () { openUsers({ kind: 'all' }); }));
+      t2.appendChild(tile(d.users.week, 'Joined, 7 days', null, function () { openUsers({ kind: 'all', sort: 'new' }); }));
+      t2.appendChild(tile(d.users.month, 'Joined, 30 days', null, function () { openUsers({ kind: 'all', sort: 'new' }); }));
+      t2.appendChild(tile(d.users.journalists, 'Citizen journalists', null, function () { openUsers({ kind: 'journalists', sort: 'points' }); }));
+      t2.appendChild(tile(d.users.pending_requests, 'Journalist requests waiting', null, function () { switchTab('apps'); }));
+      t2.appendChild(tile(d.users.staff, 'Staff & sub-admins', null, function () { openUsers({ kind: 'staff' }); }));
+      if (d.users.suspended) t2.appendChild(tile(d.users.suspended, 'Blocked', null, function () { openUsers({ kind: 'suspended' }); }));
+      b.appendChild(t2);
+
+      b.appendChild(secHead('📰 News'));
+      var t3 = h('div', { class: 'tiles' });
+      t3.appendChild(tile(d.content.published, 'Stories published', '+' + num(d.content.published_today) + ' today'));
+      t3.appendChild(tile(d.content.waiting, 'Waiting for review', null, function () { switchTab('review'); }));
+      t3.appendChild(tile(d.content.by_journalists, 'From citizen journalists'));
+      t3.appendChild(tile(d.content.views, 'Story views'));
+      t3.appendChild(tile(d.content.reads.today, 'Stories read today'));
+      t3.appendChild(tile(d.content.likes, 'Likes'));
+      t3.appendChild(tile(d.content.shares, 'Shares'));
+      t3.appendChild(tile(d.content.comments, 'Comments'));
+      b.appendChild(t3);
+
+      b.appendChild(secHead('📈 Last 30 days'));
+      var ch = h('div', { class: 'charts' });
+      ch.appendChild(barChart('New phones', d.series, 'installs'));
+      ch.appendChild(barChart('Phones that opened the app', d.series, 'active'));
+      ch.appendChild(barChart('New registered readers', d.series, 'new_users'));
+      ch.appendChild(barChart('Stories published', d.series, 'published'));
+      b.appendChild(ch);
+
+      var two = h('div', { class: 'cols2' });
+      two.appendChild(card('Readers by district', rankList(d.users.districts, function (r) { return r.name; }, function (r) { return r.n; },
+        function (r) { openUsers({ districtId: r.id }); })));
+      var right = h('div');
+      right.appendChild(card('Language', rankList(d.users.languages.map(function (l) { return { name: l.l === 'en' ? 'English' : 'Telugu', n: l.n }; }),
+        function (r) { return r.name; }, function (r) { return r.n; })));
+      right.appendChild(card('App versions in use (30 days)', rankList(d.app.versions, function (r) { return r.v === 'older' ? 'Older (before version tracking)' : r.v; }, function (r) { return r.n; })));
+      two.appendChild(right);
+      b.appendChild(two);
+      if (d.users.noPlace) b.appendChild(h('p', { class: 'help', text: num(d.users.noPlace) + ' registered readers have not chosen a place yet. Districts also count phones that have not logged in.' }));
+
+      var three = h('div', { class: 'cols2', style: 'margin-top:4px' });
+      var top = h('div');
+      if (!d.topStories.length) top.appendChild(h('p', { class: 'help', text: 'No stories published in the last 7 days.' }));
+      d.topStories.forEach(function (a) {
+        top.appendChild(h('div', { class: 'mini' },
+          h('a', { href: '/n/' + a.slug, target: '_blank', rel: 'noopener', style: 'color:var(--text);font-weight:700;text-decoration:none', text: a.headline || a.slug }),
+          h('div', { class: 'meta', text: '👁 ' + num(a.views) + ' · 👍 ' + num(a.likes) + ' · ↗ ' + num(a.shares) + ' · 💬 ' + num(a.comments) + (a.places ? ' · ' + a.places : '') + (a.author ? ' · ' + a.author : '') })));
+      });
+      three.appendChild(card('Most read stories, last 7 days', top));
+      three.appendChild(card('Top citizen journalists', rankList(d.topJournalists, function (r) { return (r.name || r.phone || '—') + ' · ' + (LEVEL[r.level] || ''); },
+        function (r) { return r.approved_posts; }, function (r) { showUser(r.id); })));
+      b.appendChild(three);
+      fillDistricts(d.users.districts);
+    }).catch(function (err) { $('dUpdated').textContent = ''; msg('dMsg', err.message); });
+  }
+  $('dRefresh').addEventListener('click', loadDash);
+
+  // ================= Users (master admin) =================
+  function fillDistricts(list) {
+    var sel = $('uDistrict'), keep = state.uDistrictWanted || sel.value;
+    sel.innerHTML = ''; sel.appendChild(h('option', { value: '', text: 'All districts' }));
+    (list || []).forEach(function (dd) { sel.appendChild(h('option', { value: dd.id, text: dd.name + ' (' + dd.users + ')' })); });
+    sel.value = keep || '';
+  }
+  function userQuery(all) {
+    var p = ['kind=' + $('uKind').value, 'sort=' + $('uSort').value];
+    if ($('uQ').value.trim()) p.push('q=' + encodeURIComponent($('uQ').value.trim()));
+    if ($('uDistrict').value) p.push('districtId=' + $('uDistrict').value);
+    if (all) p.push('all=1'); else p.push('page=' + (state.uPage || 1), 'limit=50');
+    return '/admin/users?' + p.join('&');
+  }
+  function typeOf(u) {
+    if (u.status === 'SUSPENDED') return h('span', { class: 'pill blocked', text: 'Blocked' });
+    if (u.role !== 'READER') return h('span', { class: 'pill staff', text: ROLE[u.role] || u.role });
+    if (u.contributor_level) return lvl(u.contributor_level);
+    return h('span', { class: 'pill', text: 'Reader' });
+  }
+  function appText(u) { return u.platform ? (u.platform === 'web' ? 'Website' : u.platform === 'ios' ? 'iPhone' : 'Android') + (u.app_version ? ' ' + u.app_version : '') : '—'; }
+  function loadUsers() {
+    msg('uMsg', '');
+    if (!state.dash) call('GET', '/admin/dashboard').then(function (d) { state.dash = d; fillDistricts(d.users.districts); }).catch(function () {});
+    state.uDistrictWanted = '';
+    var rows = $('uRows'); rows.innerHTML = '';
+    rows.appendChild(h('tr', {}, h('td', { colspan: '11', class: 'help', text: 'Loading…' })));
+    call('GET', userQuery(false)).then(function (r) {
+      rows.innerHTML = '';
+      $('uCount').textContent = num(r.total) + (r.total === 1 ? ' person' : ' people');
+      if (!r.items.length) rows.appendChild(h('tr', {}, h('td', { colspan: '11', class: 'help', text: 'Nobody matches. Try another search or filter.' })));
+      r.items.forEach(function (u) {
+        rows.appendChild(h('tr', { onclick: function () { showUser(u.id); } },
+          h('td', {}, h('div', { style: 'font-weight:700', text: u.name || '(no name yet)' }), h('div', { class: 'sub', text: u.language === 'en' ? 'English' : 'Telugu' })),
+          h('td', {}, h('div', { text: u.phone ? u.phone.replace(/^\+91/, '') : (u.username || u.email || '—') }), u.phone && (u.username || u.email) ? h('div', { class: 'sub', text: u.username || u.email }) : null),
+          h('td', {}, typeOf(u)),
+          h('td', { text: u.places || '—' }),
+          h('td', { text: day(u.created_at) }),
+          h('td', { text: u.last_active ? ago(u.last_active) : '—' }),
+          h('td', { class: 'num', text: num(u.reads) }),
+          h('td', { class: 'num', text: num(u.likes) }),
+          h('td', { class: 'num', text: num(u.comments) }),
+          h('td', { class: 'num', text: num(u.stories) }),
+          h('td', { class: 'sub', text: appText(u) })));
+      });
+      var pages = Math.max(1, Math.ceil(r.total / r.limit));
+      $('uPage').textContent = 'Page ' + r.page + ' of ' + pages;
+      $('uPrev').disabled = r.page <= 1; $('uNext').disabled = r.page >= pages;
+    }).catch(function (err) { rows.innerHTML = ''; msg('uMsg', err.message); });
+  }
+  var uTimer = null;
+  $('uQ').addEventListener('input', function () { clearTimeout(uTimer); uTimer = setTimeout(function () { state.uPage = 1; loadUsers(); }, 350); });
+  ['uKind', 'uDistrict', 'uSort'].forEach(function (id) { $(id).addEventListener('change', function () { state.uPage = 1; loadUsers(); }); });
+  $('uPrev').addEventListener('click', function () { state.uPage = Math.max(1, (state.uPage || 1) - 1); loadUsers(); });
+  $('uNext').addEventListener('click', function () { state.uPage = (state.uPage || 1) + 1; loadUsers(); });
+  $('uCsv').addEventListener('click', function () {
+    var btn = $('uCsv'); btn.disabled = true; btn.textContent = 'Preparing…';
+    call('GET', userQuery(true)).then(function (r) {
+      var head = ['Name', 'Mobile', 'Email / login', 'Type', 'Level', 'Status', 'Language', 'Places', 'Joined', 'Last active', 'Reads', 'Likes', 'Bookmarks', 'Comments', 'Stories', 'Points', 'Approved stories', 'Days active', 'App'];
+      var lines = [head].concat(r.items.map(function (u) {
+        return [u.name, u.phone, u.username || u.email, u.role === 'READER' ? 'Reader' : (ROLE[u.role] || u.role), LEVEL[u.contributor_level] || '', u.status, u.language === 'en' ? 'English' : 'Telugu',
+          u.places, u.created_at ? new Date(u.created_at).toLocaleString('en-IN') : '', u.last_active ? new Date(u.last_active).toLocaleString('en-IN') : '',
+          u.reads, u.likes, u.bookmarks, u.comments, u.stories, u.points, u.approved_posts, u.days_active, appText(u)];
+      })).map(function (row) { return row.map(function (v) { var t = v == null ? '' : String(v); if (/^[=+\-@]/.test(t)) t = "'" + t; return '"' + t.replace(/"/g, '""') + '"'; }).join(','); });
+      var blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      var a = h('a', { href: URL.createObjectURL(blob), download: 'mavy-news-users-' + new Date().toISOString().slice(0, 10) + '.csv' });
+      document.body.appendChild(a); a.click(); a.remove();
+    }).catch(function (err) { msg('uMsg', err.message); })
+      .then(function () { btn.disabled = false; btn.textContent = '⬇ Download Excel'; });
+  });
+
+  function showUser(id) {
+    var ov = h('div', { class: 'overlay', onclick: function (e) { if (e.target === ov) close(); } });
+    var dr = h('div', { class: 'drawer' }, h('p', { class: 'help', text: 'Loading…' }));
+    ov.appendChild(dr); document.body.appendChild(ov);
+    function close() { ov.remove(); document.removeEventListener('keydown', esc); }
+    function esc(e) { if (e.key === 'Escape') close(); }
+    document.addEventListener('keydown', esc);
+    call('GET', '/admin/users/' + id).then(function (u) {
+      dr.innerHTML = '';
+      dr.appendChild(h('div', { class: 'row', style: 'margin-bottom:10px' },
+        h('h2', { style: 'margin:0', text: u.name || '(no name yet)' }),
+        h('button', { class: 'btn out small', style: 'flex:none', text: '✕ Close', onclick: close })));
+      function kv(pairs) {
+        var dl = h('dl', { class: 'kv' });
+        pairs.forEach(function (p) { if (p[1] === null || p[1] === undefined || p[1] === '') return; dl.appendChild(h('dt', { text: p[0] })); var dd = h('dd'); dd.appendChild(typeof p[1] === 'string' || typeof p[1] === 'number' ? document.createTextNode(String(p[1])) : p[1]); dl.appendChild(dd); });
+        return dl;
+      }
+      dr.appendChild(card('Profile', kv([
+        ['Type', typeOf(u)], ['Mobile', u.phone ? tel(u.phone) : null], ['Login name', u.username || u.email], ['Language', u.language === 'en' ? 'English' : 'Telugu'],
+        ['Joined', day(u.created_at)], ['Last active', u.last_active ? ago(u.last_active) : '—'],
+        ['Places', u.placesList.length ? u.placesList.map(function (p) { return p.name + (p.district && p.type !== 'DISTRICT' ? ' (' + p.district + ')' : '') + (p.primary ? ' ★' : ''); }).join(', ') : 'Not chosen'],
+        ['Sections', u.sections.length ? u.sections.join(', ') : 'All'],
+        ['Notifications', (u.notify_breaking ? 'Breaking ✔' : 'Breaking ✖') + ' · ' + (u.notify_district ? 'District ✔' : 'District ✖')],
+      ])));
+      dr.appendChild(card('Activity', kv([
+        ['Stories read', num(u.reads)], ['Likes', num(u.likes)], ['Saved stories', num(u.bookmarks)], ['Comments', num(u.comments)],
+        ['Stories written', num(u.stories)], ['Points', u.contributor_level ? num(u.points) + ' · ' + num(u.approved_posts) + ' approved' : null],
+        ['Days in the app', u.days_active ? num(u.days_active) + ' (counted from ' + day(u.app_first_seen) + ')' : null],
+        ['App', appText(u)], ['Logins', num(u.logins) + (u.sessions.last_login ? ' · last ' + ago(u.sessions.last_login) : '') + (u.sessions.active ? ' · logged in now on ' + u.sessions.active + (u.sessions.active === 1 ? ' device' : ' devices') : '')],
+      ])));
+      if (u.application) dr.appendChild(card('Journalist request', kv([
+        ['Status', u.application.status === 'PENDING' ? 'Waiting' : u.application.status === 'APPROVED' ? 'Approved' : 'Rejected'],
+        ['Reporting from', u.application.place], ['Sent', day(u.application.created_at)], ['Note', u.application.note]])));
+      function list(title, items, render) {
+        if (!items.length) return;
+        var box = h('div'); items.forEach(function (it) { box.appendChild(render(it)); }); dr.appendChild(card(title, box));
+      }
+      list('Stories written', u.stories, function (a) {
+        return h('div', { class: 'mini' }, h('span', { class: 'badge ' + a.status, text: STATUS[a.status] || a.status }), a.headline || '',
+          h('div', { class: 'meta', text: day(a.created_at) + (a.status === 'PUBLISHED' ? ' · 👁 ' + num(a.views) + ' · 👍 ' + num(a.likes) : '') }));
+      });
+      list('Recently read', u.recentReads, function (r) { return h('div', { class: 'mini' }, r.headline || r.slug, h('div', { class: 'meta', text: ago(r.read_at) })); });
+      list('Recent comments', u.recentComments, function (c) { return h('div', { class: 'mini' }, '“' + c.body + '”', h('div', { class: 'meta', text: (c.headline || '') + ' · ' + ago(c.created_at) + (c.status === 'HIDDEN' ? ' · hidden' : '') })); });
+      if (u.role === 'READER') {
+        var blocked = u.status === 'SUSPENDED', bmsg = h('div', { id: 'udMsg' });
+        dr.appendChild(h('div', { class: 'card' }, bmsg,
+          h('button', { class: 'btn ' + (blocked ? '' : 'red'), style: 'width:100%', text: blocked ? '✔ Allow this person again' : '⛔ Block this person',
+            onclick: function () {
+              if (!blocked && !confirm('Block ' + (u.name || u.phone) + '? They are logged out at once and cannot log in, comment or post until you allow them again.')) return;
+              call('PATCH', '/admin/users/' + u.id + '/status', { status: blocked ? 'ACTIVE' : 'SUSPENDED' })
+                .then(function () { close(); if (state.tab === 'users') loadUsers(); showUser(u.id); })
+                .catch(function (err) { msg('udMsg', err.message); });
+            } })));
+      }
+    }).catch(function (err) { dr.innerHTML = ''; dr.appendChild(h('div', { class: 'msg err', text: err.message })); dr.appendChild(h('button', { class: 'btn out', text: 'Close', onclick: close })); });
   }
 })();

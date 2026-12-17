@@ -1,7 +1,7 @@
 // MAVY NEWS — Phase 1 database schema (Drizzle ORM, PostgreSQL)
 import {
   pgTable, pgEnum, uuid, text, boolean, timestamp, integer, jsonb,
-  primaryKey, index, uniqueIndex, foreignKey,
+  primaryKey, index, uniqueIndex, foreignKey, date,
 } from 'drizzle-orm/pg-core';
 import { relations } from 'drizzle-orm';
 
@@ -444,3 +444,31 @@ export const autoNewsPosts = pgTable('auto_news_posts', {
   actorId: uuid('actor_id').references(() => users.id),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => ({ createdIdx: index('auto_news_posts_created_idx').on(t.createdAt) }));
+
+// ---------------- App usage (admin dashboard) ----------------
+/**
+ * One row per phone that uses the app: "guest:<id>" before login, the user id after phone login.
+ * Counting started on 17 Dec 2026. No IP address or phone model is stored.
+ */
+export const appDevices = pgTable('app_devices', {
+  subject: text('subject').primaryKey(),
+  /** set for logged-in users, and on a guest row once that phone logs in */
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  platform: text('platform'), // android | ios | web
+  appVersion: text('app_version'),
+  language: text('language'),
+  /** places chosen in the app (guests send them with the feed) */
+  locationIds: uuid('location_ids').array(),
+  firstSeen: ts('first_seen').notNull().defaultNow(),
+  lastSeen: ts('last_seen').notNull().defaultNow(),
+}, (t) => ({
+  firstIdx: index('app_devices_first_idx').on(t.firstSeen),
+  lastIdx: index('app_devices_last_idx').on(t.lastSeen),
+  userIdx: index('app_devices_user_idx').on(t.userId),
+}));
+
+/** Which phones opened the app on which day (India time) — for daily / weekly / monthly active counts. */
+export const appActiveDays = pgTable('app_active_days', {
+  day: date('day').notNull(),
+  subject: text('subject').notNull(),
+}, (t) => ({ pk: primaryKey({ columns: [t.day, t.subject] }), subjIdx: index('app_active_days_subject_idx').on(t.subject) }));
