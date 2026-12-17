@@ -1,6 +1,8 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { ytThumb } from './VideoPlayer';
 import type { ArticleCard } from '../api/types';
 import { useTheme } from '../theme';
 import { T, IconBtn } from './ui';
@@ -12,8 +14,20 @@ import { shareArticle, useToggleSave } from '../api/hooks';
 export function HeroImage({ a, height, instant }: { a: ArticleCard; height: number; instant?: boolean }) {
   const th = useTheme();
   const name = useName();
-  if (a.heroImageUrl)
-    return <Image source={{ uri: a.heroImageUrl }} style={{ width: '100%', height }} contentFit="cover" transition={instant ? 0 : 200} priority={instant ? 'high' : 'normal'} cachePolicy="memory-disk" accessibilityLabel={a.headline} />;
+  const uri = a.heroImageUrl ?? (a.youtubeId ? ytThumb(a.youtubeId) : null);
+  if (uri)
+    return (
+      <View style={{ width: '100%', height }}>
+        <Image source={{ uri }} style={{ width: '100%', height }} contentFit="cover" transition={instant ? 0 : 200} priority={instant ? 'high' : 'normal'} cachePolicy="memory-disk" accessibilityLabel={a.headline} />
+        {a.youtubeId ? (
+          <View style={styles.playWrap} pointerEvents="none">
+            <View style={[styles.play, { width: Math.min(64, height / 2.5), height: Math.min(64, height / 2.5), borderRadius: 999 }]}>
+              <Ionicons name="play" size={Math.min(32, height / 5)} color="#fff" style={{ marginLeft: 3 }} />
+            </View>
+          </View>
+        ) : null}
+      </View>
+    );
   return (
     <View style={{ width: '100%', height, backgroundColor: a.isBreaking ? th.red : th.navy, alignItems: 'center', justifyContent: 'center' }}>
       <T bold color="#fff" size={13} style={{ opacity: 0.7, letterSpacing: 2 }}>MAVY NEWS</T>
@@ -57,7 +71,7 @@ export function NewsCard({ a, onPress }: { a: ArticleCard; onPress: () => void }
   const th = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.card, { backgroundColor: th.card, opacity: pressed ? 0.92 : 1 }]}>
-      {a.heroImageUrl ? <HeroImage a={a} height={180} /> : null}
+      {a.heroImageUrl || a.youtubeId ? <HeroImage a={a} height={180} /> : null}
       <View style={{ padding: 14 }}>
         <Meta a={a} />
         <T bold size={18} style={{ marginTop: 6 }}>{a.headline}</T>
@@ -72,6 +86,8 @@ export function NewsCard({ a, onPress }: { a: ArticleCard; onPress: () => void }
 }
 
 const styles = StyleSheet.create({
+  playWrap: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  play: { backgroundColor: 'rgba(220,38,38,0.92)', alignItems: 'center', justifyContent: 'center' },
   card: { borderRadius: 16, overflow: 'hidden', marginHorizontal: 12, marginBottom: 14, elevation: 1, shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } },
   metaRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 6 },
   badge: { paddingHorizontal: 7, paddingVertical: 1, borderRadius: 4 },

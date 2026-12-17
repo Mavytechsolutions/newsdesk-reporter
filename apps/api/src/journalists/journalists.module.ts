@@ -40,6 +40,7 @@ import {
 } from '../db/schema';
 import { AuthUser, ClientIp, CurrentUser, Public, Roles } from '../common/auth.decorators';
 import { PushService } from '../push/push.module';
+import { cleanVideo } from '../common/youtube';
 import { AuditService } from '../audit/audit.module';
 import { LocationsModule, LocationsService, isWithinAny } from '../locations/locations.module';
 import { slugify } from '../common/text';
@@ -66,6 +67,8 @@ class PostDto {
   @IsUUID() categoryId: string;
   @IsUUID() locationId: string;
   @IsOptional() @IsUrl({ require_tld: false, require_protocol: true }) heroImageUrl?: string | null;
+  /** YouTube link — the journalist uploads the video to YouTube and pastes the link */
+  @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
 }
 class ListDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
@@ -179,6 +182,7 @@ export class JournalistsService {
       const [a] = await tx.insert(articles).values({
         slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId,
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (u.name ?? 'MAVY NEWS') : null,
+        youtubeId: cleanVideo(dto.videoUrl) ?? null,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values({ articleId: a.id, language: dto.language, headline: dto.headline.trim(), summary: summaryOf(dto.body), body: dto.body.trim() });
       await tx.insert(articleLocations).values({ articleId: a.id, locationId: dto.locationId });
@@ -199,6 +203,7 @@ export class JournalistsService {
       const res = await tx.update(articles).set({
         status: 'SUBMITTED', categoryId: dto.categoryId, updatedAt: new Date(),
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? a.heroImageCredit ?? 'MAVY NEWS' : null,
+        youtubeId: cleanVideo(dto.videoUrl) ?? null,
       }).where(and(eq(articles.id, id), eq(articles.status, 'CHANGES_REQUESTED'))).returning({ id: articles.id });
       if (!res.length) throw new BadRequestException('This story was just changed. Please refresh.');
       await tx.delete(articleTranslations).where(eq(articleTranslations.articleId, id));
@@ -229,6 +234,7 @@ export class JournalistsService {
         category: { id: a.category.id, slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
         location: a.locations[0] ? { id: a.locations[0].location.id, nameEn: a.locations[0].location.nameEn, nameTe: a.locations[0].location.nameTe } : null,
         heroImageUrl: a.heroImageUrl,
+        youtubeId: a.youtubeId ?? null,
         editorNote: lastNote?.note ?? null,
         points: pts.find((p) => p.articleId === a.id)?.points ?? 0,
         createdAt: a.createdAt, publishedAt: a.publishedAt,

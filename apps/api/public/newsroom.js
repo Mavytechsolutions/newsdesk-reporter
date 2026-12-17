@@ -176,6 +176,7 @@
       if (!$('photoCredit').value.trim()) throw new Error('ఫోటో క్రెడిట్ రాయండి (Photo credit is required)');
       body.heroImageUrl = state.photoUrl; body.heroImageCredit = $('photoCredit').value.trim();
     }
+    body.videoUrl = $('videoUrl').value.trim() || null;
     if ($('scheduledAt').value) body.scheduledAt = new Date($('scheduledAt').value).toISOString();
     return body;
   }
@@ -240,6 +241,7 @@
       $('breaking').checked = a.isBreaking;
       $('tags').value = (a.tags || []).map(function (t) { return t.tag; }).join(', ');
       if (a.heroImageUrl) { setPhoto(a.heroImageUrl); $('photoCredit').value = a.heroImageCredit || ''; }
+      $('videoUrl').value = a.youtubeId ? 'https://youtu.be/' + a.youtubeId : '';
       // place: pick the district this story belongs to
       var locs = (a.locations || []).map(function (l) { return l.location; });
       var dist = state.districts.filter(function (d) { return locs.some(function (l) { return l.id === d.id || l.path.indexOf('/' + d.id + '/') >= 0; }); })[0];

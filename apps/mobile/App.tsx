@@ -21,7 +21,7 @@ import { PlacesScreen } from './src/screens/PlacesScreen';
 import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { CommentsScreen } from './src/screens/CommentsScreen';
 import { ShareCardHost } from './src/share/ShareCard';
-import { BookmarksScreen, HistoryScreen, LoginScreen, ProfileScreen, TopicsScreen } from './src/screens/OtherScreens';
+import { BookmarksScreen, HistoryScreen, LoginScreen, ProfileScreen, TopicsScreen, VideosScreen } from './src/screens/OtherScreens';
 import { BecomeJournalistScreen, JournalistDeskScreen, JournalistWatcher, WriteStoryScreen } from './src/screens/JournalistScreens';
 import { AdminHomeScreen, AdminJournalistsScreen, AdminLoginScreen, AdminPasswordScreen, AdminRequestsScreen, AdminReviewScreen, AdminSubAdminsScreen } from './src/screens/AdminScreens';
 
@@ -66,7 +66,7 @@ function MainTabs() {
       })}
     >
       <Tabs.Screen name="Home" component={HomeScreen} options={{ title: t.home }} />
-      {/* Videos tab comes back when video news is ready (it was an empty "coming soon" page) */}
+      <Tabs.Screen name="Videos" component={VideosScreen} options={{ title: t.videos, headerShown: true }} />
       <Tabs.Screen name="Explore" component={ExploreScreen} options={{ title: t.explore }} />
       <Tabs.Screen name="Bookmarks" component={BookmarksScreen} options={{ title: t.bookmarks }} />
       <Tabs.Screen name="Profile" component={ProfileScreen} options={{ title: t.profile }} />

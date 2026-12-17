@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import * as Speech from 'expo-speech';
 import { Ionicons } from '@expo/vector-icons';
 import { useArticle, useReaction, markRead, shareArticle, useToggleSave } from '../api/hooks';
 import { MoreSheet } from '../components/StoryPage';
 import { HeroImage, Meta } from '../components/NewsCard';
+import { VideoPlayer } from '../components/VideoPlayer';
 import { Chip, ErrorState, FeedSkeleton, T } from '../components/ui';
 import { useTheme } from '../theme';
 import { timeAgo, useName, useT } from '../i18n';
@@ -31,6 +32,7 @@ export function ArticleScreen({ route, navigation }: any) {
 }
 
 function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: 'te' | 'en'; setLang: (l: 'te' | 'en') => void; navigation: any }) {
+  const { width: winW } = useWindowDimensions();
   const th = useTheme();
   const t = useT();
   const name = useName();
@@ -58,7 +60,7 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: th.card }} contentContainerStyle={{ paddingBottom: 40 }}>
-      {a.heroImageUrl ? <HeroImage a={a} height={240} /> : null}
+      {a.youtubeId ? <VideoPlayer id={a.youtubeId} width={winW} /> : a.heroImageUrl ? <HeroImage a={a} height={240} /> : null}
       {a.heroImageCredit ? <T size={11} color={th.muted} style={{ paddingHorizontal: 16, paddingTop: 4 }}>{t.photo}: {a.heroImageCredit}</T> : null}
       <View style={{ padding: 16 }}>
         <Meta a={a} />
@@ -108,7 +110,7 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
             <T bold size={18} style={{ marginTop: 24, marginBottom: 8 }}>{t.related}</T>
             {a.related.map((r) => (
               <Pressable key={r.id} onPress={() => navigation.push('Article', { slug: r.slug })} style={[styles.related, { borderColor: th.border }]}>
-                {r.heroImageUrl ? <View style={{ width: 84, height: 64, borderRadius: 8, overflow: 'hidden', marginRight: 12 }}><HeroImage a={r} height={64} /></View> : null}
+                {r.heroImageUrl || r.youtubeId ? <View style={{ width: 84, height: 64, borderRadius: 8, overflow: 'hidden', marginRight: 12 }}><HeroImage a={r} height={64} /></View> : null}
                 <View style={{ flex: 1 }}>
                   <T bold size={14} numberOfLines={3}>{r.headline}</T>
                   <T size={12} color={th.muted}>{timeAgo(r.publishedAt, t)}</T>

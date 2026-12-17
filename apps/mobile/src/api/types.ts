@@ -39,6 +39,8 @@ export interface ArticleCard {
   shareCount: number;
   heroImageUrl: string | null;
   heroImageCredit: string | null;
+  /** YouTube video id when the story has a video */
+  youtubeId?: string | null;
   publishedAt: string;
   updatedAt: string;
   shareUrl: string;
@@ -102,6 +104,7 @@ export interface MyPost {
   category: { id: string; slug: string; nameEn: string; nameTe: string };
   location: { id: string; nameEn: string; nameTe: string } | null;
   heroImageUrl: string | null;
+  youtubeId?: string | null;
   editorNote: string | null;
   points: number;
   createdAt: string;

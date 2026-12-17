@@ -5,7 +5,7 @@ import {
   BadRequestException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException,
   Param, ParseUUIDPipe, Post, Put, Query, Body,
 } from '@nestjs/common';
-import { and, desc, eq, exists, gte, ilike, inArray, lte, or, sql, SQL } from 'drizzle-orm';
+import { and, desc, eq, exists, gte, ilike, inArray, lte, or, sql, SQL, isNotNull } from 'drizzle-orm';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { Db, InjectDb } from '../db/db.module';
@@ -93,6 +93,8 @@ export class FeedService {
       where.push(this.withinAny(p.locationIds));
     } else if (tab === 'breaking') {
       where.push(eq(articles.isBreaking, true));
+    } else if (tab === 'videos') {
+      where.push(isNotNull(articles.youtubeId));
     } else {
       const [c] = await this.db.select().from(categories).where(eq(categories.slug, tab));
       if (!c || c.isVirtual) throw new NotFoundException('Unknown news tab');

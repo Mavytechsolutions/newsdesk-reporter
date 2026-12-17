@@ -158,7 +158,7 @@ function layout(ctx: Ctx, o: { title: string; description: string; body: string;
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/site/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site/site.css?v=4">
+<link rel="stylesheet" href="/site/site.css?v=5">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.description)}"><meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
@@ -267,7 +267,7 @@ class SiteController {
     res.status(status).type('html')
       .setHeader('Cache-Control', `public, max-age=${maxAge}`)
       .setHeader('Vary', 'Cookie')
-      .setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https: http:; font-src 'self'; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
+      .setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: https: http:; font-src 'self'; style-src 'self'; script-src 'self'; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'")
       .send(html);
   }
 
@@ -382,6 +382,7 @@ class SiteController {
     const body = `<article class="story ${catCls(a.category.slug)}">
 <div class="head"><p class="crumb"><a href="/c/${esc(a.category.slug)}">${esc(catName(ctx, card))}</a>${other ? ` &nbsp; <a href="?lang=${other}" lang="${other}">${other === 'en' ? 'Read in English' : 'తెలుగులో చదవండి'}</a>` : ''}</p>
 <h1>${esc(a.headline)}</h1>${showSummary ? `<p class="sum">${esc(a.summary)}</p>` : ''}${meta(ctx, card)}</div>
+${(a as any).youtubeId ? `<figure class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc((a as any).youtubeId)}" title="${esc(a.headline)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>` : ''}
 ${img ? `<figure><img src="${esc(img)}" alt="" width="1280" height="720" fetchpriority="high">${a.heroImageCredit ? `<figcaption>${T(ctx, 'ఫోటో', 'Photo')}: ${esc(a.heroImageCredit)}</figcaption>` : ''}</figure>` : ''}
 <div class="text">${paras}</div>
 <p class="source">${credit}<br>${source}<br><a href="/contact">${T(ctx, 'ఈ వార్త గురించి మమ్మల్ని సంప్రదించండి', 'Contact us about this story')}</a></p>
@@ -390,7 +391,7 @@ ${img ? `<figure><img src="${esc(img)}" alt="" width="1280" height="720" fetchpr
 ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి మరిన్ని వార్తలు', 'More like this')}</h2></div>${list(ctx, card.related)}` : ''}`;
     const published = a.publishedAt instanceof Date ? a.publishedAt.toISOString() : a.publishedAt;
     this.send(res, layout(ctx, {
-      title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article', image: img ? absolute(img) : null, body,
+      title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article', image: img ? absolute(img) : (a as any).youtubeId ? `https://i.ytimg.com/vi/${(a as any).youtubeId}/hqdefault.jpg` : null, body,
       side: await this.sideHtml(ctx),
       jsonld: {
         '@context': 'https://schema.org', '@type': 'NewsArticle', headline: String(a.headline).slice(0, 110), description: a.summary,

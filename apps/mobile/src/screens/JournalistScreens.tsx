@@ -24,6 +24,9 @@ function done(message: string, ok: string, then: () => void) {
   Alert.alert('MAVY NEWS', message, [{ text: ok, onPress: then }], { cancelable: false });
 }
 
+/** youtube.com/watch?v=…, youtu.be/…, youtube.com/shorts/… (the server checks again) */
+const isYoutube = (v: string) => /^(https?:\/\/)?((www|m)\.)?(youtube\.com\/(watch\?(.*&)?v=|shorts\/|live\/|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{11}/.test(v.trim());
+
 // ---------- words (Telugu / English) ----------
 const W = {
   te: {
@@ -47,6 +50,7 @@ const W = {
     myStories: 'నా వార్తలు', noStories: 'ఇంకా వార్తలు పంపలేదు. "వార్త రాయండి" నొక్కండి.',
     editorSays: 'ఎడిటర్ సూచన', fixResend: 'సరిచేసి మళ్లీ పంపండి',
     lang: 'భాష', headline: 'హెడ్‌లైన్', headlinePh: 'చిన్నగా, స్పష్టంగా — ఏమి జరిగింది?', body: 'పూర్తి వార్త', bodyPh: 'ఎవరు, ఏమి, ఎక్కడ, ఎప్పుడు, ఎందుకు — వివరంగా రాయండి.',
+    video: 'వీడియో — YouTube లింక్ (ఐచ్ఛికం)', videoHint: 'వీడియోను MAVY NEWS YouTube ఛానెల్‌లో పెట్టి, YouTube యాప్‌లో Share → Copy link చేసి ఇక్కడ పేస్ట్ చేయండి.', badVideo: 'ఇది YouTube వీడియో లింక్ కాదు',
     category: 'వర్గం', place: 'ప్రాంతం', photo: 'ఫోటో (ఐచ్ఛికం)', photoHint: 'మీరే తీసిన ఫోటో మాత్రమే. ఇంటర్నెట్ ఫోటోలు వద్దు (కాపీరైట్).',
     sendStory: 'ఎడిటర్‌కు పంపండి', storySent: 'వార్త ఎడిటర్‌కు పంపబడింది! ఆమోదం తర్వాత యాప్‌లో కనిపిస్తుంది, మీకు పాయింట్లు వస్తాయి.',
     needHeadline: 'హెడ్‌లైన్ కనీసం 10 అక్షరాలు ఉండాలి', needBody: 'వార్త కనీసం 30 అక్షరాలు ఉండాలి', needCat: 'వర్గం ఎంచుకోండి',
@@ -74,6 +78,7 @@ const W = {
     myStories: 'My stories', noStories: 'No stories yet. Tap "Write a story".',
     editorSays: 'Editor says', fixResend: 'Fix and resend',
     lang: 'Language', headline: 'Headline', headlinePh: 'Short and clear — what happened?', body: 'Full story', bodyPh: 'Who, what, where, when, why — in detail.',
+    video: 'Video — YouTube link (optional)', videoHint: 'Put the video on YouTube, then in the YouTube app press Share → Copy link and paste it here.', badVideo: 'This is not a YouTube video link',
     category: 'Category', place: 'Place', photo: 'Photo (optional)', photoHint: 'Only photos you took yourself. No internet photos (copyright).',
     sendStory: 'Send to editor', storySent: 'Story sent to the editor! It appears in the app after approval, and you get points.',
     needHeadline: 'Headline needs at least 10 letters', needBody: 'Story needs at least 30 letters', needCat: 'Choose a category',
@@ -417,6 +422,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
     editing?.location ? { district: { ...editing.location, type: 'DISTRICT' } as Place } : {});
   const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [keepPhoto, setKeepPhoto] = useState<string | null>(editing?.heroImageUrl ?? null);
+  const [video, setVideo] = useState(editing?.youtubeId ? `https://youtu.be/${editing.youtubeId}` : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -425,12 +431,13 @@ export function WriteStoryScreen({ navigation, route }: any) {
     if (headline.trim().length < 10) return setError(w.needHeadline);
     if (body.trim().length < 30) return setError(w.needBody);
     if (!categoryId) return setError(w.needCat);
+    if (video.trim() && !isYoutube(video)) return setError(w.badVideo);
     if (!placeOf(place)) return setError(w.needPlace);
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
       if (photo) heroImageUrl = (await apiUpload<{ url: string }>('/journalist/media', {}, photo)).url;
-      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, locationId: placeOf(place)!.id, heroImageUrl };
+      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, locationId: placeOf(place)!.id, heroImageUrl, videoUrl: video.trim() || null };
       if (editing) await api(`/journalist/posts/${editing.id}`, { method: 'PATCH', body: payload });
       else await api('/journalist/posts', { method: 'POST', body: payload });
       await qc.invalidateQueries({ queryKey: ['journalist'] });
@@ -482,6 +489,13 @@ export function WriteStoryScreen({ navigation, route }: any) {
           <Pressable onPress={() => setKeepPhoto(null)}><T color={th.red} size={13} style={{ marginTop: 6 }}>✕ {w.change}</T></Pressable>
         </View>
       ) : <PhotoField photo={photo} setPhoto={setPhoto} />}
+
+      <T bold style={styles.label}>{w.video}</T>
+      <T size={12.5} color={th.muted} style={{ marginBottom: 6 }}>{w.videoHint}</T>
+      <TextInput value={video} onChangeText={setVideo} placeholder="https://youtu.be/…" placeholderTextColor={th.muted} autoCapitalize="none" autoCorrect={false}
+        keyboardType="url" maxLength={300} style={[styles.input, { color: th.text, borderColor: video && !isYoutube(video) ? th.red : th.border, backgroundColor: th.card }]}
+        accessibilityLabel={w.video} />
+      {video && !isYoutube(video) ? <T size={12.5} color={th.red} style={{ marginTop: 4 }}>{w.badVideo}</T> : null}
 
       {error ? <T color={th.red} bold style={{ marginTop: 12 }}>{error}</T> : null}
       <Button title={busy ? w.wait : w.sendStory} icon="send" loading={busy} disabled={busy} onPress={submit} style={{ marginTop: 18 }} />

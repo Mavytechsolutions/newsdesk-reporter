@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { FeedList } from '../components/FeedList';
 import { useFocusEffect } from '@react-navigation/native';
 import { Alert, FlatList, Linking, Pressable, ScrollView, StyleSheet, TextInput, View, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +9,7 @@ import Constants from 'expo-constants';
 import { FlipDeck } from '../components/FlipDeck';
 import { StoryPage } from '../components/StoryPage';
 import { Button, Chip, EmptyState, ErrorState, FeedSkeleton, T } from '../components/ui';
-import { useCategories, useHistory, useJournalistMe, useMe } from '../api/hooks';
+import { useCategories, useFeed, useHistory, useJournalistMe, useMe } from '../api/hooks';
 import { api, logout, saveLogin, useAuth, ApiError, serverUrl, switchServer, testServer } from '../api/client';
 import type { ArticleCard } from '../api/types';
 import { useFont, useTheme } from '../theme';
@@ -43,9 +44,11 @@ export function BookmarksScreen({ navigation }: any) {
 export function VideosScreen({ navigation }: any) {
   const th = useTheme();
   const t = useT();
+  const q = useFeed('videos');
   return (
     <View style={{ flex: 1, backgroundColor: th.bg }}>
-      <EmptyState icon="videocam-outline" title={t.videosSoon} hint={t.videosSoonHint} action={{ title: t.readTop, onPress: () => navigation.navigate('Home') }} />
+      <FeedList query={q} mode="compact"
+        empty={<EmptyState icon="videocam-outline" title={t.videosSoon} hint={t.videosSoonHint} action={{ title: t.readTop, onPress: () => navigation.navigate('Home') }} />} />
     </View>
   );
 }

@@ -1,3 +1,4 @@
+import { cleanVideo } from '../common/youtube';
 import {
   BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit,
 } from '@nestjs/common';
@@ -115,6 +116,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         sourceName: dto.sourceName,
         heroImageUrl: dto.heroImageUrl,
         heroImageCredit: dto.heroImageCredit,
+        youtubeId: cleanVideo(dto.videoUrl) ?? null,
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values(dto.translations.map((t) => ({ ...t, articleId: a.id })));
@@ -139,9 +141,11 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     }
 
     await this.db.transaction(async (tx) => {
-      const { translations, locationIds, tags, correctionNote, scheduledAt, ...fields } = dto;
+      const { translations, locationIds, tags, correctionNote, scheduledAt, videoUrl, ...fields } = dto;
+      const video = cleanVideo(videoUrl);
       await tx.update(articles).set({
         ...fields,
+        ...(video !== undefined ? { youtubeId: video } : {}),
         ...(scheduledAt !== undefined ? { scheduledAt: scheduledAt ? new Date(scheduledAt) : null } : {}),
         updatedAt: new Date(),
       }).where(eq(articles.id, id));
@@ -293,6 +297,8 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       shareCount: a.shareCount,
       heroImageUrl: a.heroImageUrl,
       heroImageCredit: a.heroImageCredit,
+      /** YouTube video id when the story has a video */
+      youtubeId: a.youtubeId ?? null,
       publishedAt: a.publishedAt,
       updatedAt: a.updatedAt,
       shareUrl: `${config.publicWebUrl}/n/${a.slug}`,

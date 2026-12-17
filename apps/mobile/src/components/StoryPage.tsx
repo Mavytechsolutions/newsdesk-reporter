@@ -50,7 +50,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [a.slug],
   );
-  const hasPhoto = !!a.heroImageUrl;
+  const hasPhoto = !!(a.heroImageUrl || a.youtubeId); // a video shows its YouTube picture with a play mark
   const imageH = hasPhoto ? Math.round(height * 0.42) : 0; // no photo → no empty box, the words start at the top
   const place = a.locations[0] ? name(a.locations[0]) : '';
   const BAR = 64;

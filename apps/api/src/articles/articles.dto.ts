@@ -25,6 +25,8 @@ export class CreateArticleDto {
   @IsOptional() @IsString() @MaxLength(120) sourceName?: string;
   @IsOptional() @IsUrl({ protocols: ['http', 'https'], require_tld: false }) heroImageUrl?: string;
   @IsOptional() @IsString() @MaxLength(120) heroImageCredit?: string;
+  /** YouTube link (or id) — the video plays inside the story */
+  @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
   @IsOptional() @IsISO8601() scheduledAt?: string;
 }
 
@@ -38,6 +40,7 @@ export class UpdateArticleDto {
   @IsOptional() @IsString() @MaxLength(120) sourceName?: string;
   @IsOptional() @IsUrl({ protocols: ['http', 'https'], require_tld: false }) heroImageUrl?: string;
   @IsOptional() @IsString() @MaxLength(120) heroImageCredit?: string;
+  @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
   @IsOptional() @IsISO8601() scheduledAt?: string | null;
   /** Required when editing an already-published story — shown to readers as a correction note. */
   @IsOptional() @IsString() @MaxLength(500) correctionNote?: string;
