@@ -32,13 +32,14 @@ export function PlacePicker({ onDone, doneLabel, onSkip }: { onDone: (p: Place[]
   const mandals = useMemo(() => (children.data ?? []).filter((c) => c.type === 'MANDAL' || c.type === 'MUNICIPALITY')
     .sort((a, b) => a.nameEn.localeCompare(b.nameEn)), [children.data]);
   const [mandal, setMandal] = useState<Place | null>(null); // null = all mandals of the district
+  const [allDistricts, setAllDistricts] = useState(false); // the whole state
   const [saved, setSaved] = useState<Place[]>(useSettings.getState().places);
   const [sheet, setSheet] = useState<null | 'state' | 'district' | 'mandal'>(null);
   const [err, setErr] = useState('');
 
-  const current = mandal ?? district;
+  const current = mandal ?? district ?? (allDistricts && st ? st : null);
   const addCurrent = (list: Place[]) => (current && !list.some((p) => p.id === current.id) ? [...list, current].slice(0, 10) : list);
-  const resetPick = () => { setDistrict(null); setMandal(null); };
+  const resetPick = () => { setDistrict(null); setMandal(null); setAllDistricts(false); };
 
   if (states.isError || districts.isError)
     return (
@@ -46,17 +47,6 @@ export function PlacePicker({ onDone, doneLabel, onSkip }: { onDone: (p: Place[]
         <ErrorState error={states.error ?? districts.error} onRetry={() => { states.refetch(); districts.refetch(); }} />
       </View>
     );
-
-  const field = (label: string, value: string | null, onPress: () => void, disabled = false) => (
-    <View style={{ marginBottom: 14, opacity: disabled ? 0.45 : 1 }}>
-      <T bold size={13} color={th.muted} style={{ marginBottom: 6 }}>{label}</T>
-      <Pressable onPress={disabled ? () => setErr(t.plNeedDistrict) : onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value ?? t.plChoose}`}
-        style={({ pressed }) => [styles.field, { backgroundColor: th.card, borderColor: value ? th.green : th.border, opacity: pressed ? 0.8 : 1 }]}>
-        <T size={17} bold={!!value} color={value ? th.text : th.muted} style={{ flex: 1 }} numberOfLines={1}>{value ?? t.plChoose}</T>
-        <Ionicons name="chevron-down" size={22} color={th.muted} />
-      </Pressable>
-    </View>
-  );
 
   return (
     <View style={{ flex: 1, backgroundColor: th.bg }}>
@@ -80,9 +70,12 @@ export function PlacePicker({ onDone, doneLabel, onSkip }: { onDone: (p: Place[]
           </View>
         )}
 
-        {field(t.plState, st ? name(st) : null, () => setSheet('state'))}
-        {field(t.plDistrict, district ? name(district) : null, () => setSheet('district'))}
-        {field(t.plMandal, district ? (mandal ? name(mandal) : t.plAllMandals) : null, () => setSheet('mandal'), !district)}
+        <DropField label={t.plState} value={st ? name(st) : null} onPress={() => setSheet('state')} />
+        <DropField label={t.plDistrict} value={district ? name(district) : allDistricts ? t.plAllDistricts : null} onPress={() => setSheet('district')} />
+        {!allDistricts && (
+          <DropField label={t.plMandal} value={district ? (mandal ? name(mandal) : t.plAllMandals) : null} onPress={() => setSheet('mandal')}
+            disabled={!district} onDisabledPress={() => setErr(t.plNeedDistrict)} />
+        )}
         {err ? <T color={th.red} size={14} style={{ marginBottom: 10 }}>{err}</T> : null}
 
         {current && (
@@ -108,8 +101,10 @@ export function PlacePicker({ onDone, doneLabel, onSkip }: { onDone: (p: Place[]
         visible={sheet === 'state'} title={t.plState} items={states.data ?? []} selectedId={st?.id}
         onPick={(p) => { if (p && p.id !== st?.id) { setStateId(p.id); resetPick(); } setSheet(null); }} onClose={() => setSheet(null)} />
       <PickSheet
-        visible={sheet === 'district'} title={t.plDistrict} items={districtList} selectedId={district?.id} loading={!districts.data} search
-        onPick={(p) => { if (p && p.id !== district?.id) { setDistrict(p); setMandal(null); } setSheet(null); setErr(''); }} onClose={() => setSheet(null)} />
+        visible={sheet === 'district'} title={t.plDistrict} items={districtList} selectedId={district?.id ?? (allDistricts ? '' : '-')} loading={!districts.data} search
+        allLabel={t.plAllDistricts}
+        onPick={(p) => { if (!p) { setDistrict(null); setMandal(null); setAllDistricts(true); } else if (p.id !== district?.id) { setDistrict(p); setMandal(null); setAllDistricts(false); } setSheet(null); setErr(''); }}
+        onClose={() => setSheet(null)} />
       <PickSheet
         visible={sheet === 'mandal'} title={t.plMandal} items={mandals} selectedId={mandal?.id ?? ''} loading={!!district && !children.data} search
         allLabel={t.plAllMandals} emptyText={t.mandalsSoon}
@@ -118,8 +113,26 @@ export function PlacePicker({ onDone, doneLabel, onSkip }: { onDone: (p: Place[]
   );
 }
 
+/** A box that looks like a dropdown: label above, chosen value (or "Choose") inside, arrow on the right. */
+export function DropField({ label, value, onPress, disabled, onDisabledPress }: {
+  label: string; value: string | null; onPress: () => void; disabled?: boolean; onDisabledPress?: () => void;
+}) {
+  const th = useTheme();
+  const t = useT();
+  return (
+    <View style={{ marginBottom: 14, opacity: disabled ? 0.45 : 1 }}>
+      <T bold size={13} color={th.muted} style={{ marginBottom: 6 }}>{label}</T>
+      <Pressable onPress={disabled ? onDisabledPress : onPress} accessibilityRole="button" accessibilityLabel={`${label}: ${value ?? t.plChoose}`}
+        style={({ pressed }) => [styles.field, { backgroundColor: th.card, borderColor: value ? th.green : th.border, opacity: pressed ? 0.8 : 1 }]}>
+        <T size={17} bold={!!value} color={value ? th.text : th.muted} style={{ flex: 1 }} numberOfLines={1}>{value ?? t.plChoose}</T>
+        <Ionicons name="chevron-down" size={22} color={th.muted} />
+      </Pressable>
+    </View>
+  );
+}
+
 /** Bottom sheet with a plain list (and a search box for long lists). `allLabel` adds a first row that picks null. */
-function PickSheet({ visible, title, items, selectedId, onPick, onClose, loading, search, allLabel, emptyText }: {
+export function PickSheet({ visible, title, items, selectedId, onPick, onClose, loading, search, allLabel, emptyText }: {
   visible: boolean; title: string; items: Place[]; selectedId?: string; onPick: (p: Place | null) => void; onClose: () => void;
   loading?: boolean; search?: boolean; allLabel?: string; emptyText?: string;
 }) {

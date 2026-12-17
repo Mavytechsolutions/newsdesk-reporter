@@ -80,6 +80,14 @@ a.tel{color:var(--navy);font-weight:700}
 </style>
 <style>
 main.wide{max-width:1120px}
+.tabs button{position:relative}
+.tabs button .dot{display:inline-block;min-width:22px;background:var(--red);color:#fff;border-radius:999px;font-size:12px;line-height:20px;padding:0 6px;margin-left:6px;vertical-align:middle;animation:pop .3s ease-out}
+@keyframes pop{from{transform:scale(.4)}to{transform:scale(1)}}
+.toast{position:fixed;bottom:20px;right:20px;z-index:30;background:var(--navy);color:#fff;border-radius:14px;padding:12px 14px 12px 18px;box-shadow:0 8px 30px rgba(0,0,0,.25);display:flex;align-items:center;gap:12px;max-width:calc(100% - 24px);font-weight:600}
+.toast button{border:0;border-radius:10px;padding:8px 12px;font-weight:700}
+.toast .go{background:var(--green);color:#fff}.toast .x{background:transparent;color:#fff;opacity:.7;padding:8px}
+.alertbar{background:#FFF4E5;border:1.5px solid #F5C27A;border-radius:14px;padding:12px 14px;margin-bottom:14px;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-weight:600}
+.alertbar button{border:0;border-radius:10px;padding:8px 12px;font-weight:700;background:var(--navy);color:#fff}
 .sec-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:4px 2px 10px}
 .sec-h h2{margin:0;font-size:18px}.sec-h span{font-size:13px;color:var(--muted)}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:18px}
@@ -163,6 +171,7 @@ table.users td .sub{font-size:12px;color:var(--muted)}
     <!-- DASHBOARD (master admin only) -->
     <section id="dash" class="hidden">
       <div class="sec-h"><span id="dUpdated"></span><button class="btn out small" id="dRefresh" style="flex:none">↻ Refresh</button></div>
+      <div id="dAlert"></div>
       <div id="dMsg"></div>
       <div id="dBody"></div>
     </section>

@@ -92,11 +92,66 @@
     if (allowed) { switchTab(state.tab); counts(); }
   }
 
-  function counts() {
-    call('GET', '/newsroom/articles?limit=1&source=journalist&statuses=SUBMITTED,IN_REVIEW').then(function (r) { $('cWaiting').textContent = r.total; }).catch(function () {});
-    call('GET', '/admin/journalist-applications?status=PENDING').then(function (r) { $('cApps').textContent = r.length; }).catch(function () {});
-    call('GET', '/admin/journalists').then(function (r) { $('cJournalists').textContent = r.length; }).catch(function () {});
+  // ---------- counts + "something new is waiting" signs (checked every 30 seconds) ----------
+  var pending = { stories: null, requests: null };
+  function setDot(tab, n) {
+    var b = document.querySelector('.tabs button[data-tab="' + tab + '"]'); if (!b) return;
+    var d = b.querySelector('.dot');
+    if (!n) { if (d) d.remove(); return; }
+    if (!d) { d = h('span', { class: 'dot' }); b.appendChild(d); }
+    d.textContent = n > 99 ? '99+' : String(n);
   }
+  function beep() {
+    try {
+      var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+      var c = new A(), o = c.createOscillator(), g = c.createGain();
+      o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = 0.08;
+      o.start(); o.frequency.setValueAtTime(1175, c.currentTime + 0.12); o.stop(c.currentTime + 0.28);
+    } catch (e) { /* sound is optional */ }
+  }
+  function toast(text, tab) {
+    var old = document.querySelector('.toast'); if (old) old.remove();
+    var t = h('div', { class: 'toast', role: 'status' }, h('span', { text: text }),
+      h('button', { class: 'go', text: 'Open', onclick: function () { t.remove(); switchTab(tab); } }),
+      h('button', { class: 'x', text: '✕', 'aria-label': 'Close', onclick: function () { t.remove(); } }));
+    document.body.appendChild(t);
+    setTimeout(function () { if (t.parentNode) t.remove(); }, 20000);
+  }
+  function showPending() {
+    var s = pending.stories || 0, r = pending.requests || 0;
+    setDot('review', s); setDot('apps', r);
+    document.title = (s + r ? '(' + (s + r) + ') ' : '') + 'MAVY NEWS · Admin';
+    var box = $('dAlert'); if (!box) return;
+    box.innerHTML = '';
+    if (!s && !r) return;
+    var bar = h('div', { class: 'alertbar' }, h('span', { text: '🔔 Waiting for you:' }));
+    if (r) bar.appendChild(h('button', { text: '📋 ' + r + (r === 1 ? ' journalist request' : ' journalist requests'), onclick: function () { switchTab('apps'); } }));
+    if (s) bar.appendChild(h('button', { text: '📝 ' + s + (s === 1 ? ' story to review' : ' stories to review'), onclick: function () { switchTab('review'); } }));
+    box.appendChild(bar);
+  }
+  function counts() {
+    if (!state.me || ADMIN_ROLES.indexOf(state.me.role) < 0) return;
+    Promise.all([
+      call('GET', '/newsroom/articles?limit=1&source=journalist&statuses=SUBMITTED,IN_REVIEW').then(function (r) { return r.total; }).catch(function () { return null; }),
+      call('GET', '/admin/journalist-applications?status=PENDING').then(function (r) { return r.length; }).catch(function () { return null; }),
+      call('GET', '/admin/journalists').then(function (r) { return r.length; }).catch(function () { return null; }),
+    ]).then(function (v) {
+      var stories = v[0], requests = v[1];
+      if (stories !== null) $('cWaiting').textContent = stories;
+      if (requests !== null) $('cApps').textContent = requests;
+      if (v[2] !== null) $('cJournalists').textContent = v[2];
+      var moreReq = pending.requests !== null && requests !== null && requests > pending.requests;
+      var moreStory = pending.stories !== null && stories !== null && stories > pending.stories;
+      if (requests !== null) pending.requests = requests;
+      if (stories !== null) pending.stories = stories;
+      showPending();
+      if ((moreReq || moreStory) && state.tab === 'dash') loadDash();
+      if (moreReq) { toast('🔔 New journalist request', 'apps'); beep(); if (state.tab === 'apps') loadApps(); }
+      else if (moreStory) { toast('🔔 New story waiting for review', 'review'); beep(); if (state.tab === 'review') loadReview(); }
+    });
+  }
+  setInterval(function () { if (!document.hidden) counts(); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) counts(); });
 
   // ---------- tabs ----------
   Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) {

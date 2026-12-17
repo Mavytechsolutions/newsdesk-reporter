@@ -14,7 +14,8 @@ import { useCategories, useJournalistMe, useLocations, useMyPosts } from '../api
 import type { JournalistLevel, MyPost, Place } from '../api/types';
 import { Button, Chip, ErrorState, T } from '../components/ui';
 import { useTheme } from '../theme';
-import { useName } from '../i18n';
+import { useName, useT } from '../i18n';
+import { DropField, PickSheet } from './PlacesScreen';
 import { useSettings } from '../store/settings';
 
 /** Success message that also works in the web preview (where Alert does nothing). */
@@ -193,47 +194,47 @@ function Progress({ approved, next, lang }: { approved: number; next: { level: J
   );
 }
 
-// ---------- shared: place picker (state → district → mandal) ----------
-export function PlaceSelect({ value, onChange }: { value: { district?: Place; mandal?: Place }; onChange: (v: { district?: Place; mandal?: Place }) => void }) {
-  const th = useTheme();
-  const w = useW();
+// ---------- shared: place picker — three dropdowns: State → District (or all) → Mandal (or all) ----------
+export type PlaceValue = { state?: Place; district?: Place; mandal?: Place };
+/** The place the story / request is for: the mandal, else the district, else the whole state ("All districts"). */
+export const placeOf = (v: PlaceValue) => v.mandal ?? v.district ?? v.state;
+export function PlaceSelect({ value, onChange }: { value: PlaceValue; onChange: (v: PlaceValue) => void }) {
+  const t = useT();
   const name = useName();
   const states = useLocations();
   const [stateId, setStateId] = useState<string | null>(null);
-  const st = states.data?.find((s) => s.id === stateId) ?? states.data?.find((s) => s.nameEn === 'Andhra Pradesh') ?? states.data?.[0];
+  const st = states.data?.find((s) => s.id === (value.state?.id ?? stateId)) ?? states.data?.find((s) => s.nameEn === 'Andhra Pradesh') ?? states.data?.[0];
   const districts = useLocations(st?.id);
   const children = useLocations(value.district?.id);
   const HOME = ['Anantapur', 'Sri Sathya Sai'];
   const list = useMemo(() => [...(districts.data ?? [])].sort((a, b) => {
     const ia = HOME.indexOf(a.nameEn), ib = HOME.indexOf(b.nameEn);
-    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.nameEn.localeCompare(b.nameEn);
   }), [districts.data]);
-  const mandals = (children.data ?? []).filter((c) => c.type === 'MANDAL' || c.type === 'MUNICIPALITY');
+  const mandals = useMemo(() => (children.data ?? []).filter((c) => c.type === 'MANDAL' || c.type === 'MUNICIPALITY')
+    .sort((a, b) => a.nameEn.localeCompare(b.nameEn)), [children.data]);
+  const [sheet, setSheet] = useState<null | 'state' | 'district' | 'mandal'>(null);
+  const [hint, setHint] = useState('');
+  const th = useTheme();
+  const allDistricts = !!value.state && !value.district;
   return (
     <View>
-      <View style={[styles.row, { flexWrap: 'wrap' }]}>
-        {(states.data ?? []).map((s) => <Chip key={s.id} label={name(s)} active={s.id === st?.id} onPress={() => { setStateId(s.id); onChange({}); }} />)}
-      </View>
-      <T bold size={14} style={styles.sub}>{w.district}</T>
-      {!districts.data ? <ActivityIndicator color={th.green} /> : value.district ? (
-        <View style={[styles.row, { flexWrap: 'wrap' }]}>
-          <Chip label={`✓ ${name(value.district)}`} active onPress={() => onChange({})} />
-          <T size={12} color={th.muted}>({w.change})</T>
-        </View>
-      ) : (
-        <View style={[styles.row, { flexWrap: 'wrap' }]}>
-          {list.map((d) => <Chip key={d.id} label={name(d)} onPress={() => onChange({ district: d })} />)}
-        </View>
+      <DropField label={t.plState} value={st ? name(st) : null} onPress={() => setSheet('state')} />
+      <DropField label={t.plDistrict} value={value.district ? name(value.district) : allDistricts ? t.plAllDistricts : null} onPress={() => setSheet('district')} />
+      {!allDistricts && (
+        <DropField label={t.plMandal} value={value.district ? (value.mandal ? name(value.mandal) : t.plAllMandals) : null}
+          onPress={() => setSheet('mandal')} disabled={!value.district} onDisabledPress={() => setHint(t.plNeedDistrict)} />
       )}
-      {value.district && mandals.length ? (
-        <>
-          <T bold size={14} style={styles.sub}>{w.mandal}</T>
-          <View style={[styles.row, { flexWrap: 'wrap' }]}>
-            {mandals.map((m) => <Chip key={m.id} label={name(m)} active={value.mandal?.id === m.id}
-              onPress={() => onChange({ district: value.district, mandal: value.mandal?.id === m.id ? undefined : m })} />)}
-          </View>
-        </>
-      ) : null}
+      {hint && !value.district && !allDistricts ? <T color={th.red} size={14}>{hint}</T> : null}
+
+      <PickSheet visible={sheet === 'state'} title={t.plState} items={states.data ?? []} selectedId={st?.id}
+        onPick={(p) => { if (p && p.id !== st?.id) { setStateId(p.id); onChange({}); } setSheet(null); }} onClose={() => setSheet(null)} />
+      <PickSheet visible={sheet === 'district'} title={t.plDistrict} items={list} selectedId={value.district?.id ?? (allDistricts ? '' : '-')}
+        loading={!districts.data} search allLabel={t.plAllDistricts}
+        onPick={(p) => { onChange(p ? { state: st, district: p } : { state: st }); setSheet(null); setHint(''); }} onClose={() => setSheet(null)} />
+      <PickSheet visible={sheet === 'mandal'} title={t.plMandal} items={mandals} selectedId={value.mandal?.id ?? ''}
+        loading={!!value.district && !children.data} search allLabel={t.plAllMandals} emptyText={t.mandalsSoon}
+        onPick={(p) => { onChange({ state: st, district: value.district, mandal: p ?? undefined }); setSheet(null); }} onClose={() => setSheet(null)} />
     </View>
   );
 }
@@ -279,7 +280,7 @@ export function BecomeJournalistScreen({ navigation }: any) {
   const lang = useSettings((s) => s.language);
   const qc = useQueryClient();
   const [name, setName] = useState('');
-  const [place, setPlace] = useState<{ district?: Place; mandal?: Place }>({});
+  const [place, setPlace] = useState<PlaceValue>({});
   const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [consent, setConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -295,12 +296,12 @@ export function BecomeJournalistScreen({ navigation }: any) {
       setTimeout(() => nameBox.current?.focus(), 350);
       return setError(w.needName);
     }
-    if (!place.district) return setError(w.needPlace);
+    if (!placeOf(place)) return setError(w.needPlace);
     if (!photo) return setError(w.needPhoto);
     if (!consent) return setError(w.needConsent);
     setBusy(true);
     try {
-      await apiUpload('/journalist/apply', { name: name.trim(), locationId: (place.mandal ?? place.district).id, consent: 'true' }, photo);
+      await apiUpload('/journalist/apply', { name: name.trim(), locationId: placeOf(place)!.id, consent: 'true' }, photo);
       await qc.invalidateQueries({ queryKey: ['journalist'] });
       done(w.sent, w.ok, () => navigation.goBack());
     } catch (e) {
@@ -426,7 +427,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [headline, setHeadline] = useState(editing?.headline ?? '');
   const [body, setBody] = useState(editing?.body ?? '');
   const [categoryId, setCategoryId] = useState<string | undefined>(editing?.category.id);
-  const [place, setPlace] = useState<{ district?: Place; mandal?: Place }>(
+  const [place, setPlace] = useState<PlaceValue>(
     editing?.location ? { district: { ...editing.location, type: 'DISTRICT' } as Place } : {});
   const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [keepPhoto, setKeepPhoto] = useState<string | null>(editing?.heroImageUrl ?? null);
@@ -438,12 +439,12 @@ export function WriteStoryScreen({ navigation, route }: any) {
     if (headline.trim().length < 10) return setError(w.needHeadline);
     if (body.trim().length < 30) return setError(w.needBody);
     if (!categoryId) return setError(w.needCat);
-    if (!place.district) return setError(w.needPlace);
+    if (!placeOf(place)) return setError(w.needPlace);
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
       if (photo) heroImageUrl = (await apiUpload<{ url: string }>('/journalist/media', {}, photo)).url;
-      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, locationId: (place.mandal ?? place.district).id, heroImageUrl };
+      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, locationId: placeOf(place)!.id, heroImageUrl };
       if (editing) await api(`/journalist/posts/${editing.id}`, { method: 'PATCH', body: payload });
       else await api('/journalist/posts', { method: 'POST', body: payload });
       await qc.invalidateQueries({ queryKey: ['journalist'] });
