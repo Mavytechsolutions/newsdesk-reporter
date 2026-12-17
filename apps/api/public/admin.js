@@ -107,7 +107,7 @@
     state.tab = tab;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
     ['dash', 'users', 'review', 'apps', 'people', 'subs', 'auto', 'quick'].forEach(function (id) { show(id, id === tab); });
-    document.querySelector('main').classList.toggle('wide', tab === 'dash' || tab === 'users');
+    document.querySelector('main').classList.add('wide'); // same width on every tab, so the tab buttons never jump
     document.querySelector('#appView > .stats').classList.toggle('hidden', tab === 'dash' || tab === 'users');
     state.objectUrls.forEach(function (u) { URL.revokeObjectURL(u); }); state.objectUrls = [];
     ({ dash: loadDash, users: loadUsers, review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
