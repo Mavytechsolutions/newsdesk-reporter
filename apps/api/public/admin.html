@@ -165,6 +165,7 @@ table.users td .sub{font-size:12px;color:var(--muted)}
       <button data-tab="people">🏅 Journalists</button>
       <button data-tab="subs" id="tabSubs" class="hidden">👥 Sub-admins</button>
       <button data-tab="alerts">🔔 Alerts</button>
+      <button data-tab="ads" id="tabAds" class="hidden">📢 Ads</button>
       <button data-tab="quick">✨ Quick news</button>
       <button data-tab="auto" id="tabAuto" class="hidden">🤖 Auto News</button>
     </div>
@@ -321,6 +322,35 @@ table.users td .sub{font-size:12px;color:var(--muted)}
       <section class="card">
         <h2 style="margin-top:0">Sent alerts</h2>
         <div id="alList"></div>
+      </section>
+    </section>
+
+    <!-- ADS (master admin + managing editor) -->
+    <section id="ads" class="hidden">
+      <form id="adForm" class="card" autocomplete="off">
+        <h2 style="margin-top:0">📢 New ad</h2>
+        <p class="help">Shown in the app after every 5 stories, marked "Advertisement". Use a picture made for the ad (square or tall works best).</p>
+        <label>Advertiser / shop name *</label>
+        <input type="text" id="adName" maxlength="80" required placeholder="e.g. Sai Mobiles, Anantapur">
+        <label>Ad picture *</label>
+        <input type="file" id="adFile" accept="image/*">
+        <img id="adPreview" class="hidden" alt="" style="max-width:220px;border-radius:10px;margin-top:8px">
+        <label>When a reader taps the ad <small>— a WhatsApp number (10 digits), tel:+91… for a call, or a website https://…</small></label>
+        <input type="text" id="adLink" maxlength="500" placeholder="9876543210">
+        <label>Button text</label>
+        <input type="text" id="adCta" maxlength="30" placeholder="WhatsApp / Call now / Visit">
+        <label>Who sees it</label>
+        <select id="adDistrict"></select>
+        <div class="grid2">
+          <div><label>From</label><input type="date" id="adFrom"></div>
+          <div><label>Until <small>— empty = no end</small></label><input type="date" id="adTo"></div>
+        </div>
+        <div id="adMsg"></div>
+        <button class="btn" type="submit" id="adGo" style="width:100%;margin-top:14px">📢 Save ad</button>
+      </form>
+      <section class="card">
+        <h2 style="margin-top:0">All ads</h2>
+        <div id="adList"></div>
       </section>
     </section>
 

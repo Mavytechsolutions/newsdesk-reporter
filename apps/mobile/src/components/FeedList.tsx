@@ -6,6 +6,7 @@ import type { Page, ArticleCard } from '../api/types';
 import { NewsCard } from './NewsCard';
 import { StoryPage } from './StoryPage';
 import { FlipDeck } from './FlipDeck';
+import { AdCard, isAd, useAds, withAds } from './AdCard';
 import { EmptyState, ErrorState, FeedSkeleton } from './ui';
 import { useTheme } from '../theme';
 import { useT } from '../i18n';
@@ -31,6 +32,9 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
   const t = useT();
   const [height, setHeight] = useState(0);
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
+  // one ad after every 5 stories (when the admin has running ads for this reader's places)
+  const ads = useAds();
+  const mixed = useMemo(() => withAds(items, ads.data), [items, ads.data]);
   const total = query.data?.pages[0]?.total;
   const open = (a: ArticleCard) => nav.navigate('Article', { slug: a.slug });
   const immersive = mode === 'immersive';
@@ -38,10 +42,12 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
   const list = immersive ? (
     items.length ? (
       <FlipDeck
-        items={items}
+        items={mixed}
         height={height}
-        keyOf={(a) => a.id}
-        renderPage={(a, i, live) => <StoryPage a={a} height={height} index={i} total={total ?? items.length} onTap={live ? onTapStory : undefined} topSpace={topSpace} />}
+        keyOf={(a) => (isAd(a) ? a.key : a.id)}
+        renderPage={(a, i, live) => isAd(a)
+          ? <View style={{ paddingTop: topSpace }}><AdCard ad={a.ad} height={height - topSpace} live={live} /></View>
+          : <StoryPage a={a} height={height} index={i} total={total ?? items.length} onTap={live ? onTapStory : undefined} topSpace={topSpace} />}
         onIndexChange={onPageChange}
         onEndReached={() => query.hasNextPage && !query.isFetchingNextPage && query.fetchNextPage()}
         onRefresh={() => { query.refetch(); }}
@@ -53,9 +59,9 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
     )
   ) : (
     <FlatList
-      data={items}
-      keyExtractor={(a) => a.id}
-      renderItem={({ item }) => <NewsCard a={item} onPress={() => open(item)} />}
+      data={mixed}
+      keyExtractor={(a) => (isAd(a) ? a.key : a.id)}
+      renderItem={({ item }) => (isAd(item) ? <AdCard ad={item.ad} /> : <NewsCard a={item} onPress={() => open(item)} />)}
       ListHeaderComponent={header}
       ListEmptyComponent={empty ?? <EmptyState icon="newspaper-outline" title={t.emptyFeed} hint={t.emptyFeedHint} />}
       ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator style={{ margin: 20 }} color={th.green} /> : <View style={{ height: 24 }} />}

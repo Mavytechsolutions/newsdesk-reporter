@@ -96,35 +96,32 @@ export function markRead(id: string) {
   if (useAuth.getState().loggedIn) api(`/articles/${id}/read`, { method: 'POST' }).catch(() => undefined);
 }
 
-/** Like / dislike with instant feedback; asks guests to log in. */
+/** Facebook-style reactions with instant feedback; asks guests to log in. */
 export function useReaction(a: ArticleCard, onNeedLogin: () => void) {
   const qc = useQueryClient();
-  const [state, setState] = useState({ liked: !!a.liked, disliked: !!a.disliked, likeCount: a.likeCount, dislikeCount: a.dislikeCount });
-  // keep in step when the feed reloads fresh numbers
-  useEffect(() => {
-    setState({ liked: !!a.liked, disliked: !!a.disliked, likeCount: a.likeCount, dislikeCount: a.dislikeCount });
-  }, [a.id, a.liked, a.disliked, a.likeCount, a.dislikeCount]);
-  const set = async (want: 'like' | 'dislike') => {
+  const from = (x: ArticleCard) => ({ mine: x.myReaction ?? (x.liked ? 'like' : null), top: x.topReactions ?? [], likeCount: x.likeCount });
+  const [state, setState] = useState(from(a));
+  useEffect(() => { setState(from(a)); }, [a.id, a.myReaction, a.liked, a.likeCount, (a.topReactions ?? []).join()]);
+  const react = async (kind: string) => {
     if (!useAuth.getState().loggedIn) return onNeedLogin();
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
-    const reaction = (want === 'like' && state.liked) || (want === 'dislike' && state.disliked) ? 'none' : want;
     const prev = state;
+    const next = kind === 'none' ? null : kind;
     setState({
-      liked: reaction === 'like',
-      disliked: reaction === 'dislike',
-      likeCount: prev.likeCount + (reaction === 'like' ? 1 : 0) - (prev.liked ? 1 : 0),
-      dislikeCount: prev.dislikeCount + (reaction === 'dislike' ? 1 : 0) - (prev.disliked ? 1 : 0),
+      mine: next,
+      top: next && !prev.top.includes(next) ? [next, ...prev.top].slice(0, 3) : prev.top,
+      likeCount: prev.likeCount + (next ? 1 : 0) - (prev.mine ? 1 : 0),
     });
     try {
-      const r = await api<{ liked: boolean; disliked: boolean; likeCount: number; dislikeCount: number }>(`/articles/${a.id}/reaction`, { method: 'POST', body: { reaction } });
-      setState({ liked: r.liked, disliked: r.disliked, likeCount: r.likeCount, dislikeCount: r.dislikeCount });
+      const r = await api<{ myReaction: string | null; topReactions: string[]; likeCount: number }>(`/articles/${a.id}/reaction`, { method: 'POST', body: { reaction: kind } });
+      setState({ mine: r.myReaction, top: r.topReactions ?? [], likeCount: r.likeCount });
       qc.invalidateQueries({ queryKey: ['article'] });
     } catch (e: any) {
       setState(prev);
       Alert.alert('MAVY NEWS', e?.message ?? 'Could not save');
     }
   };
-  return { ...state, like: () => set('like'), dislike: () => set('dislike') };
+  return { ...state, react };
 }
 
 export function useComments(articleId: string) {

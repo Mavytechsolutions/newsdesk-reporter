@@ -11,6 +11,8 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { seed } from '../src/db/seed';
 import { youtubeId } from '../src/common/youtube';
+import { JwtService } from '@nestjs/jwt';
+import { config } from '../src/config';
 
 let app: INestApplication; let h: ReturnType<typeof request>; let pool: Pool; let admin = '';
 const api = (p: string) => `/api/v1${p}`;
@@ -55,5 +57,22 @@ describe('Video stories', () => {
     const page = await h.get(`/n/${vids[0].slug}`).expect(200);
     expect(page.text).toContain('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
     expect(page.headers['content-security-policy']).toContain('frame-src https://www.youtube-nocookie.com');
+
+    // Facebook-style reactions on the same story
+    const mk = async (phone: string) => {
+      const { rows } = await pool.query(`insert into users (phone) values ($1) returning id`, [phone]);
+      return app.get(JwtService).signAsync({ sub: rows[0].id, role: 'READER', amr: 'otp' }, { secret: config.jwtAccessSecret, expiresIn: '15m' });
+    };
+    const r1 = await mk('+919000000011'), r2 = await mk('+919000000012'), r3 = await mk('+919000000013');
+    const id = vids[0].id;
+    await h.post(api(`/articles/${id}/reaction`)).set({ Authorization: `Bearer ${r1}` }).send({ reaction: 'love' }).expect(200);
+    await h.post(api(`/articles/${id}/reaction`)).set({ Authorization: `Bearer ${r2}` }).send({ reaction: 'love' }).expect(200);
+    const last = await h.post(api(`/articles/${id}/reaction`)).set({ Authorization: `Bearer ${r3}` }).send({ reaction: 'angry' }).expect(200);
+    expect(last.body).toMatchObject({ myReaction: 'angry', likeCount: 3, topReactions: ['love', 'angry'] });
+    await h.post(api(`/articles/${id}/reaction`)).set({ Authorization: `Bearer ${r3}` }).send({ reaction: 'party' }).expect(400);
+    const mine = (await h.get(api('/feed?tab=videos&lang=en')).set({ Authorization: `Bearer ${r1}` }).expect(200)).body.items[0];
+    expect(mine).toMatchObject({ myReaction: 'love', liked: true, likeCount: 3, topReactions: ['love', 'angry'] });
+    const changed = await h.post(api(`/articles/${id}/reaction`)).set({ Authorization: `Bearer ${r1}` }).send({ reaction: 'none' }).expect(200);
+    expect(changed.body).toMatchObject({ myReaction: null, likeCount: 2 });
   });
 });

@@ -23,6 +23,8 @@ export interface ArticleCard {
   headline: string;
   summary: string;
   body?: string;
+  /** the full story is longer than the summary */
+  hasMore?: boolean;
   tags?: string[];
   category: { slug: string; nameEn: string; nameTe: string };
   locations: Place[];
@@ -35,6 +37,10 @@ export interface ArticleCard {
   isFeatured: boolean;
   likeCount: number;
   dislikeCount: number;
+  /** this reader's reaction (like, love, haha, wow, sad, angry) */
+  myReaction?: string | null;
+  /** the story's most used reactions */
+  topReactions?: string[];
   commentCount: number;
   shareCount: number;
   heroImageUrl: string | null;

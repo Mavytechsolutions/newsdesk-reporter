@@ -16,7 +16,10 @@ import { AuditService } from '../audit/audit.module';
 
 const MODERATORS: Role[] = ['SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR', 'SUB_EDITOR'];
 
-class ReactionDto { @IsIn(['like', 'dislike', 'none']) reaction: 'like' | 'dislike' | 'none'; }
+export const REACTIONS = ['like', 'love', 'haha', 'wow', 'sad', 'angry'] as const;
+type Reaction = (typeof REACTIONS)[number] | 'dislike' | 'none';
+/** 'dislike' is still accepted from older app versions */
+class ReactionDto { @IsIn([...REACTIONS, 'dislike', 'none']) reaction: Reaction; }
 class CommentDto { @IsString() @MinLength(1) @MaxLength(500) body: string; }
 class PageQuery {
   @IsOptional() @IsString() cursor?: string;
@@ -54,21 +57,22 @@ export class CommunityService {
     if (!a) throw new NotFoundException('Story not found');
   }
 
-  /** One reaction per reader per story: like, dislike or none. Counts are kept exact. */
-  async react(user: AuthUser, articleId: string, reaction: 'like' | 'dislike' | 'none') {
+  /** One reaction per reader per story (Facebook-style: like, love, haha, wow, sad, angry — or the old dislike, or none). Counts are kept exact. */
+  async react(user: AuthUser, articleId: string, reaction: Reaction) {
     const userId = this.reader(user);
     await this.requirePublished(articleId);
     return this.db.transaction(async (tx) => {
       const delLike = await tx.delete(likes).where(and(eq(likes.userId, userId), eq(likes.articleId, articleId))).returning();
       const delDis = await tx.delete(dislikes).where(and(eq(dislikes.userId, userId), eq(dislikes.articleId, articleId))).returning();
       let likeDelta = -delLike.length, dislikeDelta = -delDis.length;
-      if (reaction === 'like') { await tx.insert(likes).values({ userId, articleId }); likeDelta += 1; }
+      if ((REACTIONS as readonly string[]).includes(reaction)) { await tx.insert(likes).values({ userId, articleId, kind: reaction }); likeDelta += 1; }
       if (reaction === 'dislike') { await tx.insert(dislikes).values({ userId, articleId }); dislikeDelta += 1; }
       const [a] = await tx.update(articles).set({
         likeCount: sql`greatest(${articles.likeCount} + ${likeDelta}, 0)`,
         dislikeCount: sql`greatest(${articles.dislikeCount} + ${dislikeDelta}, 0)`,
       }).where(eq(articles.id, articleId)).returning({ likeCount: articles.likeCount, dislikeCount: articles.dislikeCount });
-      return { reaction, liked: reaction === 'like', disliked: reaction === 'dislike', ...a };
+      const top = await tx.select({ kind: likes.kind, n: sql<number>`count(*)::int` }).from(likes).where(eq(likes.articleId, articleId)).groupBy(likes.kind).orderBy(desc(sql`count(*)`)).limit(3);
+      return { reaction, myReaction: (REACTIONS as readonly string[]).includes(reaction) ? reaction : null, liked: (REACTIONS as readonly string[]).includes(reaction), disliked: reaction === 'dislike', topReactions: top.map((x) => x.kind), ...a };
     });
   }
 

@@ -1,0 +1,1 @@
+ALTER TABLE "likes" ADD COLUMN "kind" text DEFAULT 'like' NOT NULL;

@@ -19,6 +19,7 @@ import { categoryColor, useFont, useTheme } from '../theme';
 import { timeAgo, useName, useT } from '../i18n';
 import { useSettings } from '../store/settings';
 import { reportArticle, shareArticle, useReaction, useToggleSave } from '../api/hooks';
+import { ReactionButton } from './Reactions';
 
 const initials = (name?: string | null) =>
   (name || 'MAVY').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -79,7 +80,12 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
           )}
           <View style={{ paddingHorizontal: 18, paddingTop: hasPhoto ? 14 : 12, flex: 1 }}>
             <T bold size={hasPhoto ? 21 : 24} style={{ lineHeight: hasPhoto ? 31 : 35 }} numberOfLines={hasPhoto ? 3 : 4}>{a.headline}</T>
-            <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.9 }} numberOfLines={summaryLines}>{a.summary}</T>
+            <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.9 }} numberOfLines={a.hasMore || a.summary.length > 260 ? summaryLines - 1 : summaryLines}>{a.summary}</T>
+            {a.hasMore || a.summary.length > 260 ? (
+              <Pressable onPress={() => nav.navigate('Article', { slug: a.slug })} hitSlop={10} accessibilityRole="link" style={{ marginTop: 6, alignSelf: 'flex-start' }}>
+                <T bold size={15} color={th.green}>{t.readMore} ›</T>
+              </Pressable>
+            ) : null}
             <View style={[styles.row, { marginTop: 12 }]}>
               <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
               {a.reporterLevel === 'SENIOR' ? <Ionicons name="ribbon" size={14} color="#D4A017" style={{ marginLeft: 4 }} accessibilityLabel="Senior Journalist" /> : null}
@@ -90,8 +96,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
 
       {/* one simple action bar: like · dislike · big WhatsApp · comments · more · share */}
       <View style={[styles.bar, { height: BAR, borderColor: th.border, backgroundColor: th.card }]}>
-        <DockBtn icon={r.liked ? 'thumbs-up' : 'thumbs-up-outline'} color={r.liked ? th.green : th.text} label={t.like} count={r.likeCount} onPress={r.like} />
-        <DockBtn icon={r.disliked ? 'thumbs-down' : 'thumbs-down-outline'} color={th.text} label={t.dislike} count={r.dislikeCount} onPress={r.dislike} />
+        <ReactionButton mine={r.mine} top={r.top} count={r.likeCount} onReact={r.react} compactLook />
         <Pressable onPress={() => shareArticle(a, 'whatsapp')} accessibilityRole="button" accessibilityLabel={t.whatsapp}
           style={({ pressed }) => [styles.wa, { opacity: pressed ? 0.85 : 1 }]}>
           <Ionicons name="logo-whatsapp" size={28} color="#fff" />

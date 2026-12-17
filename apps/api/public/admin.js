@@ -86,6 +86,7 @@
     $('who').textContent = t ? (t.name || '') + (t.role ? ' · ' + (ROLE[t.role] || t.role) : '') : '';
     show('tabSubs', !!t && t.role === 'SUPER_ADMIN');
     show('tabAuto', !!t && t.role === 'SUPER_ADMIN');
+    show('tabAds', !!t && (t.role === 'SUPER_ADMIN' || t.role === 'MANAGING_EDITOR'));
     show('tabDash', !!t && t.role === 'SUPER_ADMIN');
     show('tabUsers', !!t && t.role === 'SUPER_ADMIN');
     if (allowed && !state.started) { state.started = true; if (t.role === 'SUPER_ADMIN') state.tab = 'dash'; }
@@ -159,13 +160,14 @@
   });
   function switchTab(tab) {
     if (['subs', 'auto', 'dash', 'users'].indexOf(tab) >= 0 && (!state.me || state.me.role !== 'SUPER_ADMIN')) tab = 'review';
+    if (tab === 'ads' && (!state.me || ['SUPER_ADMIN', 'MANAGING_EDITOR'].indexOf(state.me.role) < 0)) tab = 'review';
     state.tab = tab;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
-    ['dash', 'users', 'review', 'apps', 'people', 'subs', 'auto', 'quick', 'alerts'].forEach(function (id) { show(id, id === tab); });
+    ['dash', 'users', 'review', 'apps', 'people', 'subs', 'auto', 'quick', 'alerts', 'ads'].forEach(function (id) { show(id, id === tab); });
     document.querySelector('main').classList.add('wide'); // same width on every tab, so the tab buttons never jump
     document.querySelector('#appView > .stats').classList.toggle('hidden', tab === 'dash' || tab === 'users');
     state.objectUrls.forEach(function (u) { URL.revokeObjectURL(u); }); state.objectUrls = [];
-    ({ alerts: loadAlerts, dash: loadDash, users: loadUsers, review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
+    ({ ads: loadAds, alerts: loadAlerts, dash: loadDash, users: loadUsers, review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
     window.scrollTo(0, 0);
   }
 
@@ -990,5 +992,55 @@
       loadAlerts();
     }).catch(function (err) { msg('alMsg', err.message); })
       .then(function () { b.disabled = false; b.textContent = '🔔 Send alert'; });
+  });
+  // ================= Ads =================
+  var adPhoto = null;
+  $('adFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    msg('adMsg', 'Uploading picture…', true);
+    shrink(f).then(function (b) { var fd = new FormData(); fd.append('file', b, 'ad.jpg'); return upload('/newsroom/media', fd); })
+      .then(function (r) { adPhoto = r.url; $('adPreview').src = r.url; show('adPreview', true); msg('adMsg', ''); })
+      .catch(function (e) { msg('adMsg', e.message); });
+  });
+  function loadAds() {
+    msg('adMsg', '');
+    if (!$('adDistrict').options.length) {
+      var go = state.states.length ? Promise.resolve(state.states) : call('GET', '/locations').then(function (s) { state.states = s; return s; });
+      go.then(function (s) {
+        var ap = s.filter(function (x) { return /Andhra/.test(x.nameEn); })[0];
+        return call('GET', '/locations?parentId=' + ap.id);
+      }).then(function (ds) { fillSelect($('adDistrict'), ds.sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn); }), '— Everyone (all places) —'); }).catch(function () {});
+    }
+    var box = $('adList'); box.innerHTML = '';
+    call('GET', '/admin/ads').then(function (list) {
+      if (!list.length) box.appendChild(h('p', { class: 'help', text: 'No ads yet.' }));
+      list.forEach(function (a) {
+        var row = h('div', { class: 'mini', style: 'display:flex;gap:12px;align-items:flex-start' },
+          h('img', { src: a.imageUrl, alt: '', style: 'width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none' }),
+          h('div', { style: 'flex:1;min-width:0' },
+            h('b', { text: a.advertiser }), ' ', h('span', { class: 'pill' + (a.running ? '' : ' blocked'), text: a.running ? 'Running' : (a.active ? 'Not running (dates)' : 'Paused') }),
+            h('div', { class: 'meta', text: (a.place || 'Everyone') + ' · ' + num(a.views) + ' views · ' + num(a.clicks) + ' taps' + (a.endsAt ? ' · until ' + day(a.endsAt) : '') }),
+            a.linkUrl ? h('div', { class: 'meta', text: '↗ ' + a.linkUrl }) : null),
+          h('div', { style: 'display:flex;flex-direction:column;gap:6px;flex:none' },
+            h('button', { class: 'btn out small', type: 'button', text: a.active ? 'Pause' : 'Resume', onclick: function () {
+              call('PATCH', '/admin/ads/' + a.id, { active: !a.active }).then(loadAds).catch(function (e) { msg('adMsg', e.message); }); } }),
+            h('button', { class: 'btn out small', type: 'button', text: 'Delete', onclick: function () {
+              if (confirm('Delete the ad "' + a.advertiser + '"?')) call('DELETE', '/admin/ads/' + a.id).then(loadAds).catch(function (e) { msg('adMsg', e.message); }); } })));
+        box.appendChild(row);
+      });
+    }).catch(function (e) { box.appendChild(h('div', { class: 'msg err', text: e.message })); });
+  }
+  $('adForm').addEventListener('submit', function (e) {
+    e.preventDefault(); msg('adMsg', '');
+    if (!adPhoto) return msg('adMsg', 'Choose the ad picture first.');
+    var body = { advertiser: $('adName').value.trim(), imageUrl: adPhoto, linkUrl: $('adLink').value.trim() || null, cta: $('adCta').value.trim() || null };
+    if ($('adDistrict').value) body.locationId = $('adDistrict').value;
+    if ($('adFrom').value) body.startsAt = new Date($('adFrom').value + 'T00:00:00+05:30').toISOString();
+    if ($('adTo').value) body.endsAt = new Date($('adTo').value + 'T23:59:59+05:30').toISOString();
+    var b = $('adGo'); b.disabled = true;
+    call('POST', '/admin/ads', body).then(function () {
+      msg('adMsg', '✔ Ad saved. It shows in the app within a few minutes.', true);
+      $('adForm').reset(); adPhoto = null; show('adPreview', false); loadAds();
+    }).catch(function (err) { msg('adMsg', err.message); }).then(function () { b.disabled = false; });
   });
 })();

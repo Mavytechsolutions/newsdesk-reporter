@@ -50,7 +50,7 @@ export function ShareCardHost() {
 
   useEffect(() => {
     if (!req) return;
-    imageReady.current = !req.a.heroImageUrl;
+    imageReady.current = !(req.a.heroImageUrl || req.a.youtubeId);
     let cancelled = false;
     (async () => {
       // wait (max ~2.5 s) for the photo to load so it appears in the picture
@@ -73,6 +73,11 @@ export function ShareCardHost() {
   if (!req) return null;
   const a = req.a;
   const te = a.language === 'te';
+  const photo = a.heroImageUrl ?? (a.youtubeId ? `https://i.ytimg.com/vi/${a.youtubeId}/hqdefault.jpg` : null);
+  const citizen = a.sourceType === 'CITIZEN';
+  const reporter = a.reporter || 'MAVY NEWS Desk';
+  const loc = a.locations?.[0];
+  const place = loc ? (te ? loc.nameTe : loc.nameEn) : '';
   return (
     <View style={styles.offscreen} pointerEvents="none">
       <View ref={ref} collapsable={false} style={styles.card}>
@@ -80,20 +85,27 @@ export function ShareCardHost() {
           <T bold size={18} color="#fff" style={{ letterSpacing: 1 }}>MAVY <T bold size={18} color="#16A34A">NEWS</T></T>
           <T size={11} color="rgba(255,255,255,0.85)" style={{ fontFamily: 'NotoSansTelugu_400Regular' }}>మీ ఊరి వార్తలు · హైపర్ లోకల్</T>
         </View>
-        {a.heroImageUrl ? (
-          <Image source={{ uri: a.heroImageUrl }} style={{ width: '100%', height: 200 }} contentFit="cover"
+        {photo ? (
+          <Image source={{ uri: photo }} style={{ width: '100%', height: 200 }} contentFit="cover"
             onLoad={() => (imageReady.current = true)} onError={() => (imageReady.current = true)} />
-        ) : (
-          <View style={styles.noPhoto}>
-            <T bold size={24} color="#fff" style={{ fontFamily: 'NotoSansTelugu_700Bold' }}>{te ? a.category.nameTe : a.category.nameEn}</T>
-          </View>
-        )}
+        ) : null /* no photo: no empty box, the headline starts right under the name bar */}
         <View style={{ padding: 14 }}>
           {a.isBreaking && <View style={styles.breaking}><T bold size={11} color="#fff">{te ? 'బ్రేకింగ్' : 'BREAKING'}</T></View>}
           <T bold size={19} color="#0B1220" style={{ lineHeight: 29, fontFamily: te ? 'NotoSansTelugu_700Bold' : undefined }}>{a.headline}</T>
           <T size={14.5} color="#28303F" style={{ marginTop: 6, lineHeight: 24, fontFamily: te ? 'NotoSansTelugu_400Regular' : undefined }} numberOfLines={9}>
             {a.summary}
           </T>
+        </View>
+        {/* who posted it: shown on every shared picture */}
+        <View style={styles.byline}>
+          <T bold size={12.5} color="#0B1F3A" style={{ fontFamily: te ? 'NotoSansTelugu_700Bold' : undefined }}>
+            ✍ {te ? 'వార్త అందించినవారు' : 'Reported by'}: {reporter}{place ? ` · ${place}` : ''}
+          </T>
+          {citizen ? (
+            <T size={10} color="#4B5563" style={{ marginTop: 2, lineHeight: 15, fontFamily: te ? 'NotoSansTelugu_400Regular' : undefined }}>
+              {te ? 'ఈ వార్తలోని సమాచారం పై రిపోర్టర్ అందించినది. వివరాలకు వారే బాధ్యులు.' : 'The information in this report was given by the reporter named above, who is responsible for it.'}
+            </T>
+          ) : null}
         </View>
         <View style={styles.footer}>
           <T size={11} color="#fff" style={{ flex: 1, fontFamily: 'NotoSansTelugu_400Regular' }}>
@@ -113,6 +125,7 @@ const styles = StyleSheet.create({
   top: { backgroundColor: '#0B1F3A', paddingHorizontal: 14, paddingVertical: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   noPhoto: { height: 150, backgroundColor: '#0B1F3A', alignItems: 'center', justifyContent: 'center', borderTopWidth: 1, borderColor: 'rgba(255,255,255,0.15)' },
   breaking: { alignSelf: 'flex-start', backgroundColor: '#D7262E', borderRadius: 4, paddingHorizontal: 7, marginBottom: 6 },
+  byline: { backgroundColor: '#EEF3FA', paddingHorizontal: 14, paddingVertical: 8, borderTopWidth: 1, borderColor: '#DCE4F0' },
   footer: { backgroundColor: '#0B1F3A', flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 9 },
   badge: { backgroundColor: '#16A34A', borderRadius: 4, paddingHorizontal: 6, paddingVertical: 1 },
 });

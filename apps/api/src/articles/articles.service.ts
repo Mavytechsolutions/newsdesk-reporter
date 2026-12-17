@@ -281,6 +281,8 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       availableLanguages: a.translations.map((x) => x.language),
       headline: t?.headline,
       summary: t?.summary,
+      /** the full story is longer than the summary: the app shows "Read full story" */
+      hasMore: !!t?.body && t.body.trim().length > (t.summary ?? '').trim().length + 40,
       ...(withBody ? { body: t?.body, tags: a.tags.map((x) => x.tag) } : {}),
       category: { slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
       locations: a.locations.map((l) => ({ id: l.location.id, type: l.location.type, nameEn: l.location.nameEn, nameTe: l.location.nameTe })),
@@ -347,14 +349,19 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
 
   /** Returns a lookup of { liked, bookmarked } for the reader. */
   async flags(ids: string[], userId?: string) {
-    if (!userId || !ids.length || userId.startsWith('guest:')) return (_: string) => ({});
+    if (!ids.length) return (_: string) => ({});
+    // the 3 most used reactions on each story (shown like Facebook: 👍❤️😂 12)
+    const tops = await this.db.select({ id: likes.articleId, kind: likes.kind, n: sql<number>`count(*)::int` }).from(likes)
+      .where(inArray(likes.articleId, ids)).groupBy(likes.articleId, likes.kind);
+    const topOf = (id: string) => tops.filter((x) => x.id === id).sort((a, b) => b.n - a.n).slice(0, 3).map((x) => x.kind);
+    if (!userId || userId.startsWith('guest:')) return (id: string) => ({ topReactions: topOf(id) });
     const [b, l, d] = await Promise.all([
       this.db.select({ id: bookmarks.articleId }).from(bookmarks).where(and(eq(bookmarks.userId, userId), inArray(bookmarks.articleId, ids))),
-      this.db.select({ id: likes.articleId }).from(likes).where(and(eq(likes.userId, userId), inArray(likes.articleId, ids))),
+      this.db.select({ id: likes.articleId, kind: likes.kind }).from(likes).where(and(eq(likes.userId, userId), inArray(likes.articleId, ids))),
       this.db.select({ id: dislikes.articleId }).from(dislikes).where(and(eq(dislikes.userId, userId), inArray(dislikes.articleId, ids))),
     ]);
-    const bs = new Set(b.map((x) => x.id)), ls = new Set(l.map((x) => x.id)), ds = new Set(d.map((x) => x.id));
-    return (id: string) => ({ bookmarked: bs.has(id), liked: ls.has(id), disliked: ds.has(id) });
+    const bs = new Set(b.map((x) => x.id)), lm = new Map(l.map((x) => [x.id, x.kind])), ds = new Set(d.map((x) => x.id));
+    return (id: string) => ({ bookmarked: bs.has(id), liked: lm.has(id), myReaction: lm.get(id) ?? null, disliked: ds.has(id), topReactions: topOf(id) });
   }
 
   async publicGet(slug: string, lang: Language = 'te', userId?: string) {

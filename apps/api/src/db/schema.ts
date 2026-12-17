@@ -226,6 +226,8 @@ export const bookmarks = pgTable('bookmarks', {
 export const likes = pgTable('likes', {
   userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
   articleId: uuid('article_id').notNull().references(() => articles.id, { onDelete: 'cascade' }),
+  /** Facebook-style reaction: like | love | haha | wow | sad | angry */
+  kind: text('kind').notNull().default('like'),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => ({ pk: primaryKey({ columns: [t.userId, t.articleId] }) }));
 
@@ -501,3 +503,25 @@ export const pushBroadcasts = pgTable('push_broadcasts', {
   actorId: uuid('actor_id').references(() => users.id),
   createdAt: ts('created_at').notNull().defaultNow(),
 }, (t) => ({ createdIdx: index('push_broadcasts_created_idx').on(t.createdAt) }));
+
+/** Advertisements shown between stories in the app (and counted). Made by the master admin / managing editor. */
+export const ads = pgTable('ads', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  /** advertiser / shop name, shown under the picture */
+  advertiser: text('advertiser').notNull(),
+  imageUrl: text('image_url').notNull(),
+  /** what a tap does: https link, tel:, or a WhatsApp number (stored as https://wa.me/91…) */
+  linkUrl: text('link_url'),
+  /** button text, e.g. "Call now" */
+  cta: text('cta'),
+  /** null = everyone; else readers of this place (and places inside it) */
+  locationId: uuid('location_id').references(() => locations.id),
+  startsAt: ts('starts_at').notNull().defaultNow(),
+  endsAt: ts('ends_at'),
+  active: boolean('active').notNull().default(true),
+  views: integer('views').notNull().default(0),
+  clicks: integer('clicks').notNull().default(0),
+  createdBy: uuid('created_by').references(() => users.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+}, (t) => ({ activeIdx: index('ads_active_idx').on(t.active, t.startsAt) }));

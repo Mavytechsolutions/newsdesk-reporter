@@ -6,6 +6,7 @@ import { useArticle, useReaction, markRead, shareArticle, useToggleSave } from '
 import { MoreSheet } from '../components/StoryPage';
 import { HeroImage, Meta } from '../components/NewsCard';
 import { VideoPlayer } from '../components/VideoPlayer';
+import { ReactionButton, ReactionSummary } from '../components/Reactions';
 import { Chip, ErrorState, FeedSkeleton, T } from '../components/ui';
 import { useTheme } from '../theme';
 import { timeAgo, useName, useT } from '../i18n';
@@ -96,9 +97,14 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
           {a.locations.map((l) => <Chip key={l.id} label={`📍 ${name(l)}`} onPress={() => navigation.navigate('ListFeed', { title: name(l), filter: { locationId: l.id } })} />)}
         </View>
 
+        {r.likeCount || a.commentCount ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 12 }}>
+            <ReactionSummary top={r.top} count={r.likeCount} size={13} />
+            {a.commentCount ? <T size={13} color={th.muted}>{a.commentCount} {t.comments}</T> : <View />}
+          </View>
+        ) : null}
         <View style={[styles.actionBar, { borderColor: th.border }]}>
-          <Action icon={r.liked ? 'thumbs-up' : 'thumbs-up-outline'} color={r.liked ? th.green : th.text} label={`${r.likeCount || ''} ${t.like}`} onPress={r.like} />
-          <Action icon={r.disliked ? 'thumbs-down' : 'thumbs-down-outline'} color={r.disliked ? th.red : th.text} label={`${r.dislikeCount || ''} ${t.dislike}`} onPress={r.dislike} />
+          <ReactionButton mine={r.mine} top={r.top} count={r.likeCount} onReact={r.react} />
           <Action icon="logo-whatsapp" color="#25D366" label={t.whatsapp} onPress={() => shareArticle(a, 'whatsapp')} />
           <Action icon="chatbox-ellipses-outline" color={th.text} label={`${a.commentCount || ''} ${t.comments}`} onPress={() => navigation.navigate('Comments', { articleId: a.id, headline: a.headline })} />
           <Action icon={saved ? 'bookmark' : 'bookmark-outline'} color={saved ? th.green : th.text} label={saved ? t.saved : t.save} onPress={() => toggleSave(a, !saved)} />
