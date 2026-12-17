@@ -484,3 +484,18 @@ export const pushTokens = pgTable('push_tokens', {
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 }, (t) => ({ userIdx: index('push_tokens_user_idx').on(t.userId) }));
+
+/** Breaking-news alerts sent to readers' phones (log). */
+export const pushBroadcasts = pgTable('push_broadcasts', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  articleId: uuid('article_id').references(() => articles.id, { onDelete: 'set null' }),
+  /** null = everyone; else readers of this place (and places inside it) */
+  locationId: uuid('location_id').references(() => locations.id),
+  phones: integer('phones').notNull().default(0),
+  sent: integer('sent').notNull().default(0),
+  failed: integer('failed').notNull().default(0),
+  actorId: uuid('actor_id').references(() => users.id),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => ({ createdIdx: index('push_broadcasts_created_idx').on(t.createdAt) }));

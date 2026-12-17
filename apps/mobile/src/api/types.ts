@@ -67,6 +67,8 @@ export interface Me {
   language: Lang;
   locations: (Place & { isPrimary: boolean })[];
   categories: Category[];
+  /** breaking-news alerts on this person's phone */
+  notifyBreaking?: boolean;
 }
 
 export interface Comment {

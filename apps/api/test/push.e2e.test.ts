@@ -19,6 +19,8 @@ import { configureApp } from '../src/main';
 import { seed } from '../src/db/seed';
 import { SMS_PROVIDER, ConsoleSmsProvider } from '../src/auth/sms/sms.provider';
 import { PushService } from '../src/push/push.module';
+import { JwtService } from '@nestjs/jwt';
+import { config } from '../src/config';
 
 let app: INestApplication;
 let h: ReturnType<typeof request>;
@@ -33,6 +35,12 @@ async function login(phone: string) {
   await h.post(api('/auth/otp/request')).send({ phone }).expect(200);
   const code = app.get<ConsoleSmsProvider>(SMS_PROVIDER).sent.get(`+91${phone}`)!;
   return (await h.post(api('/auth/otp/verify')).send({ phone, code }).expect(200)).body.accessToken as string;
+}
+/** a reader made directly (the OTP request limit is 3 a minute) */
+async function reader(phone: string) {
+  const { rows } = await pool.query(`insert into users (phone, language) values ($1, 'en') returning id`, [`+91${phone}`]);
+  const tok = await app.get(JwtService).signAsync({ sub: rows[0].id, role: 'READER', amr: 'otp' }, { secret: config.jwtAccessSecret, expiresIn: '15m' });
+  return tok as string;
 }
 const until = async (ok: () => boolean) => { for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
 
@@ -137,4 +145,39 @@ describe('Journalist approval notification', () => {
     expect((await h.put(api('/me/push-token')).set(as(g)).send({ token: 'guest-phone', platform: 'android' }).expect(200)).body.saved).toBe(true);
     expect((await h.put(api('/me/push-token')).send({ token: 'x-phone', platform: 'android' }).expect(200)).body.saved).toBe(false);
   });
+
+  it('breaking alert: whole state, or only the readers of one district; respects "breaking alerts off"', async () => {
+    const ap = (await h.get(api('/locations')).expect(200)).body.find((l: any) => l.slug === 'andhra-pradesh');
+    const ds = (await h.get(api(`/locations?parentId=${ap.id}`)).expect(200)).body;
+    const ana = ds.find((d: any) => /^anantapur/i.test(d.nameEn));
+    const sss = ds.find((d: any) => /sathya/i.test(d.nameEn));
+    const gooty = (await h.get(api(`/locations?parentId=${ana.id}`)).expect(200)).body.find((l: any) => /gooty/i.test(l.nameEn));
+    await pool.query('delete from push_tokens');
+    // a guest phone in Gooty (place comes with the feed), a logged-in reader in Sri Sathya Sai, one who turned breaking alerts off
+    const g = (await h.post(api('/auth/guest')).expect(200)).body.accessToken;
+    await h.get(api(`/feed?locationIds=${gooty.id}`)).set(as(g)).set('User-Agent', 'okhttp').expect(200);
+    await new Promise((r) => setTimeout(r, 200));
+    await h.put(api('/me/push-token')).set(as(g)).send({ token: 'guest-gooty', platform: 'android' }).expect(200);
+    const r1 = await reader('9555555555');
+    await h.put(api('/me/locations')).set(as(r1)).send({ locationIds: [sss.id] }).expect(200);
+    await h.put(api('/me/push-token')).set(as(r1)).send({ token: 'reader-sss', platform: 'android' }).expect(200);
+    const r2 = await reader('9666666666');
+    await h.put(api('/me/locations')).set(as(r2)).send({ locationIds: [ana.id] }).expect(200);
+    await h.patch(api('/me')).set(as(r2)).send({ notifyBreaking: false }).expect(200);
+    await h.put(api('/me/push-token')).set(as(r2)).send({ token: 'reader-off', platform: 'android' }).expect(200);
+
+    sent.length = 0;
+    const one = await h.post(api('/admin/alerts')).set(as(admin)).send({ title: 'Heavy rain alert', body: 'Schools closed tomorrow', locationId: ana.id }).expect(201);
+    expect(one.body).toMatchObject({ phones: 1, sent: 1 });
+    expect(sent.map((m) => m.token)).toEqual(['guest-gooty']);
+    expect(sent[0].data).toEqual({ type: 'breaking' });
+
+    sent.length = 0;
+    const all = await h.post(api('/admin/alerts')).set(as(admin)).send({ title: 'State news', body: 'Something for everyone' }).expect(201);
+    expect(all.body.phones).toBe(2);
+    expect(sent.map((m) => m.token).sort()).toEqual(['guest-gooty', 'reader-sss']);
+    expect((await h.get(api('/admin/alerts')).set(as(admin)).expect(200)).body[0]).toMatchObject({ title: 'State news', sent: 2 });
+    await h.post(api('/admin/alerts')).set(as(r1)).send({ title: 'Fake', body: 'Not allowed' }).expect(403);
+  });
 });
+

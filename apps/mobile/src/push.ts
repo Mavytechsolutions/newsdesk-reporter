@@ -24,16 +24,19 @@ async function register() {
   await api('/me/push-token', { method: 'PUT', body: { token: String(t.data), platform: Platform.OS } });
 }
 
-/** Call once inside the navigation container. `open` moves to a screen by name. */
-export function usePushNotifications(enabled: boolean, open: (screen: string) => void) {
+/** Call once inside the navigation container. `open` moves to a screen by name (with params). */
+export function usePushNotifications(enabled: boolean, open: (screen: string, params?: Record<string, string>) => void) {
   const loggedIn = useAuth((s) => s.loggedIn);
   useEffect(() => {
     if (enabled) register().catch(() => undefined); // no Firebase / no permission: the app works as before
   }, [enabled, loggedIn]);
   useEffect(() => {
     const go = (r: Notifications.NotificationResponse | null) => {
-      const screen = r?.notification.request.content.data?.screen;
-      if (typeof screen === 'string') setTimeout(() => open(screen), 300);
+      const data = r?.notification.request.content.data as Record<string, unknown> | undefined;
+      if (!data) return;
+      // breaking alert about a story → open that story; other messages name their screen
+      if (typeof data.slug === 'string') setTimeout(() => open('Article', { slug: data.slug as string }), 300);
+      else if (typeof data.screen === 'string') setTimeout(() => open(data.screen as string), 300);
     };
     Notifications.getLastNotificationResponseAsync().then(go).catch(() => undefined);
     const sub = Notifications.addNotificationResponseReceivedListener(go);

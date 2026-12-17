@@ -3,14 +3,16 @@
  *
  *   PUT /me/push-token   { token, platform }   the app sends its notification address after the person allows notifications
  *
+ *   GET  /admin/alerts                  last breaking alerts      POST /admin/alerts { title, body, articleId?, locationId? }
  *   GET/PUT/DELETE /admin/push(/key)   master admin: see status, upload the Firebase key file (checked with Google, stored encrypted)
  *
  * The server needs the Firebase service-account key: FCM_SERVICE_ACCOUNT in the environment, or uploaded on the admin page.
  * Without it nothing is sent and nothing breaks — the app still shows the news the next time it is opened.
  * The key never leaves the server.
  */
-import { BadRequestException, Body, Controller, Delete, Get, Global, HttpCode, Injectable, Logger, Module, Put } from '@nestjs/common';
-import { IsIn, IsString, Matches, MaxLength } from 'class-validator';
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get, Global, HttpCode, HttpException, HttpStatus, Injectable, Logger, Module, Post, Put, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
+import { IsIn, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator';
 import { createCipheriv, createDecipheriv, createHash, createSign, randomBytes } from 'crypto';
 import { sql } from 'drizzle-orm';
 import { Db, InjectDb } from '../db/db.module';
@@ -22,6 +24,13 @@ type Account = { project_id: string; client_email: string; private_key: string }
 const SECRET = 'fcm_service_account';
 
 class KeyDto { @IsString() @MaxLength(10_000) json: string; }
+class BroadcastDto {
+  @IsString() @MinLength(3) @MaxLength(120) title: string;
+  @IsString() @MinLength(3) @MaxLength(240) body: string;
+  @IsOptional() @IsUUID() articleId?: string;
+  /** leave out for every reader */
+  @IsOptional() @IsUUID() locationId?: string;
+}
 
 class TokenDto {
   @IsString() @MaxLength(400) @Matches(/^[\w:\-.]+$/) token: string;
@@ -108,6 +117,75 @@ export class PushService {
     return this.access.token;
   }
 
+  /** Send one message to one phone. Returns 'ok', 'gone' (app removed: forget the phone) or 'fail'. */
+  private async sendOne(base: string, bearer: string, token: string, msg: PushMessage): Promise<'ok' | 'gone' | 'fail'> {
+    try {
+      const res = await fetch(base, {
+        method: 'POST', headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: { token, notification: { title: msg.title, body: msg.body }, data: msg.data ?? {},
+          android: { priority: 'HIGH', notification: { channel_id: 'default', sound: 'default' } } } }),
+      });
+      if (res.ok) return 'ok';
+      if (res.status === 404 || res.status === 400) { await this.db.execute(sql`delete from push_tokens where token = ${token}`); return 'gone'; }
+      await this.db.execute(sql`update push_tokens set failures = failures + 1, updated_at = now() where token = ${token}`);
+      return 'fail';
+    } catch { return 'fail'; }
+  }
+
+  /** Breaking-news alert: every phone, or the phones of readers of one place (district / mandal and places inside it). */
+  async broadcast(actor: AuthUser, dto: { title: string; body: string; articleId?: string; locationId?: string }, ip?: string) {
+    const acc = await this.account();
+    if (!acc) throw new BadRequestException('Phone notifications are off. Upload the Firebase key on the Dashboard first.');
+    // a sub-admin may alert only their own area
+    if (actor.role === 'DISTRICT_EDITOR') {
+      if (!dto.locationId) throw new ForbiddenException('Choose your district or mandal — sub-admins cannot alert the whole state.');
+      const ok = (await this.db.execute(sql`
+        select 1 from locations l join staff_assignments s on s.staff_id = ${actor.id}
+        where l.id = ${dto.locationId} and l.path like '%/' || s.location_id || '/%' limit 1`)).rows.length;
+      if (!ok) throw new ForbiddenException('This place is outside your area.');
+    }
+    // no more than 10 alerts an hour, so readers are not flooded
+    const recent = (await this.db.execute(sql`select count(*)::int n from push_broadcasts where created_at > now() - interval '1 hour'`)).rows[0] as any;
+    if (recent.n >= 10) throw new HttpException('10 alerts were sent in the last hour. Please wait a little — too many alerts make readers turn them off.', HttpStatus.TOO_MANY_REQUESTS);
+    let slug: string | null = null;
+    if (dto.articleId) {
+      const a = (await this.db.execute(sql`select slug, status from articles where id = ${dto.articleId}`)).rows[0] as any;
+      if (!a || a.status !== 'PUBLISHED') throw new BadRequestException('Publish the story first, then send the alert.');
+      slug = a.slug;
+    }
+    const place = dto.locationId ? sql`
+      and (
+        exists (select 1 from user_locations ul join locations l on l.id = ul.location_id
+                where ul.user_id = t.user_id and (l.path like ${'%/' + dto.locationId + '/%'} or ${dto.locationId}::text = any(string_to_array(trim(both '/' from l.path), '/'))))
+        or exists (select 1 from app_devices d join locations l on l.id = any(d.location_ids)
+                where d.subject = t.subject and t.user_id is null and (l.path like ${'%/' + dto.locationId + '/%'} or ${dto.locationId}::text = any(string_to_array(trim(both '/' from l.path), '/'))))
+      )` : sql``;
+    const tokens = (await this.db.execute(sql`
+      select t.token from push_tokens t left join users u on u.id = t.user_id
+      where t.failures < 5 and (u.id is null or (u.status = 'ACTIVE' and u.notify_breaking)) ${place}`)).rows as { token: string }[];
+    const bearer = await this.accessToken(acc);
+    const base = process.env.FCM_SEND_URL ?? `https://fcm.googleapis.com/v1/projects/${acc.project_id}/messages:send`;
+    const msg: PushMessage = { title: dto.title.trim(), body: dto.body.trim(), data: slug ? { type: 'story', slug } : { type: 'breaking' } };
+    let sent = 0, failed = 0;
+    for (let i = 0; i < tokens.length; i += 20) {
+      const r = await Promise.all(tokens.slice(i, i + 20).map((t) => this.sendOne(base, bearer, t.token, msg)));
+      sent += r.filter((x) => x === 'ok').length; failed += r.filter((x) => x !== 'ok').length;
+    }
+    await this.db.execute(sql`
+      insert into push_broadcasts (title, body, article_id, location_id, phones, sent, failed, actor_id)
+      values (${msg.title}, ${msg.body}, ${dto.articleId ?? null}, ${dto.locationId ?? null}, ${tokens.length}, ${sent}, ${failed}, ${actor.id})`);
+    await this.audit.log({ actorId: actor.id, action: 'push.broadcast', entity: 'push', entityId: dto.articleId ?? null, ip, metadata: { phones: tokens.length, sent, locationId: dto.locationId ?? null } });
+    this.log.log(`alert "${msg.title}" → ${sent}/${tokens.length} phones`);
+    return { phones: tokens.length, sent, failed };
+  }
+
+  async history(limit = 20) {
+    return (await this.db.execute(sql`
+      select b.id, b.title, b.body, b.phones, b.sent, b.failed, b.created_at, l.name_en place, u.name by_name
+      from push_broadcasts b left join locations l on l.id = b.location_id left join users u on u.id = b.actor_id
+      order by b.created_at desc limit ${limit}`)).rows;
+  }
+
   /** Send to every phone of one person. Never throws: a failed notification must not undo an approval. */
   async toUser(userId: string, msg: PushMessage) {
     try {
@@ -159,6 +237,16 @@ export class PushAdminController {
   @Delete('key') remove(@CurrentUser() u: AuthUser, @ClientIp() ip: string) { return this.push.removeKey(u.id, ip); }
 }
 
+/** Breaking alerts: master admin and managing editor for any place; sub-admins for their own area. */
+@Controller('admin/alerts')
+@Roles('SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR')
+export class AlertsController {
+  constructor(private readonly push: PushService) {}
+  @Get() list() { return this.push.history(); }
+  @Post() @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  send(@Body() dto: BroadcastDto, @CurrentUser() u: AuthUser, @ClientIp() ip: string) { return this.push.broadcast(u, dto, ip); }
+}
+
 @Global()
-@Module({ providers: [PushService], controllers: [PushController, PushAdminController], exports: [PushService] })
+@Module({ providers: [PushService], controllers: [PushController, PushAdminController, AlertsController], exports: [PushService] })
 export class PushModule {}

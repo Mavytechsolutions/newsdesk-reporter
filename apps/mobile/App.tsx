@@ -88,10 +88,10 @@ function Root() {
     initAuth();
   }, []);
   // phone notifications (asked after the first-time setup); a tap opens the screen it is about
-  usePushNotifications(hydrated && authReady && onboarded, (screen) => {
+  usePushNotifications(hydrated && authReady && onboarded, (screen, params) => {
     if (!navRef.isReady()) return;
     if (screen === 'Profile') navRef.navigate('Main', { screen: 'Profile' });
-    else navRef.navigate(screen);
+    else navRef.navigate(screen, params);
   });
 
   if (!hydrated || !authReady || !fontsLoaded)

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
-import { Alert, FlatList, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, FlatList, Linking, Pressable, ScrollView, StyleSheet, TextInput, View, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
@@ -250,6 +250,17 @@ export function ProfileScreen({ navigation }: any) {
             <Chip label="English" active={language === 'en'} onPress={() => changeLanguage('en')} />
           </View>
         </View>
+        {loggedIn && me.data ? (
+          <View style={[styles.row, styles.gItem]}>
+            <Ionicons name="notifications-outline" size={22} color={th.green} />
+            <View style={{ flex: 1, marginLeft: 12 }}>
+              <T bold>{L('బ్రేకింగ్ న్యూస్ అలర్ట్‌లు', 'Breaking news alerts')}</T>
+              <T size={13} color={th.muted}>{L('ముఖ్యమైన వార్తలు వెంటనే ఫోన్‌కు', 'Important news on your phone at once')}</T>
+            </View>
+            <Switch value={me.data.notifyBreaking !== false} trackColor={{ true: th.green, false: th.border }}
+              onValueChange={async (v) => { await api('/me', { method: 'PATCH', body: { notifyBreaking: v } }).catch(() => undefined); me.refetch(); }} />
+          </View>
+        ) : null}
         <View style={styles.gItem}>
           <T bold size={14} style={{ marginBottom: 8 }}>{t.theme}</T>
           <View style={[styles.row, { flexWrap: 'wrap' }]}>

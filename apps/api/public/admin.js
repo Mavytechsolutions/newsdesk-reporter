@@ -161,11 +161,11 @@
     if (['subs', 'auto', 'dash', 'users'].indexOf(tab) >= 0 && (!state.me || state.me.role !== 'SUPER_ADMIN')) tab = 'review';
     state.tab = tab;
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === tab); });
-    ['dash', 'users', 'review', 'apps', 'people', 'subs', 'auto', 'quick'].forEach(function (id) { show(id, id === tab); });
+    ['dash', 'users', 'review', 'apps', 'people', 'subs', 'auto', 'quick', 'alerts'].forEach(function (id) { show(id, id === tab); });
     document.querySelector('main').classList.add('wide'); // same width on every tab, so the tab buttons never jump
     document.querySelector('#appView > .stats').classList.toggle('hidden', tab === 'dash' || tab === 'users');
     state.objectUrls.forEach(function (u) { URL.revokeObjectURL(u); }); state.objectUrls = [];
-    ({ dash: loadDash, users: loadUsers, review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
+    ({ alerts: loadAlerts, dash: loadDash, users: loadUsers, review: loadReview, apps: loadApps, people: loadPeople, subs: loadSubs, auto: loadAuto, quick: loadQuick })[tab]();
     window.scrollTo(0, 0);
   }
 
@@ -911,4 +911,66 @@
       }
     }).catch(function (err) { dr.innerHTML = ''; dr.appendChild(h('div', { class: 'msg err', text: err.message })); dr.appendChild(h('button', { class: 'btn out', text: 'Close', onclick: close })); });
   }
+  // ================= Breaking alerts =================
+  function alPlaces(first) {
+    var go = state.states.length ? Promise.resolve(state.states) : call('GET', '/locations').then(function (s) { state.states = s; return s; });
+    return go.then(function (s) {
+      if (first) { fillSelect($('alState'), s); var ap = s.filter(function (x) { return /Andhra/.test(x.nameEn); })[0]; if (ap) $('alState').value = ap.id; }
+      return call('GET', '/locations?parentId=' + $('alState').value);
+    }).then(function (ds) {
+      var sub = state.me && state.me.role === 'DISTRICT_EDITOR';
+      fillSelect($('alDistrict'), ds.sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn); }), sub ? '— Choose district —' : '— All districts (whole state) —');
+      fillSelect($('alMandal'), [], '— All mandals —');
+    });
+  }
+  $('alState').addEventListener('change', function () { alPlaces(false); });
+  $('alDistrict').addEventListener('change', function () {
+    if (!$('alDistrict').value) return fillSelect($('alMandal'), [], '— All mandals —');
+    call('GET', '/locations?parentId=' + $('alDistrict').value).then(function (list) {
+      fillSelect($('alMandal'), list.filter(function (x) { return x.type === 'MANDAL' || x.type === 'MUNICIPALITY'; }).sort(function (a, b) { return a.nameEn.localeCompare(b.nameEn); }), '— All mandals —');
+    });
+  });
+  $('alBody').addEventListener('input', function () { $('alCount').textContent = this.value.length + ' / 240'; });
+  $('alStory').addEventListener('change', function () {
+    var o = this.options[this.selectedIndex];
+    if (this.value && !$('alTitle').value.trim()) $('alTitle').value = '🔴 ' + o.textContent.slice(0, 110);
+    if (this.value && !$('alBody').value.trim()) { $('alBody').value = o.getAttribute('data-summary') || ''; $('alCount').textContent = $('alBody').value.length + ' / 240'; }
+  });
+  function loadAlerts() {
+    msg('alMsg', '');
+    if (!$('alState').options.length) alPlaces(true).catch(function (e) { msg('alMsg', e.message); });
+    call('GET', '/newsroom/articles?limit=30&statuses=PUBLISHED').then(function (r) {
+      var sel = $('alStory'), keep = sel.value; sel.innerHTML = ''; sel.appendChild(h('option', { value: '', text: '— No story, just a message —' }));
+      r.items.forEach(function (a) {
+        var t = a.translations.filter(function (x) { return x.language === 'te'; })[0] || a.translations[0] || {};
+        var o = h('option', { value: a.id, text: t.headline || a.slug }); o.setAttribute('data-summary', (t.summary || '').slice(0, 240)); sel.appendChild(o);
+      });
+      sel.value = keep;
+    }).catch(function () {});
+    var box = $('alList'); box.innerHTML = '';
+    call('GET', '/admin/alerts').then(function (list) {
+      if (!list.length) box.appendChild(h('p', { class: 'help', text: 'No alerts sent yet.' }));
+      list.forEach(function (a) {
+        box.appendChild(h('div', { class: 'mini' }, h('b', { text: a.title }), h('div', { text: a.body }),
+          h('div', { class: 'meta', text: ago(a.created_at) + ' · ' + (a.place || 'Everyone') + ' · sent to ' + num(a.sent) + ' of ' + num(a.phones) + ' phones' + (a.by_name ? ' · by ' + a.by_name : '') })));
+      });
+    }).catch(function (e) { box.appendChild(h('div', { class: 'msg err', text: e.message })); });
+  }
+  $('alForm').addEventListener('submit', function (e) {
+    e.preventDefault(); msg('alMsg', '');
+    var place = $('alMandal').value || $('alDistrict').value;
+    var where = $('alMandal').value ? $('alMandal').options[$('alMandal').selectedIndex].text
+      : $('alDistrict').value ? $('alDistrict').options[$('alDistrict').selectedIndex].text + ' district' : 'EVERY reader in the app';
+    var body = { title: $('alTitle').value.trim(), body: $('alBody').value.trim() };
+    if ($('alStory').value) body.articleId = $('alStory').value;
+    if (place) body.locationId = place;
+    if (!confirm('Send this alert now to ' + where + '?\n\n' + body.title + '\n' + body.body)) return;
+    var b = $('alGo'); b.disabled = true; b.textContent = 'Sending…';
+    call('POST', '/admin/alerts', body).then(function (r) {
+      msg('alMsg', '✔ Sent to ' + num(r.sent) + ' of ' + num(r.phones) + ' phones.', true);
+      $('alTitle').value = ''; $('alBody').value = ''; $('alStory').value = ''; $('alCount').textContent = '0 / 240';
+      loadAlerts();
+    }).catch(function (err) { msg('alMsg', err.message); })
+      .then(function () { b.disabled = false; b.textContent = '🔔 Send alert'; });
+  });
 })();

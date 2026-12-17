@@ -164,6 +164,7 @@ table.users td .sub{font-size:12px;color:var(--muted)}
       <button data-tab="apps">📋 Requests</button>
       <button data-tab="people">🏅 Journalists</button>
       <button data-tab="subs" id="tabSubs" class="hidden">👥 Sub-admins</button>
+      <button data-tab="alerts">🔔 Alerts</button>
       <button data-tab="quick">✨ Quick news</button>
       <button data-tab="auto" id="tabAuto" class="hidden">🤖 Auto News</button>
     </div>
@@ -281,6 +282,33 @@ table.users td .sub{font-size:12px;color:var(--muted)}
         <h2 style="margin-top:0">Sub-admins & staff</h2>
         <div id="subMsg"></div>
         <div id="subList"></div>
+      </section>
+    </section>
+
+    <!-- BREAKING ALERTS (admins + sub-admins for their area) -->
+    <section id="alerts" class="hidden">
+      <form id="alForm" class="card" autocomplete="off">
+        <h2 style="margin-top:0">🔔 Send a breaking alert</h2>
+        <p class="help">A notification on readers' phones. Tapping it opens the story. Use it only for really important news — too many alerts make people switch them off.</p>
+        <label>Story <small>— a published story; the alert opens it</small></label>
+        <select id="alStory"><option value="">— No story, just a message —</option></select>
+        <label>Alert title *</label>
+        <input type="text" id="alTitle" maxlength="120" required placeholder="e.g. 🔴 Heavy rain: schools closed tomorrow">
+        <label>Message *</label>
+        <textarea id="alBody" maxlength="240" required style="min-height:80px" placeholder="One or two short lines"></textarea>
+        <div class="count" id="alCount">0 / 240</div>
+        <label>Who gets it *</label>
+        <div class="grid2">
+          <div><select id="alState"></select></div>
+          <div><select id="alDistrict"></select></div>
+        </div>
+        <select id="alMandal" style="margin-top:10px"></select>
+        <div id="alMsg"></div>
+        <button class="btn" type="submit" id="alGo" style="width:100%;margin-top:14px">🔔 Send alert</button>
+      </form>
+      <section class="card">
+        <h2 style="margin-top:0">Sent alerts</h2>
+        <div id="alList"></div>
       </section>
     </section>
 
