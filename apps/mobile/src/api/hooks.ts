@@ -143,7 +143,11 @@ export function reportArticle(id: string, reason: string, note?: string) {
 /** My citizen-journalist status, level and points (logged-in readers only). */
 export function useJournalistMe() {
   const loggedIn = useAuth((s) => s.loggedIn);
-  return useQuery({ queryKey: ['journalist', 'me'], queryFn: () => api<JournalistMe>('/journalist/me'), enabled: loggedIn });
+  return useQuery({
+    queryKey: ['journalist', 'me'], queryFn: () => api<JournalistMe>('/journalist/me'), enabled: loggedIn, staleTime: 10_000,
+    // while the request waits for the admin, check every 20 seconds so the approval shows up straight away
+    refetchInterval: (q) => (q.state.data?.state === 'PENDING' ? 20_000 : false),
+  });
 }
 export function useMyPosts(enabled = true) {
   const loggedIn = useAuth((s) => s.loggedIn);

@@ -29,6 +29,7 @@ const W = {
   te: {
     become: 'జర్నలిస్ట్ అవ్వండి — ఈ రోజే!', becomeHint: 'మీ ఊరి వార్తలు మీరే రాయండి. మా ఎడిటర్లు చూసి ప్రచురిస్తారు. ప్రతి వార్తకు పాయింట్లు గెలవండి.',
     apply: 'దరఖాస్తు చేయండి', loginFirst: 'ముందు ఫోన్ నంబర్‌తో లాగిన్ అవ్వండి',
+    approvedNow: '🎉 అభినందనలు! మీరు ఇప్పుడు MAVY NEWS జర్నలిస్ట్. ప్రొఫైల్ → నా జర్నలిస్ట్ డెస్క్ నుండి వార్తలు పంపండి.', rejectedNow: 'మీ జర్నలిస్ట్ దరఖాస్తు ఆమోదం పొందలేదు. కారణం ప్రొఫైల్‌లో చూడండి.', openDesk: 'డెస్క్ తెరవండి', later: 'తర్వాత',
     pending: 'మీ దరఖాస్తు పరిశీలనలో ఉంది', pendingHint: 'MAVY NEWS టీమ్ మీ వివరాలు చూసి త్వరలో ఆమోదిస్తుంది.',
     rejected: 'మీ దరఖాస్తు ఆమోదం పొందలేదు', reason: 'కారణం', applyAgain: 'మళ్లీ దరఖాస్తు చేయండి',
     suspended: 'మీ జర్నలిస్ట్ అనుమతి తాత్కాలికంగా నిలిపివేయబడింది. దయచేసి MAVY NEWS ను సంప్రదించండి.',
@@ -55,6 +56,7 @@ const W = {
   en: {
     become: 'Become a journalist today!', becomeHint: 'Report the news from your area. Our editors check and publish it. Earn points for every story.',
     apply: 'Apply now', loginFirst: 'Log in with your phone number first',
+    approvedNow: '🎉 Congratulations! You are now a MAVY NEWS journalist. Send news from Profile → My journalist desk.', rejectedNow: 'Your journalist request was not approved. See the reason in Profile.', openDesk: 'Open desk', later: 'Later',
     pending: 'Your request is being checked', pendingHint: 'The MAVY NEWS team will review your details soon.',
     rejected: 'Your request was not approved', reason: 'Reason', applyAgain: 'Apply again',
     suspended: 'Your journalist access is paused. Please contact MAVY NEWS.',
@@ -111,6 +113,29 @@ export function LevelBadge({ level, small }: { level: JournalistLevel; small?: b
       <T bold size={small ? 10.5 : 12.5} color={colors[1]} style={{ marginLeft: 4 }}>{levelName(level, lang)}</T>
     </View>
   );
+}
+
+// ---------- tells the person the moment their request is approved / rejected (app open or brought back) ----------
+export function JournalistWatcher({ onOpenDesk }: { onOpenDesk: () => void }) {
+  const w = useW();
+  const q = useJournalistMe();
+  const qc = useQueryClient();
+  const prev = useRef<string | undefined>(undefined);
+  const st = q.data?.state;
+  React.useEffect(() => {
+    const before = prev.current;
+    prev.current = st;
+    if (before !== 'PENDING' || !st || st === 'PENDING') return;
+    qc.invalidateQueries({ queryKey: ['journalist'] });
+    qc.invalidateQueries({ queryKey: ['me'] });
+    if (st === 'APPROVED') {
+      if (Platform.OS === 'web') { window.alert(w.approvedNow); return; }
+      Alert.alert('MAVY NEWS', w.approvedNow, [{ text: w.later, style: 'cancel' }, { text: w.openDesk, onPress: onOpenDesk }]);
+    } else if (st === 'REJECTED') {
+      if (Platform.OS === 'web') window.alert(w.rejectedNow); else Alert.alert('MAVY NEWS', w.rejectedNow);
+    }
+  }, [st]);
+  return null;
 }
 
 // ---------- Profile card ----------

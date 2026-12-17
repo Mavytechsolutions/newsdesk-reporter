@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { useFocusEffect } from '@react-navigation/native';
 import { Alert, FlatList, Linking, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -156,6 +157,8 @@ export function ProfileScreen({ navigation }: any) {
   const [newName, setNewName] = useState('');
   const [devTaps, setDevTaps] = useState(0); // hidden technical settings for the developer
   const journalist = useJournalistMe();
+  // opening Profile always shows the latest journalist status and name
+  useFocusEffect(React.useCallback(() => { if (loggedIn) { journalist.refetch(); me.refetch(); } }, [loggedIn]));
   const nameLocked = !!journalist.data?.level; // verified journalist name = their byline; only the admin can change it
   const isAdmin = loggedIn && !!me.data?.sessionRole && ADMIN_ROLES.includes(me.data.sessionRole);
 

@@ -1,11 +1,11 @@
 import React, { useEffect } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { NavigationContainer, DefaultTheme, DarkTheme, LinkingOptions } from '@react-navigation/native';
+import { NavigationContainer, DefaultTheme, DarkTheme, LinkingOptions, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts, NotoSansTelugu_400Regular, NotoSansTelugu_700Bold } from '@expo-google-fonts/noto-sans-telugu';
 import { initAuth, useAuth } from './src/api/client';
@@ -21,19 +21,26 @@ import { OnboardingScreen } from './src/screens/OnboardingScreen';
 import { CommentsScreen } from './src/screens/CommentsScreen';
 import { ShareCardHost } from './src/share/ShareCard';
 import { BookmarksScreen, HistoryScreen, LoginScreen, ProfileScreen, TopicsScreen, VideosScreen } from './src/screens/OtherScreens';
-import { BecomeJournalistScreen, JournalistDeskScreen, WriteStoryScreen } from './src/screens/JournalistScreens';
+import { BecomeJournalistScreen, JournalistDeskScreen, JournalistWatcher, WriteStoryScreen } from './src/screens/JournalistScreens';
 import { AdminHomeScreen, AdminJournalistsScreen, AdminLoginScreen, AdminPasswordScreen, AdminRequestsScreen, AdminReviewScreen, AdminSubAdminsScreen } from './src/screens/AdminScreens';
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 60_000, retry: 1, gcTime: 30 * 60_000 } },
 });
 
+// When the app comes back to the screen, fetch fresh data (for example "your journalist request is approved").
+focusManager.setEventListener((setFocused) => {
+  const sub = AppState.addEventListener('change', (st) => setFocused(st === 'active'));
+  return () => sub.remove();
+});
+
+const navRef = createNavigationContainerRef<any>();
 const Stack = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
 
-/** Tapping a shared link (https://mavynews.in/n/<slug>) or a notification opens the story. */
+/** Tapping a shared link (https://www.mavynews.com/n/<slug>) or a notification opens the story. */
 const linking: LinkingOptions<any> = {
-  prefixes: ['mavynews://', 'https://mavynews.in'],
+  prefixes: ['mavynews://', 'https://www.mavynews.com', 'https://mavynews.com', 'https://mavynews.in'],
   config: { screens: { Article: 'n/:slug', Main: { screens: { Home: '', Explore: 'search', Bookmarks: 'saved' } } } },
 };
 
@@ -88,8 +95,9 @@ function Root() {
     : { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: th.bg, card: th.card, text: th.text, primary: th.navy, border: th.border } };
 
   return (
-    <NavigationContainer theme={navTheme} linking={linking}>
+    <NavigationContainer ref={navRef} theme={navTheme} linking={linking}>
       <StatusBar style="light" />
+      <JournalistWatcher onOpenDesk={() => { if (navRef.isReady()) navRef.navigate('JournalistDesk'); }} />
       {!onboarded ? (
         <OnboardingScreen />
       ) : (
