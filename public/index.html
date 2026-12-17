@@ -312,6 +312,11 @@ function mkSlots(list,held){return list.flatMap(([p,c])=>{if(c===1)return [{p,no
 const dSlots=d=>mkSlots(DP().filter(x=>x[0]!=='President'),approved().filter(m=>m.district===d&&m.post!=='Member').map(m=>({p:m.post,no:m.no})));
 const sSlots=()=>mkSlots(SP(),approved().filter(m=>m.state).map(m=>m.state)).map(x=>({...x,label:'State '+x.p}));
 const stateName=m=>m&&m.state?'State '+m.state.p:'';
+const CP=()=>(S&&S.cposts)||[];
+const cSlots=()=>mkSlots(CP(),approved().filter(m=>m.conv).map(m=>m.conv)).map(x=>({...x,label:'Convening Committee '+x.p}));
+const convName=m=>m&&m.conv?'Convening Committee '+m.conv.p:'';
+const crank=m=>{if(!m.conv)return 99999;const i=CP().findIndex(q=>q[0]===m.conv.p);return (i<0?900:i)*100+(m.conv.no||0)};
+const isConv=()=>V.com==='conv',cKey=m=>isConv()?m.conv:m.state,cType=()=>isConv()?'convpost':'statepost',cLbl=p=>(isConv()?'Convening Committee ':'State ')+p;
 const FEE=110;
 const BLOODS=['A+','A-','B+','B-','AB+','AB-','O+','O-'];
 const yearNow=()=>+new Date().toLocaleString('en-CA',{timeZone:'Asia/Kolkata',year:'numeric'});
@@ -359,6 +364,7 @@ function role(m){
   if(!m)return '';if(m.admin)return 'Association Admin';
   if(m.head)return m.head.title;
   if(m.state)return stateName(m)+(m.district?' · '+m.district:'');
+  if(m.conv)return convName(m)+(m.district?' · '+m.district:'');
   return postName(m)+(m.district?', '+m.district:'');
 }
 const canManage=(v,m)=>v.admin||(isLead(v)&&v.district===m.district&&m.id!==v.id&&!m.admin&&!isPres(m));
@@ -436,7 +442,7 @@ function idCard(m){
   <div class="pc-head"><img src="${LOGO}" alt=""><div><b>AP BROADCAST JOURNALISTS ASSOCIATION (APBJA)</b><span>Reg. No. H-111</span><span>Recognised by Govt. of A.P.</span><span>Affiliated to NAJ</span></div></div>
   <div class="pc-title"><span>MEMBERSHIP CARD</span><span>${m.mid?'APBJA'+esc(m.mid):''}</span></div>
   <div class="pc-main"><div class="ph">${m.photo?`<img src="${m.photo}" alt="">`:ini(m.name)}</div><div>
-    <div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):m.admin?'Association Admin':postName(m))}</div>
+    <div class="nm">${esc(m.name)}</div><div class="rl">${esc(m.head?m.head.title:m.state?stateName(m):m.conv?convName(m):m.admin?'Association Admin':postName(m))}</div>
     ${ok?'<span class="ver"><i>✓</i>Verified member</span>':`<span class="ver pend"><i>…</i>${m.status==='pending_admin'?'Waiting for admin approval':'Waiting for approval'}</span>`}
     ${m.blood?`<div class="pc-blood">Blood group <b>${esc(m.blood)}</b></div>`:''}</div></div>
   <dl>${f('Channel',esc(m.org))}${f('Designation',esc(m.job))}${f('District',esc(m.district))}${f('Constituency',esc(m.area))}${f('Mobile',esc(ph5(m.phone)))}${f('Date of birth',esc(fdob(m.dob)))}${m.address?f('Address',esc(m.address),'w'):''}</dl>
@@ -618,6 +624,7 @@ function member(){
     <button class="btn">Save designation</button></form>`:''}
   ${v.admin&&!m.admin&&m.status==='approved'?`<h3>Membership fee</h3><div class="card row"><span class="grow">${paidNow(m)?`<b style="color:#137a3f">✓ Paid ₹${m.paid.amount} for ${payYear(m.paid)}</b><span class="mut" style="display:block">${m.paid.mode==='cash'?'Recorded by admin':m.paid.mode==='test'?'Test payment':'Online'} · ${fdate(m.paid.at)} · ${esc(m.paid.ref)}</span>`:`<b style="color:var(--red)">Not paid for ${yearNow()}</b><span class="mut" style="display:block">Card is locked until the ₹${FEE} fee is paid${m.paid?' (last paid '+payYear(m.paid)+')':''}</span>`}</span>
     <button class="btn sm ${paidNow(m)?'ghost':''}" data-act="markpaid" data-id="${m.id}" data-undo="${paidNow(m)?1:''}">${paidNow(m)?'Undo':'Mark paid (cash)'}</button></div>`:''}
+  ${v.admin&&m.id!==v.id&&!m.admin?`<h3>Convening committee post</h3><form data-form="cpost"><select name="key" aria-label="Convening committee post"><option value="none">No convening committee post</option>${cSlots().map(s=>{const h=approved().find(x=>x.conv&&x.conv.p===s.p&&x.conv.no===s.no&&x.id!==m.id),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${m.conv&&m.conv.p===s.p&&m.conv.no===s.no?'selected':''}>${esc(s.label)}${h?' — replaces '+esc(h.name):s.add?' (add one more)':''}</option>`}).join('')}</select><button class="btn ghost">Save convening post</button></form>`:''}
   ${v.admin&&m.id!==v.id&&!m.admin?`<h3>State committee post</h3><form data-form="spost"><select name="key" aria-label="State committee post"><option value="none">No state post</option>${sSlots().map(s=>{const h=approved().find(x=>x.state&&x.state.p===s.p&&x.state.no===s.no&&x.id!==m.id),k=s.p+'|'+s.no;return `<option value="${esc(k)}" ${m.state&&m.state.p===s.p&&m.state.no===s.no?'selected':''}>${esc(s.label)}${h?' — replaces '+esc(h.name):s.add?' (add one more)':''}</option>`}).join('')}</select><button class="btn ghost">Save state post</button></form>`:''}
   ${v.admin&&m.id!==v.id?`<h3>Admin</h3><button class="btn ghost" data-act="mkhead" data-id="${m.id}" style="margin-top:0">${m.head?'Edit Head role':'Make this person a Head'}</button>
     <form data-form="editm" class="card" style="margin-top:12px"><b>Edit details</b>
@@ -706,6 +713,7 @@ function committees(){
   const L=isLeader(v);
   return bar(v.admin||v.head?'District committees':'My committee',v.admin?'All districts':v.head?'Your districts':v.district+' district and state',L)+`<main>
   <input data-q placeholder="Search name, district, post, channel" value="${esc(V.q)}" aria-label="Search committees">
+  ${(()=>{const c2=approved().filter(m=>m.conv&&match(m)).sort((a,b)=>crank(a)-crank(b));return c2.length?`<h3>Convening committee <small>${c2.length}</small></h3><div class="card list" style="padding:2px 14px">${c2.map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><span class="mut" style="font-size:12.5px">${esc(convName(m))}</span><b>${esc(m.name)}</b><span class="mut">${[m.district&&esc(m.district),m.phone&&pt(m.phone)].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`).join('')}</div>`:''})()}
   ${(()=>{const sc2=approved().filter(m=>m.state&&match(m)).sort((a,b)=>srank(a)-srank(b));return sc2.length?`<h3>State committee <small>${sc2.length}</small></h3><div class="card list" style="padding:2px 14px">${sc2.map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><span class="mut" style="font-size:12.5px">${esc(stateName(m))}</span><b>${esc(m.name)}</b><span class="mut">${[m.district&&esc(m.district),m.phone&&pt(m.phone)].filter(Boolean).join(' · ')}</span></span><span class="chev">›</span></button>`).join('')}</div>`:''})()}
   ${hs.length?`<h3>State leaders</h3><div class="card list" style="padding:2px 14px">${hs.map(m=>row(m,true)).join('')}</div>`:''}
   ${ds.map(x=>`<h3>${esc(x.d)} <small>${x.list.length} ${x.list.length===1?'office-bearer':'office-bearers'}</small></h3><div class="card list" style="padding:2px 14px">${(q&&!x.d.toLowerCase().includes(q)?x.list.filter(match):x.list).map(m=>row(m)).join('')}</div>`).join('')||'<p class="mut" style="margin-top:12px">Nothing found.</p>'}
@@ -793,16 +801,18 @@ function meView(){
   ${v.admin?`<button class="btn danger" data-act="reset">Reset to the original Anantapur list</button>`:''}</main>`+tabs();
 }
 
-function statecom(){
-  const v=me(),hold=s=>approved().find(m=>m.state&&m.state.p===s.p&&m.state.no===s.no);
-  return bar('State committee',v.admin?'Only the admin chooses':'APBJA state office-bearers')+`<main>
-  <p class="mut">${v.admin?'Pick anyone from any district for each state post. Tap a post to choose or change the person.':'The association’s state-level office-bearers.'}</p>
-  <div class="card list" style="padding:2px 14px">${sSlots().filter(s=>v.admin||!s.add).map(s=>{const h=hold(s);return h?`<button class="slot" data-act="${v.admin?'spost':'member'}" data-id="${h.id}" data-p="${esc(s.p)}" data-n="${s.no}"><span><span class="p">${esc(s.label)}</span><b>${esc(h.name)}</b><span class="p">${esc(h.district||'')}${h.org?' · '+esc(h.org):''}</span></span>${av(h,'sm')}</button>`
+const statecom=()=>{V.com='state';return comScreen()},convcom=()=>{V.com='conv';return comScreen()};
+function comScreen(){
+  const v=me(),C=isConv(),hold=s=>approved().find(m=>cKey(m)&&cKey(m).p===s.p&&cKey(m).no===s.no);
+  return bar(C?'Convening committee':'State committee',C?'Temporary — until the state committee is formed':v.admin?'Only the admin chooses':'APBJA state office-bearers')+`<main>
+  <p class="mut">${v.admin?'Pick anyone from any district for each post. Tap a post to choose or change the person.':C?'Leads the association until the state committee is formed.':'The association’s state-level office-bearers.'}</p>
+  <div class="card list" style="padding:2px 14px">${(C?cSlots():sSlots()).filter(s=>v.admin||!s.add).map(s=>{const h=hold(s);return h?`<button class="slot" data-act="${v.admin?'spost':'member'}" data-id="${h.id}" data-p="${esc(s.p)}" data-n="${s.no}"><span><span class="p">${esc(s.label)}</span><b>${esc(h.name)}</b><span class="p">${esc(h.district||'')}${h.org?' · '+esc(h.org):''}</span></span>${av(h,'sm')}</button>`
     :v.admin?`<button class="slot vac" data-act="spost" data-p="${esc(s.p)}" data-n="${s.no}"><span><span class="p">${esc(s.label)}</span><b>${s.add?'+ Add another':'Vacant — tap to choose'}</b></span><span class="chev">+</span></button>`:''}).join('')}</div>
-  ${v.admin?'<button class="btn ghost" data-act="open" data-v="desig" style="margin-top:14px">Add or remove designations</button>':''}</main>`;
+  ${v.admin&&!C?'<button class="btn ghost" data-act="open" data-v="desig" style="margin-top:14px">Add or remove designations</button>':''}
+  ${v.admin&&C&&approved().some(m=>m.conv)?'<button class="btn danger" data-act="convend" style="margin-top:14px">State committee formed — dissolve convening committee</button><p class="mut" style="font-size:13px">Removes everyone from the convening committee. Their district posts and membership stay.</p>':''}</main>`;
 }
 function statepick(){
-  const {p,no}=V.slot,lbl='State '+p,q=V.q.toLowerCase(),cur=approved().find(m=>m.state&&m.state.p===p&&m.state.no===no);
+  const {p,no}=V.slot,lbl=cLbl(p),q=V.q.toLowerCase(),cur=approved().find(m=>cKey(m)&&cKey(m).p===p&&cKey(m).no===no);
   const pool=approved().filter(m=>!m.admin&&(!q||(m.name+' '+m.phone+' '+m.org+' '+m.district+' '+postName(m)).toLowerCase().includes(q))).sort((a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name));
   return bar(lbl,cur?'Now: '+cur.name:'Vacant')+`<main>
   ${cur?`<div class="card"><div class="row">${av(cur)}<div class="grow"><b>${esc(cur.name)}</b><div class="mut">${esc(role(cur))}</div></div></div><button class="btn danger" data-act="sremove" data-id="${cur.id}">Remove from this post</button></div>`:''}
@@ -961,6 +971,7 @@ function drawer(){
   ${v.admin?it('open','alldata','dl','Download all data'):''}
   ${v.admin?it('open','chlist','news','Channel list'):''}
   ${v.admin?it('open','desig','team','Designations'):''}
+  ${v.admin?it('open','convcom','star','Convening committee'):''}
   ${v.admin?it('open','statecom','star','State committee'):''}
   ${v.admin?it('open','heads','check','Heads and In-charges'):''}
   ${it(L?'open':'tab','committees','team',v.admin||v.head?'Committees':'My committee')}
@@ -980,7 +991,7 @@ function payments(){
   <h3>Payments <small>${list.length}</small></h3><input data-q placeholder="Search name, mobile, district, reference" value="${esc(V.q)}" aria-label="Search payments">
   <div class="list">${list.slice(0,200).map(m=>`<button class="it" data-act="member" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name)}</b><span class="mut">${esc(m.district)} · ${fmt(m.paid.at)}</span><span class="mut" style="font-size:12.5px">${esc(m.paid.ref)} · ${m.paid.mode==='cash'?'Cash':m.paid.mode==='test'?'Online (test)':'Online'}</span></span><b style="color:#137a3f;flex:none">₹${m.paid.amount}</b></button>`).join('')||'<p class="mut" style="margin-top:10px">No payments yet.</p>'}</div></main>`;
 }
-const SCREENS={desig,chlist,kyc,due:dueView,dues,duead,alldata,addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
+const SCREENS={convcom,desig,chlist,kyc,due:dueView,dues,duead,alldata,addm,payments,receipt,approvals,news:newsList,post:postView,compose,statecom,statepick,removals,headpick,committees,login,otp,register,waiting,home,inbox,send,members,district:()=>district(false),member,slotpick,heads,headedit,thread,newdm,idcard,me:meView};
 const app=document.getElementById('app');
 /* Screenshots can only be blocked inside the latest Android app. Old app versions must update; phone browsers are sent to the app. */
 const APP_MIN=5,APPV=+((navigator.userAgent.match(/APBJA-Android\/(\d+)/)||[])[1]||0),LOCAL=/^(localhost|127\.)/.test(location.hostname);
@@ -1040,8 +1051,9 @@ app.addEventListener('click',async e=>{
   else if(a==='delcancel'){if(await act({type:'delcancel',id:t.dataset.id},'Request cancelled'))render(true)}
   else if(a==='remove'){if(V.cr2!==t.dataset.id){V.cr2=t.dataset.id;toast('Tap Remove again to confirm');setTimeout(()=>V.cr2=null,4000);return}V.cr2=null;const m=Mb(t.dataset.id);if(await act({type:'remove',id:m.id},m.name+' removed')){V.view=V.stack.pop()||'home';render()}}
   else if(a==='spost'){V.slot={p:t.dataset.p,no:+t.dataset.n};open('statepick')}
-  else if(a==='pickstate'){const m=Mb(t.dataset.id),{p,no}=V.slot;if(await act({type:'statepost',id:m.id,key:p+'|'+no},'✓ '+m.name+' is now State '+p+(no?' '+no:''))){V.view=V.stack.pop();V.q='';render()}}
-  else if(a==='sremove'){const m=Mb(t.dataset.id);if(await act({type:'statepost',id:m.id,key:'none'},m.name+' removed from the state committee')){V.view=V.stack.pop();V.q='';render()}}
+  else if(a==='pickstate'){const m=Mb(t.dataset.id),{p,no}=V.slot;if(await act({type:cType(),id:m.id,key:p+'|'+no},'✓ '+m.name+' is now '+cLbl(p))){V.view=V.stack.pop();V.q='';render()}}
+  else if(a==='sremove'){const m=Mb(t.dataset.id);if(await act({type:cType(),id:m.id,key:'none'},m.name+' removed from the '+(isConv()?'convening':'state')+' committee')){V.view=V.stack.pop();V.q='';render()}}
+  else if(a==='convend'){if(V.cend!==1){V.cend=1;toast('Tap again to dissolve the convening committee');setTimeout(()=>V.cend=0,4000);return}V.cend=0;if(await act({type:'convend'},'Convening committee dissolved'))render(true)}
   else if(a==='post'){V.sel=t.dataset.id;open('post')}
   else if(a==='compose'){const x=t.dataset.id&&S.posts.find(p=>p.id===t.dataset.id);V.draft=x?{id:x.id,title:x.title,body:x.body,yt:x.yt?'https://youtu.be/'+x.yt:'',media:x.media.map(u=>({url:u,kind:isVid(u)?'video':'image'}))}:{id:'',title:'',body:'',yt:'',media:[]};open('compose')}
   else if(a==='rmmedia'){V.draft.media.splice(+t.dataset.i,1);render(true)}
@@ -1108,6 +1120,7 @@ app.addEventListener('submit',async e=>{
   else if(k==='post'){const m=Mb(V.sel);if(await act({type:'post',id:m.id,key:d.post})){toast('✓ '+m.name+': '+postName(Mb(V.sel)));render(true)}}
   else if(k==='editm'){if(await act({type:'editm',id:V.sel,dob:d.dob,blood:d.blood,name:d.name,phone:(d.phone||'').replace(/\D/g,''),...orgVal(d),district:d.district,area:areaVal(d)},'Saved'))render(true)}
   else if(k==='head'){if(d.title.trim()===ROLES[0].title)return toast('Use the Head of all Presidents box for that role');if(await act({type:'head',id:V.sel,title:d.title,districts:V.hd||[]})){toast('✓ '+Mb(V.sel).name+' is now '+d.title);V.view=V.stack.pop();render()}}
+  else if(k==='cpost'){const m=Mb(V.sel);if(await act({type:'convpost',id:m.id,key:d.key},d.key==='none'?'Convening post removed':'✓ '+m.name+' is now '+convName(Mb(V.sel))))render(true)}
   else if(k==='spost'){const m=Mb(V.sel);if(await act({type:'statepost',id:m.id,key:d.key},d.key==='none'?'State post removed':'✓ '+m.name+' is now '+stateName(Mb(V.sel))))render(true)}
   else if(k==='news'){const dr=V.draft;if(dr.media.some(m=>!m.url))return toast('Wait for the upload to finish');if(btn)btn.disabled=true;
     if(await act({type:'news',id:dr.id||undefined,title:d.title,body:d.body,yt:d.yt,media:dr.media.map(m=>m.url)},dr.id?'News updated':'✓ News published for everyone')){V.draft=null;V.view=V.stack.pop()||'home';render()}else if(btn)btn.disabled=false}

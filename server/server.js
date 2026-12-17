@@ -41,6 +41,8 @@ const LEGACY_POSTS = [['Honorary President',1],['General Secretary',1],['Treasur
 // Designations. 1 = only one person, 0 = any number. The admin can add extra designations for district or state.
 const DPOSTS = [['President',1],['Secretary',1],['Treasurer',1],['Vice President',0],['Joint Secretary',0],['Media Secretary',1],['Executive Committee Member',0]];
 const SPOSTS = [['President',1],['General Secretary',1],['Treasurer',1],['Vice President',0],['Secretary',0],['Media Secretary',1],['Executive Committee Member',0]];
+// Convening committee: temporary state-level committee until the state committee is formed; the admin dissolves it.
+const CPOSTS = [['Convener',1],['Co-Convener',0],['Member',0]];
 const dPosts = () => [...DPOSTS, ...(S.extraD || []).map(n => [n, 0])];
 const sPosts = () => [...SPOSTS, ...(S.extraS || []).map(n => [n, 0])];
 const postOk = (list, p, no) => { const x = list().find(q => q[0] === p); return !!x && (x[1] === 1 ? no === 0 : no >= 1 && no <= 999); };
@@ -251,9 +253,9 @@ function givePost(m, key) {
 
 /* what one member may see */
 const PUBLIC = m => ({ ...m });
-const SLIM = m => ({ paid:null, state:m.state||null, id:m.id, name:m.name, phone:m.phone, org:m.org, job:m.job, district:m.district, area:m.area, photo:m.photo, post:m.post, no:m.no, status:m.status, admin:m.admin, head:m.head, mid:m.mid, approvedAt:m.approvedAt, approvedBy:m.approvedBy, address:'', note:'' });
+const SLIM = m => ({ paid:null, state:m.state||null, conv:m.conv||null, id:m.id, name:m.name, phone:m.phone, org:m.org, job:m.job, district:m.district, area:m.area, photo:m.photo, post:m.post, no:m.no, status:m.status, admin:m.admin, head:m.head, mid:m.mid, approvedAt:m.approvedAt, approvedBy:m.approvedBy, address:'', note:'' });
 const OFFICE = m => ({ ...SLIM(m), address: m.address });
-const isOffice = m => m.post !== 'Member' || !!m.head || !!m.state || m.admin;
+const isOffice = m => m.post !== 'Member' || !!m.head || !!m.state || !!m.conv || m.admin;
 function view(v) {
   const vis = new Map();
   const pub = m => { const o = PUBLIC(m); if (!v.admin && m.id !== v.id) delete o.kyc; return o; };
@@ -267,7 +269,7 @@ function view(v) {
   // Strict: a member sees only their OWN district's committee, plus the state committee,
   // the admin and the Heads / In-charges who cover their district. Never another district's members or committee.
   const sc = scope(v);
-  approved().filter(m => m.admin || m.state
+  approved().filter(m => m.admin || m.state || m.conv
     || (m.head && (v.admin || m.head.districts.includes(v.district)))
     || (isOffice(m) && (v.admin || m.district === v.district || sc.includes(m.district)))).forEach(m => put(m));
   const msgs = S.msgs.filter(x => x.from === v.id || x.to.includes(v.id)).map(x => x.kind === 'notice' && x.from !== v.id ? { ...x, to: [v.id], read: x.read.includes(v.id) ? [v.id] : [] } : x);
@@ -276,7 +278,7 @@ function view(v) {
   put(v, true);
   const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
   const dues = (S.dues || []).filter(d => v.admin || dueFor(d, v));
-  return { me: v.id, members: [...vis.values()], msgs, posts, dues, dposts: dPosts(), sposts: sPosts(), editLock: !!S.editLock, allowShots: !!S.allowShots, channels: S.channels || CHANNELS };
+  return { me: v.id, members: [...vis.values()], msgs, posts, dues, dposts: dPosts(), sposts: sPosts(), cposts: CPOSTS, editLock: !!S.editLock, allowShots: !!S.allowShots, channels: S.channels || CHANNELS };
 }
 
 /* ---------- actions ---------- */
@@ -340,6 +342,14 @@ function act(sess, a) {
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
     case 'channels': { need(v.admin); const list = [...new Set(String(a.list || '').split('\n').map(x => clean(x, 60)).filter(Boolean))]; if (list.length < 1) throw new Error('Add at least one channel'); S.channels = list; return; }
+    case 'convpost': { // admin only, any member from any district
+      need(v.admin); const m = tgt(); need(!m.admin && m.status === 'approved');
+      if (a.key === 'none') { m.conv = null; return; }
+      const [p, no] = String(a.key).split('|'); if (!postOk(() => CPOSTS, p, +no || 0)) throw new Error('Unknown post');
+      S.members.forEach(x => { if (x.id !== m.id && x.conv && x.conv.p === p && x.conv.no === (+no || 0)) x.conv = null; });
+      m.conv = { p, no: +no || 0 }; return;
+    }
+    case 'convend': { need(v.admin); S.members.forEach(m => { m.conv = null; }); return; } // state committee formed: dissolve convening committee
     case 'extraposts': { // admin adds or removes extra designations
       need(v.admin); const lvl = a.level === 'state' ? 'state' : 'district', base = (lvl === 'state' ? SPOSTS : DPOSTS).map(q => q[0].toLowerCase());
       const list = [...new Set(String(a.list || '').split('\n').map(x => clean(x, 40)).filter(x => x && !base.includes(x.toLowerCase()) && x !== 'Member'))];
@@ -435,7 +445,7 @@ function act(sess, a) {
       if (a.type === 'remove') need(v.admin); else need(m.delReq && canApproveRemoval(v, m));
       const by = m.delReq ? m.delReq.by : v.id;
       m.status = 'removed'; m.removed = { by, approvedBy: v.id, at: Date.now(), reason: m.delReq ? m.delReq.reason : clean(a.reason, 200) };
-      m.delReq = null; m.post = 'Member'; m.no = 0; m.head = null; m.state = null;
+      m.delReq = null; m.post = 'Member'; m.no = 0; m.head = null; m.state = null; m.conv = null;
       for (const [k, s2] of Object.entries(S.sessions)) if (s2.member === m.id) delete S.sessions[k];
       return;
     }
