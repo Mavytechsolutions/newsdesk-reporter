@@ -186,6 +186,18 @@ table.users td .sub{font-size:12px;color:var(--muted)}
         <div id="pushMsg"></div>
         <button class="btn out small hidden" id="pushRemove" type="button">Remove key</button>
       </section>
+      <section class="card" id="smsCard">
+        <h2 style="margin-top:0;font-size:16px">📩 Login OTP by SMS</h2>
+        <div id="smsState" class="help">Loading…</div>
+        <form id="smsForm" class="hidden" autocomplete="off">
+          <label>Fast2SMS API key <small>— the same Fast2SMS account as the Mavy app: fast2sms.com → Dev API → API key</small></label>
+          <div class="row"><input type="password" id="smsKey" autocomplete="off" spellcheck="false" maxlength="200" placeholder="paste the key">
+            <button class="btn small" type="submit" style="flex:none">Save</button></div>
+          <p class="help">Checked with Fast2SMS (no SMS is sent), kept encrypted on the server, never shown again. From then on every login gets a real 6-digit code by SMS and the testing code 1234 stops working.</p>
+        </form>
+        <div id="smsMsg"></div>
+        <button class="btn out small hidden" id="smsRemove" type="button">Remove key</button>
+      </section>
     </section>
 
     <!-- USERS (master admin only) -->

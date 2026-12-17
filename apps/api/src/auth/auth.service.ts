@@ -9,6 +9,7 @@ import { otpRequests, refreshTokens, staffProfiles, users, Role } from '../db/sc
 import { normalizeIndianPhone } from '../common/text';
 import { AuditService } from '../audit/audit.module';
 import { SMS_PROVIDER, SmsProvider } from './sms/sms.provider';
+import { SmsService } from './sms/fast2sms';
 
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
 const hashOtp = (phone: string, code: string, purpose = 'login') =>
@@ -24,7 +25,14 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly audit: AuditService,
     @Inject(SMS_PROVIDER) private readonly sms: SmsProvider,
+    private readonly realSms: SmsService,
   ) {}
+
+  /** Real SMS (Fast2SMS) when its key is set; otherwise the development provider. */
+  private async deliver(phone: string, code: string) {
+    if (await this.realSms.ready()) return this.realSms.send(phone, code);
+    return this.sms.sendOtp(phone, code);
+  }
 
   // ---------- Phone OTP ----------
   async requestOtp(rawPhone: string, ip: string) {
@@ -35,11 +43,14 @@ export class AuthService {
     const [{ n }] = await this.db.select({ n: count() }).from(otpRequests).where(and(eq(otpRequests.phone, phone), eq(otpRequests.purpose, 'login'), gt(otpRequests.createdAt, hourAgo)));
     if (n >= config.otpMaxPerHour) throw new HttpException('Too many OTP requests. Please try again after an hour.', HttpStatus.TOO_MANY_REQUESTS);
 
-    const code = config.otpFixedCode || String(randomInt(100000, 1000000));
+    // once real SMS is on, the testing code is never used again
+    const live = await this.realSms.ready();
+    const fixed = live ? '' : config.otpFixedCode;
+    const code = fixed || String(randomInt(100000, 1000000));
     await this.db.insert(otpRequests).values({
       phone, ip, codeHash: hashOtp(phone, code), expiresAt: new Date(Date.now() + config.otpTtlSeconds * 1000),
     });
-    if (!config.otpFixedCode) await this.sms.sendOtp(phone, code);
+    if (!fixed) await this.deliver(phone, code);
     return { sent: true, phone, expiresInSeconds: config.otpTtlSeconds, codeLength: code.length };
   }
 
@@ -115,7 +126,7 @@ export class AuthService {
     if (n >= 5) throw new HttpException('Too many OTP requests. Please try again after an hour.', HttpStatus.TOO_MANY_REQUESTS);
     const code = String(randomInt(100000, 1000000));
     await this.db.insert(otpRequests).values({ phone, ip, purpose: 'pwd_reset', codeHash: hashOtp(phone, code, 'pwd_reset'), expiresAt: new Date(Date.now() + 600_000) });
-    await this.sms.sendOtp(phone, code);
+    await this.deliver(phone, code);
     await this.audit.log({ actorId: row.u.id, action: 'staff.password_otp', entity: 'user', entityId: row.u.id, ip });
     return { sent: true, to: mask(phone), expiresInSeconds: 600, codeLength: 6 };
   }

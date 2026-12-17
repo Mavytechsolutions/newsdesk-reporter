@@ -770,7 +770,25 @@
       : 'Off — upload the Firebase key file to turn on notifications (journalist approved / not approved).';
     show('pushForm', !p.configured); show('pushRemove', p.configured && p.where === 'saved');
   }
-  function loadPush() { call('GET', '/admin/push').then(showPush).catch(function (err) { $('pushState').textContent = err.message; }); }
+  function showSms(x) {
+    $('smsState').textContent = x.on
+      ? '✔ On — OTPs go by SMS (sender ' + x.sender + ').' + (x.balance ? ' Fast2SMS balance: ₹' + x.balance + '.' : '')
+      : '⚠ Off — every number logs in with the testing code 1234. Anyone can log in as anyone. Add the Fast2SMS key to fix this.';
+    $('smsState').style.color = x.on ? '' : 'var(--red)';
+    show('smsForm', !x.on); show('smsRemove', x.on && x.where === 'saved');
+  }
+  function loadSms() { call('GET', '/admin/sms').then(showSms).catch(function (err) { $('smsState').textContent = err.message; }); }
+  $('smsForm').addEventListener('submit', function (e) {
+    e.preventDefault(); var k = $('smsKey').value.trim(); if (!k) return;
+    msg('smsMsg', 'Checking with Fast2SMS…', true);
+    call('PUT', '/admin/sms/key', { key: k }).then(function (x) { $('smsKey').value = ''; msg('smsMsg', '✔ Saved. Login OTPs now go by SMS.', true); showSms(x); })
+      .catch(function (err) { msg('smsMsg', err.message); });
+  });
+  $('smsRemove').addEventListener('click', function () {
+    if (!confirm('Remove the SMS key? Logins go back to the testing code 1234 (not safe).')) return;
+    call('DELETE', '/admin/sms/key').then(function (x) { msg('smsMsg', 'Removed.', true); showSms(x); }).catch(function (err) { msg('smsMsg', err.message); });
+  });
+  function loadPush() { loadSms(); call('GET', '/admin/push').then(showPush).catch(function (err) { $('pushState').textContent = err.message; }); }
   $('pushFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
     msg('pushMsg', 'Checking with Google…', true);
