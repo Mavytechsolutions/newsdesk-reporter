@@ -17,7 +17,10 @@ type Via = 'any' | 'whatsapp';
 interface Req { a: ArticleCard; via: Via; done: () => void }
 const useShareQueue = create<{ req: Req | null }>(() => ({ req: null }));
 
+/** Text-only share (no picture could be made): headline, summary and link. */
 const shareText = (a: ArticleCard) => `${a.headline}\n\n${a.summary}\n\n👉 ${a.shareUrl}\n— MAVY NEWS`;
+/** With the picture card the story is already in the picture, so the message is just the headline and the link. */
+const cardText = (a: ArticleCard) => `${a.headline}\n👉 ${a.shareUrl}\n— MAVY NEWS`;
 
 async function textOnly(a: ArticleCard, via: Via) {
   const text = shareText(a);
@@ -54,7 +57,7 @@ export function ShareCardHost() {
       for (let i = 0; i < 25 && !imageReady.current; i++) await new Promise((r) => setTimeout(r, 100));
       await new Promise((r) => setTimeout(r, 120)); // one more frame for layout
       try {
-        await captureAndShare(ref, shareText(req.a), req.a.headline, req.via);
+        await captureAndShare(ref, cardText(req.a), req.a.headline, req.via);
       } catch {
         if (!cancelled) await textOnly(req.a, req.via);
       } finally {
