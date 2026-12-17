@@ -18,6 +18,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/main';
 import { seed } from '../src/db/seed';
 import { SMS_PROVIDER, ConsoleSmsProvider } from '../src/auth/sms/sms.provider';
+import { PushService } from '../src/push/push.module';
 
 let app: INestApplication;
 let h: ReturnType<typeof request>;
@@ -108,6 +109,27 @@ describe('Journalist approval notification', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ token: 'phone-sita-1', notification: { title: 'Your journalist request', body: 'Not approved: Aadhaar photo not clear' } });
     expect((await pool.query(`select token from push_tokens where token = 'gone-phone'`)).rowCount).toBe(0);
+  });
+
+  it('the master admin can upload the key file instead (checked with Google, kept encrypted, never shown)', async () => {
+    const key = process.env.FCM_SERVICE_ACCOUNT!;
+    delete process.env.FCM_SERVICE_ACCOUNT;
+    expect((await h.get(api('/admin/push')).set(as(admin)).expect(200)).body.configured).toBe(false);
+    await h.put(api('/admin/push/key')).set(as(admin)).send({ json: '{"hello":1}' }).expect(400);
+    const r = await h.put(api('/admin/push/key')).set(as(admin)).send({ json: key }).expect(200);
+    expect(r.body).toMatchObject({ configured: true, where: 'saved', project: 'mavy-test', account: 'push@mavy-test.iam.gserviceaccount.com' });
+    expect(JSON.stringify(r.body)).not.toMatch(/PRIVATE KEY/);
+    const row = (await pool.query(`select ciphertext from auto_news_secrets where name = 'fcm_service_account'`)).rows[0];
+    expect(row.ciphertext).not.toMatch(/PRIVATE/);
+    const reader = await login('9333333333');
+    await h.put(api('/me/push-token')).set(as(reader)).send({ token: 'phone-raju-1', platform: 'android' }).expect(200);
+    const id = (await h.get(api('/me')).set(as(reader)).expect(200)).body.id;
+    sent.length = 0;
+    await app.get(PushService).toUser(id, { title: 'Test', body: 'Hello' });
+    expect(sent[0]).toMatchObject({ token: 'phone-raju-1', notification: { title: 'Test' } });
+    const plain = await login('9444444444');
+    await h.put(api('/admin/push/key')).set(as(plain)).send({ json: key }).expect(403);
+    process.env.FCM_SERVICE_ACCOUNT = key;
   });
 
   it('guests can save a token; an anonymous call saves nothing', async () => {

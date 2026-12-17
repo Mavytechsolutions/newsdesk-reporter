@@ -684,7 +684,7 @@
     state.uPage = 1; switchTab('users');
   }
   function loadDash() {
-    msg('dMsg', ''); $('dUpdated').textContent = 'Loading…';
+    msg('dMsg', ''); loadPush(); $('dUpdated').textContent = 'Loading…';
     call('GET', '/admin/dashboard').then(function (d) {
       state.dash = d;
       var b = $('dBody'); b.innerHTML = '';
@@ -762,6 +762,27 @@
     }).catch(function (err) { $('dUpdated').textContent = ''; msg('dMsg', err.message); });
   }
   $('dRefresh').addEventListener('click', loadDash);
+
+  // ---------- phone notifications key (Firebase) ----------
+  function showPush(p) {
+    $('pushState').textContent = p.configured
+      ? '✔ On — Firebase project "' + p.project + '". ' + num(p.phones) + ' phones can get notifications (' + num(p.logged_in) + ' logged in).'
+      : 'Off — upload the Firebase key file to turn on notifications (journalist approved / not approved).';
+    show('pushForm', !p.configured); show('pushRemove', p.configured && p.where === 'saved');
+  }
+  function loadPush() { call('GET', '/admin/push').then(showPush).catch(function (err) { $('pushState').textContent = err.message; }); }
+  $('pushFile').addEventListener('change', function () {
+    var f = this.files && this.files[0]; if (!f) return;
+    msg('pushMsg', 'Checking with Google…', true);
+    f.text().then(function (text) { return call('PUT', '/admin/push/key', { json: text }); })
+      .then(function (p) { msg('pushMsg', '✔ Saved. Notifications are on.', true); showPush(p); })
+      .catch(function (err) { msg('pushMsg', err.message); })
+      .then(function () { $('pushFile').value = ''; });
+  });
+  $('pushRemove').addEventListener('click', function () {
+    if (!confirm('Remove the Firebase key? Phone notifications will stop.')) return;
+    call('DELETE', '/admin/push/key').then(function (p) { msg('pushMsg', 'Removed.', true); showPush(p); }).catch(function (err) { msg('pushMsg', err.message); });
+  });
 
   // ================= Users (master admin) =================
   function fillDistricts(list) {

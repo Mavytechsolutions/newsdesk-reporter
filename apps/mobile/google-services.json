@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "508786979682",
+    "project_id": "mavy-news",
+    "storage_bucket": "mavy-news.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:508786979682:android:3fb95c76f017478030b23b",
+        "android_client_info": {
+          "package_name": "in.mavynews.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAX_ghl_ijrB9Ma5hPdDoEQTA7l7ffrAd0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
