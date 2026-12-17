@@ -16,7 +16,8 @@
       "supportsTablet": true,
       "bundleIdentifier": "in.mavynews.app",
       "associatedDomains": [
-        "applinks:www.mavynews.com", "applinks:mavynews.com"
+        "applinks:www.mavynews.com",
+        "applinks:mavynews.com"
       ],
       "infoPlist": {
         "LSApplicationQueriesSchemes": [
@@ -64,6 +65,19 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#0B1F3A",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#0B1F3A"
+          }
+        }
+      ],
       "expo-secure-store",
       "expo-image",
       "expo-font",
