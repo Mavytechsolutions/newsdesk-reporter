@@ -86,6 +86,7 @@ export function HomeScreen({ navigation }: any) {
       mode={feedMode}
       onTapStory={() => setChrome((c) => !c)}
       onPageChange={() => setChrome(false)}
+      topSpace={Math.max(0, headerH - insets.top)}
     />
   );
 

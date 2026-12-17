@@ -23,7 +23,7 @@ import { reportArticle, shareArticle, useReaction, useToggleSave } from '../api/
 const initials = (name?: string | null) =>
   (name || 'MAVY').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
 
-export function StoryPage({ a, height, index, total, onTap }: { a: ArticleCard; height: number; index: number; total?: number; onTap?: () => void }) {
+export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a: ArticleCard; height: number; index: number; total?: number; onTap?: () => void; topSpace?: number }) {
   const th = useTheme();
   const t = useT();
   const name = useName();
@@ -50,10 +50,11 @@ export function StoryPage({ a, height, index, total, onTap }: { a: ArticleCard; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [a.slug],
   );
-  const imageH = Math.round(height * 0.42);
+  const hasPhoto = !!a.heroImageUrl;
+  const imageH = hasPhoto ? Math.round(height * 0.42) : 0; // no photo → no empty box, the words start at the top
   const place = a.locations[0] ? name(a.locations[0]) : '';
   const BAR = 64;
-  const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - 130) / 28));
+  const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - (hasPhoto ? 130 : 190 + topSpace)) / 28));
   const who = a.reporter || 'MAVY NEWS';
   const meta = [place, timeAgo(a.publishedAt, t), a.sourceType === 'CITIZEN' ? `${who} · ${t.citizen}` : who].filter(Boolean).join('  ·  ');
 
@@ -61,14 +62,23 @@ export function StoryPage({ a, height, index, total, onTap }: { a: ArticleCard; 
     <View style={{ height, backgroundColor: th.card }}>
       <Animated.View style={{ flex: 1, transform: [{ translateX: dx }] }} {...pan.panHandlers}>
         <Pressable onPress={onTap ?? open} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={a.headline}>
-          <View>
-            <HeroImage a={a} height={imageH} instant />
-            {a.isBreaking ? <View style={[styles.breaking, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
-            <View style={styles.brand}><T bold size={11} color="#fff">MAVY <T bold size={11} color="#7CE3A1">NEWS</T></T></View>
-            {a.heroImageCredit ? <T size={9} color="rgba(255,255,255,0.85)" style={styles.credit}>📷 {a.heroImageCredit}</T> : null}
-          </View>
-          <View style={{ paddingHorizontal: 18, paddingTop: 14, flex: 1 }}>
-            <T bold size={21} style={{ lineHeight: 31 }} numberOfLines={3}>{a.headline}</T>
+          {hasPhoto ? (
+            <View>
+              <HeroImage a={a} height={imageH} instant />
+              {a.isBreaking ? <View style={[styles.breaking, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
+              <View style={styles.brand}><T bold size={11} color="#fff">MAVY <T bold size={11} color="#7CE3A1">NEWS</T></T></View>
+              {a.heroImageCredit ? <T size={9} color="rgba(255,255,255,0.85)" style={styles.credit}>📷 {a.heroImageCredit}</T> : null}
+            </View>
+          ) : (
+            <View style={[styles.row, { paddingHorizontal: 18, paddingTop: 18 + topSpace }]}>
+              {a.isBreaking ? <View style={[styles.tag, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
+              <View style={[styles.tag, { backgroundColor: accent }]}><T bold size={12} color="#fff">{name(a.category)}</T></View>
+              <View style={{ flex: 1 }} />
+              <T bold size={12} color={th.muted}>MAVY <T bold size={12} color={th.green}>NEWS</T></T>
+            </View>
+          )}
+          <View style={{ paddingHorizontal: 18, paddingTop: hasPhoto ? 14 : 12, flex: 1 }}>
+            <T bold size={hasPhoto ? 21 : 24} style={{ lineHeight: hasPhoto ? 31 : 35 }} numberOfLines={hasPhoto ? 3 : 4}>{a.headline}</T>
             <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.9 }} numberOfLines={summaryLines}>{a.summary}</T>
             <View style={[styles.row, { marginTop: 12 }]}>
               <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
@@ -195,6 +205,7 @@ function ReportForm({ a, onDone }: { a: ArticleCard; onDone: () => void }) {
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center' },
   credit: { position: 'absolute', right: 8, bottom: 6, textShadowColor: '#000', textShadowRadius: 3 },
+  tag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6, marginRight: 8 },
   breaking: { position: 'absolute', left: 12, top: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 },
   brand: { position: 'absolute', left: 12, bottom: 10, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },

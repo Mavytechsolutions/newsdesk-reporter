@@ -57,7 +57,7 @@ export function NewsCard({ a, onPress }: { a: ArticleCard; onPress: () => void }
   const th = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.card, { backgroundColor: th.card, opacity: pressed ? 0.92 : 1 }]}>
-      <HeroImage a={a} height={180} />
+      {a.heroImageUrl ? <HeroImage a={a} height={180} /> : null}
       <View style={{ padding: 14 }}>
         <Meta a={a} />
         <T bold size={18} style={{ marginTop: 6 }}>{a.headline}</T>

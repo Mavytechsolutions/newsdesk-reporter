@@ -2,9 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { useCategories, useLocations, useSearch, useSuggest } from '../api/hooks';
+import { useCategories, useSearch, useSuggest } from '../api/hooks';
 import { FeedList } from '../components/FeedList';
-import { Chip, EmptyState, IconBtn, T } from '../components/ui';
+import { Button, Chip, EmptyState, IconBtn, T } from '../components/ui';
+import { PlaceSelect, placeOf, type PlaceValue } from './PlacesScreen';
 import { useFont, useTheme } from '../theme';
 import { useName, useT } from '../i18n';
 import { useSettings } from '../store/settings';
@@ -31,9 +32,8 @@ export function ExploreScreen({ navigation, route }: any) {
   const results = useSearch(submitted);
   const { recentSearches, addRecentSearch, clearRecentSearches } = useSettings();
   const cats = useCategories();
-  const states = useLocations();
-  const ap = states.data?.find((x) => x.nameEn === 'Andhra Pradesh');
-  const districts = useLocations(ap?.id);
+  const [browse, setBrowse] = useState<PlaceValue>({});
+  const browsePlace = placeOf(browse);
 
   useEffect(() => {
     if (route.params?.q) { setText(route.params.q); setSubmitted(route.params.q); }
@@ -110,13 +110,13 @@ export function ExploreScreen({ navigation, route }: any) {
           )}
 
           <T bold size={16} style={{ marginTop: 16, marginBottom: 8 }}>{t.browsePlaces}</T>
-          {districts.data?.map((d) => (
-            <Pressable key={d.id} style={[styles.place, { backgroundColor: th.card }]} onPress={() => navigation.navigate('ListFeed', { title: name(d), filter: { locationId: d.id }, districtId: d.id })}>
-              <Ionicons name="location" size={20} color={th.green} />
-              <T bold size={16} style={{ marginLeft: 10, flex: 1 }}>{name(d)}</T>
-              <Ionicons name="chevron-forward" size={18} color={th.muted} />
-            </Pressable>
-          ))}
+          <View style={[styles.box, { backgroundColor: th.card }]}>
+            <PlaceSelect value={browse} onChange={setBrowse} />
+            <Button title={t.plShowNews} icon="newspaper-outline" disabled={!browsePlace}
+              onPress={() => browsePlace && navigation.navigate('ListFeed', {
+                title: name(browsePlace), filter: { locationId: browsePlace.id }, districtId: browse.district && !browse.mandal ? browse.district.id : undefined,
+              })} />
+          </View>
 
           <T bold size={16} style={{ marginTop: 16, marginBottom: 8 }}>{t.browseTopics}</T>
           <View style={styles.wrap}>
@@ -136,5 +136,5 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap' },
   sugg: { flexDirection: 'row', alignItems: 'center', paddingVertical: 12, borderBottomWidth: 1 },
-  place: { flexDirection: 'row', alignItems: 'center', padding: 14, borderRadius: 12, marginBottom: 8 },
+  box: { padding: 14, borderRadius: 14 },
 });

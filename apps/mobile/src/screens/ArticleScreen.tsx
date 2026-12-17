@@ -58,7 +58,7 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: th.card }} contentContainerStyle={{ paddingBottom: 40 }}>
-      <HeroImage a={a} height={240} />
+      {a.heroImageUrl ? <HeroImage a={a} height={240} /> : null}
       {a.heroImageCredit ? <T size={11} color={th.muted} style={{ paddingHorizontal: 16, paddingTop: 4 }}>{t.photo}: {a.heroImageCredit}</T> : null}
       <View style={{ padding: 16 }}>
         <Meta a={a} />
@@ -108,7 +108,7 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
             <T bold size={18} style={{ marginTop: 24, marginBottom: 8 }}>{t.related}</T>
             {a.related.map((r) => (
               <Pressable key={r.id} onPress={() => navigation.push('Article', { slug: r.slug })} style={[styles.related, { borderColor: th.border }]}>
-                <View style={{ width: 84, height: 64, borderRadius: 8, overflow: 'hidden', marginRight: 12 }}><HeroImage a={r} height={64} /></View>
+                {r.heroImageUrl ? <View style={{ width: 84, height: 64, borderRadius: 8, overflow: 'hidden', marginRight: 12 }}><HeroImage a={r} height={64} /></View> : null}
                 <View style={{ flex: 1 }}>
                   <T bold size={14} numberOfLines={3}>{r.headline}</T>
                   <T size={12} color={th.muted}>{timeAgo(r.publishedAt, t)}</T>

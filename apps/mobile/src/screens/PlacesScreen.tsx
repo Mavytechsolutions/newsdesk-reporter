@@ -113,6 +113,51 @@ export function PlacePicker({ onDone, doneLabel, onSkip }: { onDone: (p: Place[]
   );
 }
 
+// ---------- shared: place picker — three dropdowns: State → District (or all) → Mandal (or all) ----------
+export type PlaceValue = { state?: Place; district?: Place; mandal?: Place };
+/** The place the story / request is for: the mandal, else the district, else the whole state ("All districts"). */
+export const placeOf = (v: PlaceValue) => v.mandal ?? v.district ?? v.state;
+export function PlaceSelect({ value, onChange, allowAllDistricts = true }: { value: PlaceValue; onChange: (v: PlaceValue) => void; allowAllDistricts?: boolean }) {
+  const t = useT();
+  const name = useName();
+  const states = useLocations();
+  const [stateId, setStateId] = useState<string | null>(null);
+  const st = states.data?.find((s) => s.id === (value.state?.id ?? stateId)) ?? states.data?.find((s) => s.nameEn === 'Andhra Pradesh') ?? states.data?.[0];
+  const districts = useLocations(st?.id);
+  const children = useLocations(value.district?.id);
+  const HOME = ['Anantapur', 'Sri Sathya Sai'];
+  const list = useMemo(() => [...(districts.data ?? [])].sort((a, b) => {
+    const ia = HOME.indexOf(a.nameEn), ib = HOME.indexOf(b.nameEn);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.nameEn.localeCompare(b.nameEn);
+  }), [districts.data]);
+  const mandals = useMemo(() => (children.data ?? []).filter((c) => c.type === 'MANDAL' || c.type === 'MUNICIPALITY')
+    .sort((a, b) => a.nameEn.localeCompare(b.nameEn)), [children.data]);
+  const [sheet, setSheet] = useState<null | 'state' | 'district' | 'mandal'>(null);
+  const [hint, setHint] = useState('');
+  const th = useTheme();
+  const allDistricts = !!value.state && !value.district;
+  return (
+    <View>
+      <DropField label={t.plState} value={st ? name(st) : null} onPress={() => setSheet('state')} />
+      <DropField label={t.plDistrict} value={value.district ? name(value.district) : allDistricts ? t.plAllDistricts : null} onPress={() => setSheet('district')} />
+      {!allDistricts && (
+        <DropField label={t.plMandal} value={value.district ? (value.mandal ? name(value.mandal) : t.plAllMandals) : null}
+          onPress={() => setSheet('mandal')} disabled={!value.district} onDisabledPress={() => setHint(t.plNeedDistrict)} />
+      )}
+      {hint && !value.district && !allDistricts ? <T color={th.red} size={14}>{hint}</T> : null}
+
+      <PickSheet visible={sheet === 'state'} title={t.plState} items={states.data ?? []} selectedId={st?.id}
+        onPick={(p) => { if (p && p.id !== st?.id) { setStateId(p.id); onChange({}); } setSheet(null); }} onClose={() => setSheet(null)} />
+      <PickSheet visible={sheet === 'district'} title={t.plDistrict} items={list} selectedId={value.district?.id ?? (allDistricts ? '' : '-')}
+        loading={!districts.data} search allLabel={allowAllDistricts ? t.plAllDistricts : undefined}
+        onPick={(p) => { onChange(p ? { state: st, district: p } : { state: st }); setSheet(null); setHint(''); }} onClose={() => setSheet(null)} />
+      <PickSheet visible={sheet === 'mandal'} title={t.plMandal} items={mandals} selectedId={value.mandal?.id ?? ''}
+        loading={!!value.district && !children.data} search allLabel={t.plAllMandals} emptyText={t.mandalsSoon}
+        onPick={(p) => { onChange({ state: st, district: value.district, mandal: p ?? undefined }); setSheet(null); }} onClose={() => setSheet(null)} />
+    </View>
+  );
+}
+
 /** A box that looks like a dropdown: label above, chosen value (or "Choose") inside, arrow on the right. */
 export function DropField({ label, value, onPress, disabled, onDisabledPress }: {
   label: string; value: string | null; onPress: () => void; disabled?: boolean; onDisabledPress?: () => void;

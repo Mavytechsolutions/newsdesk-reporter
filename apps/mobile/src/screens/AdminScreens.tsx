@@ -614,7 +614,7 @@ export function AdminSubAdminsScreen() {
         <T bold style={styles.label}>{L('మొబైల్ (ఐచ్ఛికం)', 'Mobile (optional)')}</T>
         <TextInput value={phone} onChangeText={(v) => setPhone(v.replace(/[^\d+]/g, '').slice(0, 13))} keyboardType="phone-pad" style={input} accessibilityLabel="Mobile" />
         <T bold style={styles.label}>{L('ప్రాంతం — జిల్లా, లేదా ఒక మండలం', 'Area — a district, or one mandal')} *</T>
-        <PlaceSelect value={place} onChange={setPlace} />
+        <PlaceSelect value={place} onChange={setPlace} allowAllDistricts={false} />
         {place.district ? <T bold color={th.green} style={{ marginTop: 8 }}>→ {place.mandal ? `${nm(place.mandal)} ${L('మండలం', 'mandal')}` : `${nm(place.district)} ${L('జిల్లా మొత్తం', '(whole district)')}`}</T> : null}
         {error ? <T color={th.red} bold style={{ marginTop: 10 }}>{error}</T> : null}
         <Button title={L('సబ్-అడ్మిన్ సృష్టించండి', 'Create sub-admin')} icon="person-add-outline" loading={busy} disabled={busy} onPress={create} style={{ marginTop: 14 }} />

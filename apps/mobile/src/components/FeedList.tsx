@@ -16,13 +16,15 @@ import type { FeedMode } from '../store/settings';
  * Loads one page at a time as the reader scrolls. Handles loading, error and empty states.
  * In "immersive" mode each story fills the screen and you flip through stories like pages (FlipDeck).
  */
-export function FeedList({ query, mode = 'compact', header, empty, onPageChange, onTapStory }: {
+export function FeedList({ query, mode = 'compact', header, empty, onPageChange, onTapStory, topSpace = 0 }: {
   query: UseInfiniteQueryResult<InfiniteData<Page>>;
   mode?: FeedMode;
   header?: React.ReactElement;
   empty?: React.ReactElement;
   onPageChange?: (index: number) => void;
   onTapStory?: () => void;
+  /** height of a bar drawn over the top of the stories (Home header); stories without a photo start below it */
+  topSpace?: number;
 }) {
   const nav = useNavigation<any>();
   const th = useTheme();
@@ -39,7 +41,7 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
         items={items}
         height={height}
         keyOf={(a) => a.id}
-        renderPage={(a, i, live) => <StoryPage a={a} height={height} index={i} total={total ?? items.length} onTap={live ? onTapStory : undefined} />}
+        renderPage={(a, i, live) => <StoryPage a={a} height={height} index={i} total={total ?? items.length} onTap={live ? onTapStory : undefined} topSpace={topSpace} />}
         onIndexChange={onPageChange}
         onEndReached={() => query.hasNextPage && !query.isFetchingNextPage && query.fetchNextPage()}
         onRefresh={() => { query.refetch(); }}
