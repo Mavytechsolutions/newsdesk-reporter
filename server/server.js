@@ -37,8 +37,13 @@ const ADMIN_PHONES = ['9959959524', '9494368838'];
 for (const d of [DATA, PHOTOS, BACK, MEDIA]) fs.mkdirSync(d, { recursive: true });
 
 const DISTRICTS = ['Alluri Sitharama Raju', 'Anakapalli', 'Anantapuramu', 'Annamayya', 'Bapatla', 'Chittoor', 'East Godavari', 'Eluru', 'Guntur', 'Kakinada', 'Konaseema', 'Krishna', 'Kurnool', 'Markapuram', 'NTR', 'Nandyal', 'Nellore', 'Palnadu', 'Parvathipuram Manyam', 'Polavaram', 'Prakasam', 'Sri Sathya Sai', 'Srikakulam', 'Tirupati', 'Visakhapatnam', 'Vizianagaram', 'West Godavari', 'YSR Kadapa'];
-const POSTS = [['Honorary President',1],['General Secretary',1],['Treasurer',1],['Publicity Secretary',1],['Vice President',3],['Joint Secretary',3],['Executive Committee Member',8]];
-const SLOTS = POSTS.flatMap(([p,c]) => Array.from({length:c}, (_,i) => ({p, no: c>1 ? i+1 : 0})));
+const LEGACY_POSTS = [['Honorary President',1],['General Secretary',1],['Treasurer',1],['Publicity Secretary',1],['Vice President',3],['Joint Secretary',3],['Executive Committee Member',8]];
+// Designations. 1 = only one person, 0 = any number. The admin can add extra designations for district or state.
+const DPOSTS = [['President',1],['Secretary',1],['Treasurer',1],['Vice President',0],['Joint Secretary',0],['Media Secretary',1],['Executive Committee Member',0]];
+const SPOSTS = [['President',1],['General Secretary',1],['Treasurer',1],['Vice President',0],['Secretary',0],['Media Secretary',1],['Executive Committee Member',0]];
+const dPosts = () => [...DPOSTS, ...(S.extraD || []).map(n => [n, 0])];
+const sPosts = () => [...SPOSTS, ...(S.extraS || []).map(n => [n, 0])];
+const postOk = (list, p, no) => { const x = list().find(q => q[0] === p); return !!x && (x[1] === 1 ? no === 0 : no >= 1 && no <= 999); };
 
 /* ---------- storage ---------- */
 let S;
@@ -56,7 +61,7 @@ function seed() {
   let n = 1; const M = [];
   const add = o => { const m = blank({ id: 'm' + (n++), ...o }); M.push(m); return m; };
   add({ phone: ADMIN_PHONE, name: 'APBJA Admin', admin: true, org: 'APBJA', area: 'Andhra Pradesh', mid: '0001' });
-  rows.forEach(d => { const single = (POSTS.find(p => p[0] === d.post) || [0,1])[1] === 1;
+  rows.forEach(d => { const single = (LEGACY_POSTS.find(p => p[0] === d.post) || [0,1])[1] === 1;
     add({ phone: d.p, name: d.n, org: d.c, district: 'Anantapuramu', area: d.a, address: d.ad, mid: d.id, note: d.note || '', post: d.post, no: d.post === 'President' || single ? 0 : d.no }); });
   const pr = M.find(m => m.post === 'President'); if (pr) { pr.phone = '8886688864'; pr.note = ''; }
   let mx = Math.max(8000, ...M.map(m => parseInt(m.mid) || 0)); M.forEach(m => { if (!m.mid) m.mid = String(++mx); });
@@ -125,10 +130,10 @@ const Mb = id => S.members.find(m => m.id === id);
 const approved = () => S.members.filter(m => m.status === 'approved');
 const presOf = d => approved().find(m => m.district === d && m.post === 'President');
 const isPres = m => m.post === 'President';
-const isLead = m => m.post === 'President' || m.post === 'General Secretary'; // Secretary has the same powers as the President
+const isLead = m => m.post === 'President' || m.post === 'Secretary'; // Secretary has the same powers as the President
 const isLeader = v => v.admin || !!v.head || isLead(v);
 const scope = v => v.admin ? DISTRICTS : [...new Set([...(v.head ? v.head.districts : []), ...(isLead(v) ? [v.district] : [])])];
-const rank = m => m.post === 'President' ? 0 : m.post === 'Member' ? 99 : 1 + SLOTS.findIndex(s => s.p === m.post && s.no === m.no);
+const rank = m => m.post === 'Member' ? 99999 : (() => { const i = dPosts().findIndex(q => q[0] === m.post); return (i < 0 ? 900 : i) * 100 + (m.no || 0); })();
 const canManage = (v, m) => v.admin || (isLead(v) && v.district === m.district && m.id !== v.id && !m.admin && !isPres(m));
 const canApproveRemoval = (v, m) => v.admin || (!!v.head && v.head.districts.includes(m.district) && !(m.delReq && m.delReq.by === v.id));
 const ESCALATE_MS = 6 * 3600 * 1000; // President has 6 hours, then it goes to the admin
@@ -154,6 +159,21 @@ function dmPeople(v) {
 }
 const SERIES = '2027';
 const nextMid = () => SERIES + String(Math.max(0, ...S.members.filter(m => new RegExp('^' + SERIES + '\\d{3,}$').test(m.mid || '')).map(m => +m.mid.slice(4))) + 1).padStart(3, '0');
+(function postsV2() { // new designation list (Dec 2026)
+  if (S.postsV2) return;
+  S.extraD = S.extraD || []; S.extraS = S.extraS || [];
+  S.members.forEach(m => {
+    if (m.post === 'General Secretary') { m.post = 'Secretary'; m.no = 0; }
+    else if (m.post === 'Publicity Secretary') { m.post = 'Media Secretary'; m.no = 0; }
+    else if (m.post === 'Honorary President') { m.no = 1; if (!S.extraD.includes('Honorary President')) S.extraD.push('Honorary President'); }
+    if (m.state) {
+      if (m.state.p === 'Publicity Secretary') m.state = { p: 'Media Secretary', no: 0 };
+      else if (m.state.p === 'Joint Secretary') m.state = { p: 'Secretary', no: m.state.no || 1 };
+      else if (m.state.p === 'Honorary President') { m.state = { p: 'Honorary President', no: 1 }; if (!S.extraS.includes('Honorary President')) S.extraS.push('Honorary President'); }
+    }
+  });
+  S.postsV2 = true; save(); console.log('designations updated');
+})();
 (function tagChannels() {
   if (S.chDone) return; const L = S.channels || CHANNELS, map = new Map(L.map(c => [chKey(c), c]));
   S.members.forEach(m => { const c = map.get(chKey(m.org)); if (c) { m.org = c; m.media = 'satellite'; } });
@@ -197,14 +217,36 @@ adminMids();
   });
   S.imported.remove1 = Date.now(); save(); console.log('removed', n, 'APWJF-only members');
 })();
+(function importCommittee() { // NTR district committee (Dec 2026)
+  S.imported = S.imported || {};
+  if (S.imported.import2 || !process.env.SEED_KEY) return;
+  let rows = [];
+  try {
+    const b = Buffer.from(fs.readFileSync(path.join(__dirname, 'import2.enc'), 'utf8'), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.SEED_KEY, 'hex'), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));
+    rows = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+  } catch (e) { console.error('committee read failed', e.message); return; }
+  let added = 0;
+  rows.forEach(r => {
+    let m = r.p && S.members.find(x => x.phone === r.p && x.status !== 'removed');
+    if (m && (m.admin || m.district !== r.d)) return;
+    if (!m) { m = blank({ id: 'm' + (S.seq++), phone: r.p, name: r.n, org: r.c, media: r.media, district: r.d, area: '', address: r.d, status: 'approved', mid: nextMid(), approvedAt: Date.now(), approvedBy: 'import' }); S.members.push(m); added++; }
+    if (r.post === 'President') { if (!presOf(r.d)) setPresident(r.d, m); return; }
+    const one = (dPosts().find(q => q[0] === r.post) || [0, 0])[1] === 1;
+    if (!dPosts().some(q => q[0] === r.post)) return;
+    if (one) { if (S.members.some(x => x.district === r.d && x.post === r.post && x.status === 'approved')) return; m.post = r.post; m.no = 0; }
+    else { m.post = r.post; m.no = 1 + Math.max(0, ...S.members.filter(x => x.district === r.d && x.post === r.post && x !== m).map(x => x.no || 0)); }
+  });
+  S.imported.import2 = Date.now(); save(); console.log('NTR committee: added', added);
+})();
 adminMids();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
   if (key === 'Member') { m.post = 'Member'; m.no = 0; return; }
   if (key === 'President') { setPresident(m.district, m); return; }
-  const [p, no] = String(key).split('|'); if (!SLOTS.some(s => s.p === p && s.no === +no)) throw new Error('Unknown designation');
-  const t = approved().find(x => x.district === m.district && x.post === p && x.no === +no && x.id !== m.id); if (t) { t.post = 'Member'; t.no = 0; }
-  m.post = p; m.no = +no;
+  const [p, no] = String(key).split('|'); if (p === 'President' || !postOk(dPosts, p, +no || 0)) throw new Error('Unknown designation');
+  const t = approved().find(x => x.district === m.district && x.post === p && x.no === (+no || 0) && x.id !== m.id); if (t) { t.post = 'Member'; t.no = 0; }
+  m.post = p; m.no = +no || 0;
 }
 
 /* what one member may see */
@@ -234,7 +276,7 @@ function view(v) {
   put(v, true);
   const posts = v.status === 'approved' ? (S.posts || []).slice(-60).reverse().map(x => { const a = Mb(x.by); if (a) put(a); return x; }) : [];
   const dues = (S.dues || []).filter(d => v.admin || dueFor(d, v));
-  return { me: v.id, members: [...vis.values()], msgs, posts, dues, editLock: !!S.editLock, allowShots: !!S.allowShots, channels: S.channels || CHANNELS };
+  return { me: v.id, members: [...vis.values()], msgs, posts, dues, dposts: dPosts(), sposts: sPosts(), editLock: !!S.editLock, allowShots: !!S.allowShots, channels: S.channels || CHANNELS };
 }
 
 /* ---------- actions ---------- */
@@ -298,6 +340,14 @@ function act(sess, a) {
     case 'head': { need(v.admin); const m = tgt(); const ds = (a.districts || []).filter(d => DISTRICTS.includes(d)); if (!ds.length) throw new Error('Choose at least one district'); m.head = { title: clean(a.title, 60) || 'Head', districts: ds };
       if (a.unique) S.members.forEach(x => { if (x.id !== m.id && x.head && x.head.title === m.head.title) x.head = null; }); return; }
     case 'channels': { need(v.admin); const list = [...new Set(String(a.list || '').split('\n').map(x => clean(x, 60)).filter(Boolean))]; if (list.length < 1) throw new Error('Add at least one channel'); S.channels = list; return; }
+    case 'extraposts': { // admin adds or removes extra designations
+      need(v.admin); const lvl = a.level === 'state' ? 'state' : 'district', base = (lvl === 'state' ? SPOSTS : DPOSTS).map(q => q[0].toLowerCase());
+      const list = [...new Set(String(a.list || '').split('\n').map(x => clean(x, 40)).filter(x => x && !base.includes(x.toLowerCase()) && x !== 'Member'))];
+      const old = lvl === 'state' ? S.extraS || [] : S.extraD || [];
+      const gone = old.filter(x => !list.includes(x)), used = gone.find(x => S.members.some(m => lvl === 'state' ? m.state && m.state.p === x : m.post === x));
+      if (used) throw new Error('"' + used + '" is still given to someone. Change their designation first.');
+      if (lvl === 'state') S.extraS = list; else S.extraD = list; return;
+    }
     case 'shots': need(v.admin); S.allowShots = !!a.on; return;
     case 'lockedit': need(v.admin); S.editLock = !!a.on; return;
     case 'addmember': { // President / General Secretary (own district) or admin adds a member directly
@@ -370,9 +420,9 @@ function act(sess, a) {
     case 'statepost': { // State committee: admin only, any member from any district
       need(v.admin); const m = tgt(); need(!m.admin && m.status === 'approved');
       if (a.key === 'none') { m.state = null; return; }
-      const [p, no] = String(a.key).split('|'); if (!SLOTS.some(x => x.p === p && x.no === +no) && p !== 'President') throw new Error('Unknown post');
-      S.members.forEach(x => { if (x.id !== m.id && x.state && x.state.p === p && x.state.no === +no) x.state = null; });
-      m.state = { p, no: +no }; return;
+      const [p, no] = String(a.key).split('|'); if (!postOk(sPosts, p, +no || 0)) throw new Error('Unknown post');
+      S.members.forEach(x => { if (x.id !== m.id && x.state && x.state.p === p && x.state.no === (+no || 0)) x.state = null; });
+      m.state = { p, no: +no || 0 }; return;
     }
     case 'memberphoto': { const m = tgt(); need(canManage(v, m)); savePhoto(m, a.photo); return; }
     case 'delreq': { // President asks; an In-charge of that district (or admin) must approve
