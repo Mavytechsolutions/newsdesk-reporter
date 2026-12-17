@@ -472,3 +472,15 @@ export const appActiveDays = pgTable('app_active_days', {
   day: date('day').notNull(),
   subject: text('subject').notNull(),
 }, (t) => ({ pk: primaryKey({ columns: [t.day, t.subject] }), subjIdx: index('app_active_days_subject_idx').on(t.subject) }));
+
+/** Where to send phone notifications (one row per phone). */
+export const pushTokens = pgTable('push_tokens', {
+  token: text('token').primaryKey(),
+  /** "guest:<id>" or the user id */
+  subject: text('subject').notNull(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  platform: text('platform').notNull(),
+  failures: integer('failures').notNull().default(0),
+  createdAt: ts('created_at').notNull().defaultNow(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+}, (t) => ({ userIdx: index('push_tokens_user_idx').on(t.userId) }));

@@ -1,0 +1,42 @@
+/**
+ * Phone notifications. After the first-time setup the app asks once for permission, then sends this phone's
+ * notification address to the server (again after login, so it is linked to the person).
+ * Tapping a notification opens the screen it is about (for example the journalist desk after approval).
+ */
+import { useEffect } from 'react';
+import { Platform } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { api, useAuth } from './api/client';
+
+Notifications.setNotificationHandler({
+  handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true, shouldSetBadge: false }),
+});
+
+async function register() {
+  if (Platform.OS === 'web') return;
+  await Notifications.setNotificationChannelAsync('default', {
+    name: 'MAVY NEWS', importance: Notifications.AndroidImportance.HIGH, sound: 'default', vibrationPattern: [0, 250, 150, 250],
+  }).catch(() => undefined);
+  let { status } = await Notifications.getPermissionsAsync();
+  if (status !== 'granted') status = (await Notifications.requestPermissionsAsync()).status;
+  if (status !== 'granted') return;
+  const t = await Notifications.getDevicePushTokenAsync();
+  await api('/me/push-token', { method: 'PUT', body: { token: String(t.data), platform: Platform.OS } });
+}
+
+/** Call once inside the navigation container. `open` moves to a screen by name. */
+export function usePushNotifications(enabled: boolean, open: (screen: string) => void) {
+  const loggedIn = useAuth((s) => s.loggedIn);
+  useEffect(() => {
+    if (enabled) register().catch(() => undefined); // no Firebase / no permission: the app works as before
+  }, [enabled, loggedIn]);
+  useEffect(() => {
+    const go = (r: Notifications.NotificationResponse | null) => {
+      const screen = r?.notification.request.content.data?.screen;
+      if (typeof screen === 'string') setTimeout(() => open(screen), 300);
+    };
+    Notifications.getLastNotificationResponseAsync().then(go).catch(() => undefined);
+    const sub = Notifications.addNotificationResponseReceivedListener(go);
+    return () => sub.remove();
+  }, []);
+}

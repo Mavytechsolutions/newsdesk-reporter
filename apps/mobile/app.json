@@ -57,7 +57,8 @@
       ],
       "predictiveBackGestureEnabled": false,
       "permissions": [
-        "INTERNET"
+        "INTERNET",
+        "android.permission.POST_NOTIFICATIONS"
       ],
       "versionCode": 1
     },
@@ -101,6 +102,14 @@
         {
           "photosPermission": "MAVY NEWS needs your photos to attach a news photo or your Aadhaar card when you apply as a journalist.",
           "cameraPermission": "MAVY NEWS uses the camera so you can take a news photo or a photo of your Aadhaar card."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/android-icon-monochrome.png",
+          "color": "#16A34A",
+          "defaultChannel": "default"
         }
       ]
     ]

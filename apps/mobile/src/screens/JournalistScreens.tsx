@@ -306,7 +306,7 @@ export function BecomeJournalistScreen({ navigation }: any) {
         style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card }]} accessibilityLabel={w.fullName} />
 
       <T bold style={styles.label}>{w.yourPlace} *</T>
-      <PlaceSelect value={place} onChange={setPlace} />
+      <PlaceSelect value={place} onChange={setPlace} allowAllDistricts={false} />
 
       <T bold style={styles.label}>{w.aadhaar} *</T>
       <T size={13} color={th.muted} style={{ lineHeight: 20 }}>🔒 {w.aadhaarHint}</T>

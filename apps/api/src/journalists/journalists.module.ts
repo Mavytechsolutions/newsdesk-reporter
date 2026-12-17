@@ -39,6 +39,7 @@ import {
   pointEvents, staffAssignments, users, Role,
 } from '../db/schema';
 import { AuthUser, ClientIp, CurrentUser, Public, Roles } from '../common/auth.decorators';
+import { PushService } from '../push/push.module';
 import { AuditService } from '../audit/audit.module';
 import { LocationsModule, LocationsService, isWithinAny } from '../locations/locations.module';
 import { slugify } from '../common/text';
@@ -90,6 +91,7 @@ function summaryOf(body: string) {
 @Injectable()
 export class JournalistsService {
   constructor(
+    private readonly push: PushService,
     @InjectDb() private readonly db: Db,
     private readonly locs: LocationsService,
     private readonly audit: AuditService,
@@ -303,6 +305,16 @@ export class JournalistsService {
     });
     // the Aadhaar photo is not needed any more
     if (app.aadhaarFile && PRIVATE_RE.test(app.aadhaarFile)) await fs.rm(path.join(PRIVATE_DIR(), app.aadhaarFile), { force: true });
+    // tell the person on their phone straight away (in their app language)
+    const [who] = await this.db.select({ language: users.language }).from(users).where(eq(users.id, app.userId));
+    const te = who?.language !== 'en';
+    void this.push.toUser(app.userId, dto.decision === 'approve'
+      ? { title: te ? '🎉 మీరు ఇప్పుడు MAVY NEWS జర్నలిస్ట్!' : '🎉 You are now a MAVY NEWS journalist!',
+          body: te ? 'మీ దరఖాస్తు ఆమోదించబడింది. యాప్ తెరిచి మీ ఊరి వార్తలు పంపండి.' : 'Your request is approved. Open the app and send news from your area.',
+          data: { type: 'journalist', screen: 'JournalistDesk' } }
+      : { title: te ? 'మీ జర్నలిస్ట్ దరఖాస్తు' : 'Your journalist request',
+          body: te ? `ఆమోదం పొందలేదు: ${dto.note?.trim() ?? ''}` : `Not approved: ${dto.note?.trim() ?? ''}`,
+          data: { type: 'journalist', screen: 'Profile' } });
     return { ok: true };
   }
 

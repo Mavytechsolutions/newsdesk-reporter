@@ -9,6 +9,7 @@ import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-
 import { Ionicons } from '@expo/vector-icons';
 import { useFonts, NotoSansTelugu_400Regular, NotoSansTelugu_700Bold } from '@expo-google-fonts/noto-sans-telugu';
 import { initAuth, useAuth } from './src/api/client';
+import { usePushNotifications } from './src/push';
 import { useSettings } from './src/store/settings';
 import { useFont, useTheme } from './src/theme';
 import { useT } from './src/i18n';
@@ -86,6 +87,12 @@ function Root() {
   useEffect(() => {
     initAuth();
   }, []);
+  // phone notifications (asked after the first-time setup); a tap opens the screen it is about
+  usePushNotifications(hydrated && authReady && onboarded, (screen) => {
+    if (!navRef.isReady()) return;
+    if (screen === 'Profile') navRef.navigate('Main', { screen: 'Profile' });
+    else navRef.navigate(screen);
+  });
 
   if (!hydrated || !authReady || !fontsLoaded)
     return <View style={{ flex: 1, backgroundColor: '#0B1F3A', justifyContent: 'center' }}><ActivityIndicator color="#16A34A" size="large" /></View>;

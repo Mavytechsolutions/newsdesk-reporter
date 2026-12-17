@@ -1,0 +1,118 @@
+/**
+ * Phone notifications: the app saves its notification address, and when the admin approves (or rejects) a journalist
+ * request a notification goes to that person's phone straight away (sent to a fake Google server here).
+ */
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { migrate } from 'drizzle-orm/node-postgres/migrator';
+import path from 'path';
+import http from 'http';
+import { AddressInfo } from 'net';
+import { generateKeyPairSync } from 'crypto';
+import sharp from 'sharp';
+import * as schema from '../src/db/schema';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/main';
+import { seed } from '../src/db/seed';
+import { SMS_PROVIDER, ConsoleSmsProvider } from '../src/auth/sms/sms.provider';
+
+let app: INestApplication;
+let h: ReturnType<typeof request>;
+let pool: Pool;
+let google: http.Server;
+const sent: any[] = [];
+let admin = '';
+const api = (p: string) => `/api/v1${p}`;
+const as = (t: string) => ({ Authorization: `Bearer ${t}` });
+
+async function login(phone: string) {
+  await h.post(api('/auth/otp/request')).send({ phone }).expect(200);
+  const code = app.get<ConsoleSmsProvider>(SMS_PROVIDER).sent.get(`+91${phone}`)!;
+  return (await h.post(api('/auth/otp/verify')).send({ phone, code }).expect(200)).body.accessToken as string;
+}
+const until = async (ok: () => boolean) => { for (let i = 0; i < 40 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); };
+
+beforeAll(async () => {
+  // fake Google: sign-in + send
+  google = http.createServer((req, res) => {
+    let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/token') return res.end(JSON.stringify({ access_token: 'fake-access', expires_in: 3600 }));
+      const m = JSON.parse(body).message;
+      if (m.token === 'gone-phone') { res.statusCode = 404; return res.end('{}'); }
+      sent.push({ auth: req.headers.authorization, ...m });
+      res.end('{"name":"ok"}');
+    });
+  }).listen(0);
+  const port = (google.address() as AddressInfo).port;
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  process.env.FCM_SERVICE_ACCOUNT = JSON.stringify({ project_id: 'mavy-test', client_email: 'push@mavy-test.iam.gserviceaccount.com',
+    private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }) });
+  process.env.FCM_TOKEN_URL = `http://127.0.0.1:${port}/token`;
+  process.env.FCM_SEND_URL = `http://127.0.0.1:${port}/send`;
+
+  const root = new Pool({ connectionString: process.env.DATABASE_URL!.replace(/\/mavy_test.*/, '/postgres') });
+  await root.query('DROP DATABASE IF EXISTS mavy_test WITH (FORCE)');
+  await root.query('CREATE DATABASE mavy_test');
+  await root.end();
+  pool = new Pool({ connectionString: process.env.DATABASE_URL });
+  await migrate(drizzle(pool, { schema }), { migrationsFolder: path.join(__dirname, '..', 'drizzle') });
+  await seed(drizzle(pool, { schema }), { samples: false });
+  const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = configureApp(mod.createNestApplication());
+  await app.init();
+  h = request(app.getHttpServer()) as any;
+  admin = (await h.post(api('/auth/staff/login')).send({ email: 'admin', password: 'AdminPass12345' }).expect(200)).body.accessToken;
+});
+afterAll(async () => {
+  delete process.env.FCM_SERVICE_ACCOUNT; delete process.env.FCM_TOKEN_URL; delete process.env.FCM_SEND_URL;
+  await app?.close(); await pool?.end(); google?.close();
+});
+
+describe('Journalist approval notification', () => {
+  it('goes to the person\'s phone the moment the admin approves, in their language', async () => {
+    const reader = await login('9111111111');
+    await h.put(api('/me/push-token')).set(as(reader)).send({ token: 'phone-ravi-1', platform: 'android' }).expect(200);
+    await h.put(api('/me/push-token')).set(as(reader)).send({ token: 'bad token!', platform: 'android' }).expect(400);
+    const ap = (await h.get(api('/locations')).expect(200)).body.find((l: any) => l.slug === 'andhra-pradesh');
+    const dist = (await h.get(api(`/locations?parentId=${ap.id}`)).expect(200)).body.find((d: any) => /anantapur/i.test(d.nameEn));
+    const jpeg = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#3366aa' } }).jpeg().toBuffer();
+    await h.post(api('/journalist/apply')).set(as(reader)).field('name', 'Ravi Kumar').field('locationId', dist.id)
+      .field('consent', 'true').attach('file', jpeg, 'aadhaar.jpg').expect(201);
+    const [req] = (await h.get(api('/admin/journalist-applications')).set(as(admin)).expect(200)).body;
+    await h.post(api(`/admin/journalist-applications/${req.id}/decision`)).set(as(admin)).send({ decision: 'approve' }).expect(201);
+    await until(() => sent.length > 0);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ token: 'phone-ravi-1', auth: 'Bearer fake-access', data: { type: 'journalist', screen: 'JournalistDesk' } });
+    expect(sent[0].notification.title).toMatch(/జర్నలిస్ట్/); // Telugu by default
+  });
+
+  it('a rejection is sent with the reason; a phone that removed the app is forgotten', async () => {
+    const other = await login('9222222222');
+    await h.patch(api('/me')).set(as(other)).send({ language: 'en' }).expect(200);
+    await h.put(api('/me/push-token')).set(as(other)).send({ token: 'gone-phone', platform: 'android' }).expect(200);
+    await h.put(api('/me/push-token')).set(as(other)).send({ token: 'phone-sita-1', platform: 'android' }).expect(200);
+    const ap = (await h.get(api('/locations')).expect(200)).body.find((l: any) => l.slug === 'andhra-pradesh');
+    const dist = (await h.get(api(`/locations?parentId=${ap.id}`)).expect(200)).body.find((d: any) => /sathya/i.test(d.nameEn));
+    const jpeg = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#aa3366' } }).jpeg().toBuffer();
+    await h.post(api('/journalist/apply')).set(as(other)).field('name', 'Sita Devi').field('locationId', dist.id)
+      .field('consent', 'true').attach('file', jpeg, 'a.jpg').expect(201);
+    const [req] = (await h.get(api('/admin/journalist-applications')).set(as(admin)).expect(200)).body;
+    sent.length = 0;
+    await h.post(api(`/admin/journalist-applications/${req.id}/decision`)).set(as(admin)).send({ decision: 'reject', note: 'Aadhaar photo not clear' }).expect(201);
+    await until(() => sent.length > 0);
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ token: 'phone-sita-1', notification: { title: 'Your journalist request', body: 'Not approved: Aadhaar photo not clear' } });
+    expect((await pool.query(`select token from push_tokens where token = 'gone-phone'`)).rowCount).toBe(0);
+  });
+
+  it('guests can save a token; an anonymous call saves nothing', async () => {
+    const g = (await h.post(api('/auth/guest')).expect(200)).body.accessToken;
+    expect((await h.put(api('/me/push-token')).set(as(g)).send({ token: 'guest-phone', platform: 'android' }).expect(200)).body.saved).toBe(true);
+    expect((await h.put(api('/me/push-token')).send({ token: 'x-phone', platform: 'android' }).expect(200)).body.saved).toBe(false);
+  });
+});
