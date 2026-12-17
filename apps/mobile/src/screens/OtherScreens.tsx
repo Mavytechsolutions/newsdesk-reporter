@@ -162,6 +162,7 @@ export function ProfileScreen({ navigation }: any) {
   const nameLocked = !!journalist.data?.level; // verified journalist name = their byline; only the admin can change it
   const isAdmin = loggedIn && !!me.data?.sessionRole && ADMIN_ROLES.includes(me.data.sessionRole);
 
+  const L = (teText: string, en: string) => (language === 'te' ? teText : en);
   const changeLanguage = (l: 'te' | 'en') => {
     setLanguage(l);
     if (loggedIn) api('/me', { method: 'PATCH', body: { language: l } }).catch(() => undefined);
@@ -217,46 +218,53 @@ export function ProfileScreen({ navigation }: any) {
         <JournalistCard navigation={navigation} />
       )}
 
-      <Section title={t.language}>
-        <View style={styles.row}>
-          <Chip label="తెలుగు" active={language === 'te'} onPress={() => changeLanguage('te')} />
-          <Chip label="English" active={language === 'en'} onPress={() => changeLanguage('en')} />
+      {/* settings, grouped by type */}
+      <Group title={L('నా వార్తలు', 'My news')}>
+        <GRow icon="location-outline" label={t.myPlaces} value={places.length ? places.map(name).join(', ') : t.allPlaces} onPress={() => navigation.navigate('Places')} />
+        {loggedIn && <GRow icon="pricetags-outline" label={t.myTopics} value={me.data?.categories.map(name).join(', ')} onPress={() => navigation.navigate('Topics')} />}
+        <GRow icon="bookmark-outline" label={L('సేవ్ చేసిన వార్తలు', 'Saved stories')} onPress={() => navigation.navigate('Bookmarks')} />
+        {loggedIn && <GRow icon="time-outline" label={t.history} onPress={() => navigation.navigate('History')} />}
+      </Group>
+
+      <Group title={L('యాప్ సెట్టింగ్స్', 'App settings')}>
+        <View style={styles.gItem}>
+          <T bold size={14} style={{ marginBottom: 8 }}>{t.language}</T>
+          <View style={styles.row}>
+            <Chip label="తెలుగు" active={language === 'te'} onPress={() => changeLanguage('te')} />
+            <Chip label="English" active={language === 'en'} onPress={() => changeLanguage('en')} />
+          </View>
         </View>
-      </Section>
-
-      <ContactSection te={language === 'te'} />
-
-      <Row icon="location-outline" label={t.myPlaces} value={places.length ? places.map(name).join(', ') : t.allPlaces} onPress={() => navigation.navigate('Places')} />
-      {loggedIn && <Row icon="pricetags-outline" label={t.myTopics} value={me.data?.categories.map(name).join(', ')} onPress={() => navigation.navigate('Topics')} />}
-      {loggedIn && <Row icon="time-outline" label={t.history} onPress={() => navigation.navigate('History')} />}
-
-      <Section title={t.theme}>
-        <View style={styles.row}>
-          <Chip label={t.themeSystem} active={theme === 'system'} onPress={() => setTheme('system')} />
-          <Chip label={t.themeLight} active={theme === 'light'} onPress={() => setTheme('light')} />
-          <Chip label={t.themeDark} active={theme === 'dark'} onPress={() => setTheme('dark')} />
+        <View style={styles.gItem}>
+          <T bold size={14} style={{ marginBottom: 8 }}>{t.theme}</T>
+          <View style={[styles.row, { flexWrap: 'wrap' }]}>
+            <Chip label={t.themeSystem} active={theme === 'system'} onPress={() => setTheme('system')} />
+            <Chip label={t.themeLight} active={theme === 'light'} onPress={() => setTheme('light')} />
+            <Chip label={t.themeDark} active={theme === 'dark'} onPress={() => setTheme('dark')} />
+          </View>
         </View>
-      </Section>
+      </Group>
 
-      {loggedIn && (
-        <>
-          <Row icon="refresh-outline" label={t.resetPersonal} onPress={() => confirm(t.resetConfirm, async () => {
-            await api('/me/personalization', { method: 'DELETE' }).catch(() => undefined);
-            qc.invalidateQueries();
-          })} />
-          <Row icon="log-out-outline" label={t.logout} onPress={async () => { await logout(); qc.clear(); }} />
-          <Row icon="trash-outline" label={t.deleteAccount} danger onPress={() => confirm(t.deleteConfirm, async () => {
-            await api('/me', { method: 'DELETE' }).catch(() => undefined);
-            useSettings.getState().reset();
-            await logout();
-            qc.clear();
-          })} />
-        </>
-      )}
-      {!isAdmin ? (
-        <Row icon="shield-checkmark-outline" label={language === 'te' ? 'అడ్మిన్ / సబ్-అడ్మిన్ లాగిన్' : 'Admin / sub-admin login'}
-          value={language === 'te' ? 'యూజర్‌నేమ్, పాస్‌వర్డ్‌తో' : 'With username and password'} onPress={() => navigation.navigate('AdminLogin')} />
-      ) : null}
+      <Group title={L('ఖాతా', 'Account')}>
+        {loggedIn && <GRow icon="refresh-outline" label={t.resetPersonal} onPress={() => confirm(t.resetConfirm, async () => {
+          await api('/me/personalization', { method: 'DELETE' }).catch(() => undefined);
+          qc.invalidateQueries();
+        })} />}
+        {!isAdmin ? (
+          <GRow icon="shield-checkmark-outline" label={L('అడ్మిన్ / సబ్-అడ్మిన్ లాగిన్', 'Admin / sub-admin login')}
+            value={L('యూజర్‌నేమ్, పాస్‌వర్డ్‌తో', 'With username and password')} onPress={() => navigation.navigate('AdminLogin')} />
+        ) : null}
+        {loggedIn && <GRow icon="log-out-outline" label={t.logout} onPress={async () => { await logout(); qc.clear(); }} />}
+        {loggedIn && <GRow icon="trash-outline" label={t.deleteAccount} danger onPress={() => confirm(t.deleteConfirm, async () => {
+          await api('/me', { method: 'DELETE' }).catch(() => undefined);
+          useSettings.getState().reset();
+          await logout();
+          qc.clear();
+        })} />}
+      </Group>
+
+      <Group title={L('సహాయం & సంప్రదించండి', 'Help & contact')}>
+        <ContactSection te={language === 'te'} />
+      </Group>
       {devTaps >= 7 ? <ServerSetting /> : null}
       <Pressable onPress={() => setDevTaps((n) => n + 1)} accessibilityRole="text">
         <T size={12} color={th.muted} style={{ textAlign: 'center', marginTop: 20 }}>
@@ -317,7 +325,7 @@ function ContactSection({ te }: { te: boolean }) {
     </Pressable>
   );
   return (
-    <Section title={te ? 'మమ్మల్ని సంప్రదించండి (Contact us)' : 'Contact us'}>
+    <View style={styles.gItem}>
       <T size={13} color={th.muted} style={{ marginBottom: 4 }}>
         {te ? 'ప్రశ్నలు, వార్తా సమాచారం, సవరణలు లేదా ఫిర్యాదుల కోసం.' : 'For questions, news tips, corrections or complaints.'}
       </T>
@@ -328,7 +336,7 @@ function ContactSection({ te }: { te: boolean }) {
       <T size={12} color={th.muted} style={{ marginTop: 6 }}>
         {te ? 'ప్రచురణకర్త: MAVY NEWS — MAVY TECH SOLUTIONS PVT LTD, అనంతపురం, ఆంధ్రప్రదేశ్' : 'Publisher: MAVY NEWS — MAVY TECH SOLUTIONS PVT LTD, Anantapur, Andhra Pradesh'}
       </T>
-    </Section>
+    </View>
   );
 }
 
@@ -339,6 +347,35 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <T bold size={15} style={{ marginBottom: 8 }}>{title}</T>
       {children}
     </View>
+  );
+}
+
+/** A group of settings of one type: small heading, then one card with the rows inside. */
+function Group({ title, children }: { title: string; children: React.ReactNode }) {
+  const th = useTheme();
+  const items = React.Children.toArray(children).filter(Boolean);
+  if (!items.length) return null;
+  return (
+    <View style={{ marginTop: 10 }}>
+      <T bold size={13} color={th.muted} style={{ marginLeft: 6, marginBottom: 6 }}>{title}</T>
+      <View style={[styles.card, { backgroundColor: th.card, paddingVertical: 2 }]}>
+        {items.map((c, i) => <View key={i} style={i ? [styles.gLine, { borderColor: th.border }] : undefined}>{c}</View>)}
+      </View>
+    </View>
+  );
+}
+
+function GRow({ icon, label, value, onPress, danger }: { icon: any; label: string; value?: string; onPress: () => void; danger?: boolean }) {
+  const th = useTheme();
+  return (
+    <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.row, styles.gItem, { opacity: pressed ? 0.6 : 1 }]}>
+      <Ionicons name={icon} size={22} color={danger ? th.red : th.green} />
+      <View style={{ flex: 1, marginLeft: 12 }}>
+        <T bold color={danger ? th.red : th.text}>{label}</T>
+        {value ? <T size={13} color={th.muted} numberOfLines={1}>{value}</T> : null}
+      </View>
+      <Ionicons name="chevron-forward" size={18} color={th.muted} />
+    </Pressable>
   );
 }
 
@@ -409,6 +446,8 @@ export function HistoryScreen({ navigation }: any) {
 const styles = StyleSheet.create({
   card: { borderRadius: 14, padding: 14, marginBottom: 10 },
   row: { flexDirection: 'row', alignItems: 'center' },
+  gItem: { paddingVertical: 12 },
+  gLine: { borderTopWidth: StyleSheet.hairlineWidth },
   input: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 18, marginTop: 6 },
   prefix: { borderWidth: 1.5, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 14, marginRight: 8, marginTop: 6 },
 });
