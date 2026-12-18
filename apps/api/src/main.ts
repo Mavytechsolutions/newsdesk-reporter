@@ -1,3 +1,4 @@
+import { posterSelfCheck } from './site/poster';
 import 'reflect-metadata';
 import { INestApplication, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
@@ -59,6 +60,8 @@ async function bootstrap() {
   const app = configureApp(await NestFactory.create(AppModule));
   await app.listen(config.port);
   console.log(`✔ MAVY NEWS API running at http://localhost:${config.port}/api/v1/health`);
+  // news posters need our Telugu font: say in the log whether drawing works (Telugu line ≈ 311 px wide)
+  posterSelfCheck().then((r) => console.log(`✔ poster check ${JSON.stringify(r)}`)).catch((e) => console.log(`✖ poster check failed: ${e}`));
 }
 
 if (require.main === module) bootstrap();
