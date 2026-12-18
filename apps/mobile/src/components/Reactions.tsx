@@ -41,9 +41,9 @@ export function ReactionButton({ mine, top, count, onReact, compactLook }: {
       <Pressable onPress={() => onReact(mine ? 'none' : 'like')} onLongPress={() => setOpen(true)} delayLongPress={300} hitSlop={6}
         accessibilityRole="button" accessibilityLabel={`${cur ? (te ? cur.te : cur.en) : te ? 'లైక్' : 'Like'}, ${count}. ${te ? 'ఎంచుకోవడానికి నొక్కి పట్టుకోండి' : 'Press and hold to choose a reaction'}`}
         style={styles.btn}>
-        {cur ? <T size={compactLook ? 19 : 20}>{cur.emoji}</T> : <Ionicons name="thumbs-up-outline" size={21} color={th.text} />}
+        {cur ? <T size={compactLook ? 20 : 20} style={{ lineHeight: 26 }}>{cur.emoji}</T> : <Ionicons name="thumbs-up-outline" size={22} color={th.text} />}
         {compactLook ? (
-          count > 0 ? <T size={12} color={cur ? cur.color : th.muted} style={{ marginLeft: 4 }}>{(top?.length ? top : ['like']).slice(0, 2).map((k) => find(k)?.emoji).join('')} {compact(count)}</T> : null
+          count > 0 ? <T size={13} color={cur ? cur.color : th.muted} style={{ marginLeft: 5 }}>{compact(count)}</T> : null
         ) : (
           <T bold size={14} color={cur ? cur.color : th.text} style={{ marginLeft: 6 }}>{cur ? (te ? cur.te : cur.en) : te ? 'లైక్' : 'Like'}</T>
         )}

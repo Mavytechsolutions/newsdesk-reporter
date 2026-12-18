@@ -3,7 +3,7 @@
  *  - photo on top (only a "Breaking" label when it is breaking news, and a small MAVY NEWS mark)
  *  - bold headline, then the whole short story (about 60 words — no "Read more" button)
  *  - one grey line: place · time · who wrote it
- *  - one action bar: like · dislike · big round WhatsApp button · comments · more (save, listen, report, full story) · share
+ *  - one action bar, five equal slots: like · comments · big round WhatsApp (centre) · share · more (save, listen, report, full story)
  * Tap the story to show/hide the top bar; swipe left to open the full story.
  */
 import React, { useMemo, useRef, useState } from 'react';
@@ -94,21 +94,29 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
         </Pressable>
       </Animated.View>
 
-      {/* one simple action bar: like · dislike · big WhatsApp · comments · more · share */}
+      {/* one action bar, five equal slots: like · comments · big WhatsApp (centre) · share · more */}
       <View style={[styles.bar, { height: BAR, borderColor: th.border, backgroundColor: th.card }]}>
-        <ReactionButton mine={r.mine} top={r.top} count={r.likeCount} onReact={r.react} compactLook />
-        <Pressable onPress={() => shareArticle(a, 'whatsapp')} accessibilityRole="button" accessibilityLabel={t.whatsapp}
-          style={({ pressed }) => [styles.wa, { opacity: pressed ? 0.85 : 1 }]}>
-          <Ionicons name="logo-whatsapp" size={28} color="#fff" />
-        </Pressable>
-        <DockBtn icon="chatbubble-ellipses-outline" color={th.text} label={t.comments} count={a.commentCount}
-          onPress={() => nav.navigate('Comments', { articleId: a.id, headline: a.headline })} />
-        <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.more} style={styles.dockBtn}>
-          <Ionicons name="ellipsis-vertical" size={20} color={th.text} />
-        </Pressable>
-        <Pressable onPress={() => shareArticle(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.share} style={styles.dockBtn}>
-          <Ionicons name="arrow-redo" size={22} color="#2563EB" />
-        </Pressable>
+        <View style={styles.slot}><ReactionButton mine={r.mine} top={r.top} count={r.likeCount} onReact={r.react} compactLook /></View>
+        <View style={styles.slot}>
+          <DockBtn icon="chatbubble-ellipses-outline" color={th.text} label={t.comments} count={a.commentCount}
+            onPress={() => nav.navigate('Comments', { articleId: a.id, headline: a.headline })} />
+        </View>
+        <View style={styles.slot}>
+          <Pressable onPress={() => shareArticle(a, 'whatsapp')} accessibilityRole="button" accessibilityLabel={t.whatsapp}
+            style={({ pressed }) => [styles.wa, { opacity: pressed ? 0.85 : 1 }]}>
+            <Ionicons name="logo-whatsapp" size={28} color="#fff" />
+          </Pressable>
+        </View>
+        <View style={styles.slot}>
+          <Pressable onPress={() => shareArticle(a)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.share} style={styles.dockBtn}>
+            <Ionicons name="arrow-redo-outline" size={23} color={th.text} />
+          </Pressable>
+        </View>
+        <View style={styles.slot}>
+          <Pressable onPress={() => setMenu(true)} hitSlop={8} accessibilityRole="button" accessibilityLabel={t.more} style={styles.dockBtn}>
+            <Ionicons name="ellipsis-vertical" size={21} color={th.text} />
+          </Pressable>
+        </View>
       </View>
 
       <MoreSheet a={a} visible={menu} onClose={() => setMenu(false)} onOpen={() => { setMenu(false); open(); }} />
@@ -120,8 +128,8 @@ function DockBtn({ icon, color, label, count, onPress }: { icon: any; color: str
   const th = useTheme();
   return (
     <Pressable onPress={onPress} hitSlop={6} accessibilityRole="button" accessibilityLabel={`${label} ${count}`} style={styles.dockBtn}>
-      <Ionicons name={icon} size={21} color={color} />
-      {count > 0 ? <T size={12} color={th.muted} style={{ marginLeft: 3 }}>{compact(count)}</T> : null}
+      <Ionicons name={icon} size={22} color={color} />
+      {count > 0 ? <T size={13} color={th.muted} style={{ marginLeft: 5 }}>{compact(count)}</T> : null}
     </Pressable>
   );
 }
@@ -213,7 +221,8 @@ const styles = StyleSheet.create({
   tag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6, marginRight: 8 },
   breaking: { position: 'absolute', left: 12, top: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 },
   brand: { position: 'absolute', left: 12, bottom: 10, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
-  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-around', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8 },
+  bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4 },
+  slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   wa: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#1FAF54', alignItems: 'center', justifyContent: 'center', marginTop: -18, elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },
   photoLabels: { position: 'absolute', left: 12, right: 12, bottom: 30, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   catPill: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 14 },
