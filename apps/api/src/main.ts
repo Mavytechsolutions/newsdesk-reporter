@@ -26,6 +26,7 @@ export function configureApp(app: INestApplication) {
       // public website (www.mavynews.com)
       { path: '/', method: RequestMethod.GET },
       { path: 'n/:slug', method: RequestMethod.GET },
+      { path: 'n/:slug/poster.jpg', method: RequestMethod.GET },
       { path: 'c/:slug', method: RequestMethod.GET },
       { path: 'd/:slug', method: RequestMethod.GET },
       { path: 'find', method: RequestMethod.GET },

@@ -11,6 +11,7 @@
  *   /robots.txt /sitemap.xml /news-sitemap.xml
  * Language: ?lang=te|en (remembered in a cookie). Telugu by default.
  */
+import { renderPoster } from './poster';
 import { Controller, Get, Injectable, Module, NotFoundException, Param, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { and, desc, eq, gte, isNotNull, lt, sql, SQL } from 'drizzle-orm';
@@ -162,7 +163,7 @@ function layout(ctx: Ctx, o: { title: string; description: string; body: string;
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.description)}"><meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
-${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta name="twitter:card" content="summary_large_image">` : `<meta property="og:image" content="${esc(absolute('/site/icon-512.png'))}">`}
+${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta property="og:image:secure_url" content="${esc(o.image)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="900"><meta name="twitter:card" content="summary_large_image">` : `<meta property="og:image" content="${esc(absolute('/site/icon-512.png'))}">`}
 ${ld}
 </head>
 <body>
@@ -362,6 +363,23 @@ class SiteController {
     this.send(res, layout(ctx, { title: `${term} — MAVY NEWS`, description: '', canonical: absolute('/find'), body, side: sideHtml }), 200, 60);
   }
 
+  /** The story's poster picture — the big preview WhatsApp shows for a shared story link. */
+  private posters = new Map<string, Buffer>();
+  @Get('n/:slug/poster.jpg')
+  async poster(@Param('slug') slug: string, @Req() req: Request, @Res() res: Response) {
+    const q = req.query.lang === 'en' ? 'en' : 'te';
+    let a;
+    try { a = await this.svc.story(slug, q); } catch { res.status(404).end(); return; }
+    const key = `${a.id}|${a.language}|${new Date(a.updatedAt as any).getTime()}`;
+    let jpg = this.posters.get(key);
+    if (!jpg) {
+      jpg = await renderPoster(a as any);
+      if (this.posters.size > 300) this.posters.delete(this.posters.keys().next().value!);
+      this.posters.set(key, jpg);
+    }
+    res.type('image/jpeg').setHeader('Cache-Control', 'public, max-age=3600').send(jpg);
+  }
+
   @Get('n/:slug')
   async story(@Param('slug') slug: string, @Req() req: Request, @Res() res: Response) {
     const ctx = await this.ctx(req, res);
@@ -392,7 +410,9 @@ ${img ? `<figure><img src="${esc(img)}" alt="" width="1280" height="720" fetchpr
 ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి మరిన్ని వార్తలు', 'More like this')}</h2></div>${list(ctx, card.related)}` : ''}`;
     const published = a.publishedAt instanceof Date ? a.publishedAt.toISOString() : a.publishedAt;
     this.send(res, layout(ctx, {
-      title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article', image: img ? absolute(img) : (a as any).youtubeId ? `https://i.ytimg.com/vi/${(a as any).youtubeId}/hqdefault.jpg` : null, body,
+      title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article',
+      // the preview picture is the news poster (photo + headline + story), like Way2News links on WhatsApp
+      image: absolute(`/n/${a.slug}/poster.jpg?lang=${a.language}&v=${new Date(a.updatedAt as any).getTime()}`), body,
       side: await this.sideHtml(ctx),
       jsonld: {
         '@context': 'https://schema.org', '@type': 'NewsArticle', headline: String(a.headline).slice(0, 110), description: a.summary,
