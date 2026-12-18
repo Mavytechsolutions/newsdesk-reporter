@@ -11,6 +11,8 @@ export function T({ bold, style, color, size = 15, ...p }: TextProps & { bold?: 
   const font = useFont();
   return (
     <Text
+      // some Android phones (OnePlus/Oppo/Realme fonts) measure bold text too narrow and cut off the last word
+      textBreakStrategy="simple"
       {...p}
       style={[{ color: color ?? th.text, fontSize: size, fontFamily: font(bold ? 'bold' : 'regular'), fontWeight: bold ? '700' : '400', lineHeight: size * 1.5 }, style]}
     />
@@ -36,7 +38,7 @@ export function Button({ title, onPress, kind = 'primary', icon, disabled, loadi
       ]}
     >
       {loading ? <ActivityIndicator color={fg} /> : icon ? <Ionicons name={icon} size={18} color={fg} style={{ marginRight: 8 }} /> : null}
-      {!loading && <T bold color={fg} size={15}>{title}</T>}
+      {!loading && <T bold color={fg} size={15} style={{ flexShrink: 1, textAlign: 'center', paddingRight: 2 }}>{title}{' '}</T>}
     </Pressable>
   );
 }
