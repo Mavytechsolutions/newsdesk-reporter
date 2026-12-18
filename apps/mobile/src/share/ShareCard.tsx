@@ -101,11 +101,6 @@ export function ShareCardHost() {
           <T bold size={12.5} color="#0B1F3A" style={{ fontFamily: te ? 'NotoSansTelugu_700Bold' : undefined }}>
             ✍ {te ? 'వార్త అందించినవారు' : 'Reported by'}: {reporter}{place ? ` · ${place}` : ''}
           </T>
-          {citizen ? (
-            <T size={10} color="#4B5563" style={{ marginTop: 2, lineHeight: 15, fontFamily: te ? 'NotoSansTelugu_400Regular' : undefined }}>
-              {te ? 'ఈ వార్తలోని సమాచారం పై రిపోర్టర్ అందించినది. వివరాలకు వారే బాధ్యులు.' : 'The information in this report was given by the reporter named above, who is responsible for it.'}
-            </T>
-          ) : null}
         </View>
         <View style={styles.footer}>
           <T size={11} color="#fff" style={{ flex: 1, fontFamily: 'NotoSansTelugu_400Regular' }}>
