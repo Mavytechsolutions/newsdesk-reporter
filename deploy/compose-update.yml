@@ -1,0 +1,13 @@
+# Publishes a live (over-the-air) update of the MAVY NEWS app. Hostinger VPS project "mavy-update".
+# Restart this project = send the latest app screens from GitHub to every phone (no Play Store build).
+services:
+  update-publisher:
+    image: node:22-bookworm
+    container_name: mavy-update-publisher
+    restart: "no"
+    environment:
+      - API_URL=https://www.mavynews.com
+    volumes:
+      - /var/lib/mavy-news/apk:/out
+      - /var/lib/mavy-news/update-cache:/cache
+    command: ["bash", "-c", "rm -rf /src && git clone -q --depth 1 -b mavy-news-app https://github.com/Mavytechsolutions/newsdesk-reporter /src && exec bash /src/deploy/publish-update.sh"]

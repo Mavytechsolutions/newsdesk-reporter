@@ -1,3 +1,4 @@
+import { APP_BUILD } from './appVersion';
 /**
  * Tells readers when a newer version is on the Play Store.
  * Normal update: a message with "Update" and "Later", at most once a day.
@@ -9,7 +10,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { api } from './api/client';
 import { useSettings } from './store/settings';
 
-const mine = () => Number(String(process.env.EXPO_PUBLIC_APP_VERSION ?? '').split('.').pop()) || 0;
+const mine = () => APP_BUILD;
 
 export function useUpdateCheck(enabled: boolean) {
   const te = useSettings((s) => s.language) === 'te';

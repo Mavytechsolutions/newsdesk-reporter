@@ -1,3 +1,4 @@
+import { APP_VERSION } from '../appVersion';
 /**
  * Talks to the MAVY NEWS server. Handles guest tokens, login tokens and silent refresh.
  * No secret keys live in the app — only the server address.
@@ -90,7 +91,7 @@ async function tryRefresh(): Promise<boolean> {
 }
 
 /** Tells the server which app version this is, for the admin dashboard (no personal data). Phones only. */
-const APP_HEADERS: Record<string, string> = Platform.OS === 'web' ? {} : { 'X-App-Platform': Platform.OS, 'X-App-Version': process.env.EXPO_PUBLIC_APP_VERSION ?? 'dev' };
+const APP_HEADERS: Record<string, string> = Platform.OS === 'web' ? {} : { 'X-App-Platform': Platform.OS, 'X-App-Version': APP_VERSION };
 
 export async function api<T>(path: string, opts: { method?: string; body?: unknown; retry?: boolean } = {}): Promise<T> {
   if (!useAuth.getState().access) await getGuestToken().catch(() => undefined);

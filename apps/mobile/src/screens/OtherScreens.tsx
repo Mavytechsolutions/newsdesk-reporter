@@ -1,3 +1,5 @@
+import { APP_VERSION } from '../appVersion';
+import { liveUpdateLabel } from '../liveUpdate';
 import React, { useEffect, useState } from 'react';
 import { FeedList } from '../components/FeedList';
 import { useFocusEffect } from '@react-navigation/native';
@@ -298,7 +300,7 @@ export function ProfileScreen({ navigation }: any) {
       {devTaps >= 7 ? <ServerSetting /> : null}
       <Pressable onPress={() => setDevTaps((n) => n + 1)} accessibilityRole="text">
         <T size={12} color={th.muted} style={{ textAlign: 'center', marginTop: 20 }}>
-          MAVY TECH SOLUTIONS PVT LTD · {t.version} {process.env.EXPO_PUBLIC_APP_VERSION ?? Constants.expoConfig?.version ?? '1.0.0'}
+          MAVY TECH SOLUTIONS PVT LTD · {t.version} {APP_VERSION} {liveUpdateLabel()}
         </T>
       </Pressable>
     </ScrollView>

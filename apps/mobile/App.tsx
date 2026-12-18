@@ -11,6 +11,7 @@ import { useFonts, NotoSansTelugu_400Regular, NotoSansTelugu_700Bold } from '@ex
 import { initAuth, useAuth } from './src/api/client';
 import { usePushNotifications } from './src/push';
 import { useUpdateCheck } from './src/updateCheck';
+import { useLiveUpdates } from './src/liveUpdate';
 import { useSettings } from './src/store/settings';
 import { useFont, useTheme } from './src/theme';
 import { useT } from './src/i18n';
@@ -90,6 +91,7 @@ function Root() {
   }, []);
   // "new version on the Play Store" message
   useUpdateCheck(hydrated && authReady && onboarded);
+  useLiveUpdates();
   // phone notifications (asked after the first-time setup); a tap opens the screen it is about
   usePushNotifications(hydrated && authReady && onboarded, (screen, params) => {
     if (!navRef.isReady()) return;
