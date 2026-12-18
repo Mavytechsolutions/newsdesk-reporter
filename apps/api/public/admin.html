@@ -191,6 +191,7 @@ table.users td .sub{font-size:12px;color:var(--muted)}
         <h2 style="margin-top:0;font-size:16px">⬆ App update message</h2>
         <p class="help">After Google approves a new version, set its number here. Readers with an older app get "New version available — Update / Later" (once a day).</p>
         <div class="row"><input type="number" id="verLatest" min="0" placeholder="e.g. 58903"><button class="btn small" type="button" id="verSave" style="flex:none">Save</button></div>
+        <label style="display:flex;gap:8px;align-items:center;font-weight:600"><input type="checkbox" id="verForce" style="width:auto"> Force update — readers cannot use the app until they update</label>
         <div id="verMsg"></div>
       </section>
       <section class="card" id="smsCard">
