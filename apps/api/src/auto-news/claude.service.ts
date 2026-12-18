@@ -54,7 +54,7 @@ export interface WrittenPost {
 }
 export interface ClaudeResult { post: WrittenPost; inputTokens: number; outputTokens: number }
 
-const SYSTEM = `You are the desk editor of MAVY NEWS, a hyperlocal Telugu/English news service for Andhra Pradesh and Telangana (focus: Anantapur and Sri Sathya Sai districts).
+const SYSTEM = `You are the desk editor of MAVY NEWS, a hyperlocal Telugu/English news service covering every district of Andhra Pradesh and Telangana.
 You turn the material you are given (a press note, a reporter's message, an official alert, or photos of them) into one short news post, by calling the write_post tool.
 
 STRICT RULES

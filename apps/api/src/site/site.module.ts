@@ -184,7 +184,7 @@ ${o.band ?? ''}
 <aside class="side">${o.side ?? ''}</aside>
 </div>
 <footer class="foot"><div class="wrap">
-  <div><b>MAVY <span>NEWS</span></b><p>${T(ctx, 'అనంతపురం, శ్రీ సత్యసాయి జిల్లాల స్థానిక వార్తలు — తెలుగులో, ఇంగ్లీష్‌లో.', 'Local news from Anantapur and Sri Sathya Sai districts, in Telugu and English.')}</p><small>© ${new Date().getFullYear()} MAVY TECH SOLUTIONS PVT LTD</small></div>
+  <div><b>MAVY <span>NEWS</span></b><p>${T(ctx, 'ఆంధ్రప్రదేశ్, తెలంగాణ అంతటా స్థానిక వార్తలు — తెలుగులో, ఇంగ్లీష్‌లో.', 'Local news from all of Andhra Pradesh and Telangana, in Telugu and English.')}</p><small>© ${new Date().getFullYear()} MAVY TECH SOLUTIONS PVT LTD</small></div>
   <ul><li><a href="/contact">${T(ctx, 'మమ్మల్ని సంప్రదించండి', 'Contact us')}</a></li><li><a href="/delete-account">${T(ctx, 'ఖాతా తొలగింపు', 'Delete account')}</a></li><li><a href="/about">${T(ctx, 'మా గురించి', 'About us')}</a></li><li><a href="/grievance">${T(ctx, 'ఫిర్యాదులు (గ్రీవెన్స్)', 'Grievances')}</a></li><li><a href="/privacy">${T(ctx, 'గోప్యతా విధానం', 'Privacy policy')}</a></li></ul>
   <ul>${config.appDownloadUrl ? `<li><a href="${esc(config.appDownloadUrl)}">${T(ctx, 'యాప్ డౌన్‌లోడ్ (Android)', 'Download the Android app')}</a></li>` : ''}<li><a href="/c/breaking">${T(ctx, 'బ్రేకింగ్ న్యూస్', 'Breaking news')}</a></li><li><a href="/d/dist-anantapur">${T(ctx, 'అనంతపురం వార్తలు', 'Anantapur news')}</a></li><li><a href="/d/dist-sri-sathya-sai">${T(ctx, 'శ్రీ సత్యసాయి వార్తలు', 'Sri Sathya Sai news')}</a></li></ul>
 </div></footer>
@@ -307,9 +307,9 @@ class SiteController {
       if (before.items.length)
         body += `<div class="sec-head"><h2>${T(ctx, 'ఇంతకు ముందు', 'Earlier')}</h2></div>${list(ctx, before.items as Card[])}${moreLink(ctx, '/', before.nextCursor)}`;
     }
-    const title = T(ctx, 'MAVY NEWS — అనంతపురం, శ్రీ సత్యసాయి తాజా వార్తలు', 'MAVY NEWS — Anantapur & Sri Sathya Sai latest news');
+    const title = T(ctx, 'MAVY NEWS — ఆంధ్రప్రదేశ్, తెలంగాణ తాజా వార్తలు', 'MAVY NEWS — Andhra Pradesh & Telangana latest news');
     this.send(res, layout(ctx, {
-      title, description: T(ctx, 'అనంతపురం, శ్రీ సత్యసాయి జిల్లాల తాజా వార్తలు, బ్రేకింగ్ న్యూస్ — MAVY NEWS', 'Latest local and breaking news from Anantapur and Sri Sathya Sai districts — MAVY NEWS'),
+      title, description: T(ctx, 'ఆంధ్రప్రదేశ్, తెలంగాణ అన్ని జిల్లాల తాజా స్థానిక వార్తలు, బ్రేకింగ్ న్యూస్ — MAVY NEWS', 'Latest local and breaking news from every district of Andhra Pradesh and Telangana — MAVY NEWS'),
       canonical: absolute('/'), body, band: bandHtml, side: sideHtml,
       jsonld: { '@context': 'https://schema.org', '@type': 'NewsMediaOrganization', name: 'MAVY NEWS', url: absolute('/'), logo: absolute('/site/icon-512.png'), parentOrganization: { '@type': 'Organization', name: 'MAVY TECH SOLUTIONS PVT LTD' } },
     }));
@@ -408,7 +408,7 @@ ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి
   async about(@Req() req: Request, @Res() res: Response) {
     const ctx = await this.ctx(req, res);
     const body = `<div class="doc"><h1>${T(ctx, 'MAVY NEWS గురించి', 'About MAVY NEWS')}</h1>
-<p>${T(ctx, 'MAVY NEWS అనంతపురం, శ్రీ సత్యసాయి జిల్లాల కోసం స్థానిక వార్తా వేదిక. మీ మండలం, మీ పట్టణం, మీ ఊరి వార్తలను తెలుగులో, ఇంగ్లీష్‌లో అందిస్తాం.', 'MAVY NEWS is a local news platform for Anantapur and Sri Sathya Sai districts. We report the news of your mandal, town and village, in Telugu and English.')}</p>
+<p>${T(ctx, 'MAVY NEWS ఆంధ్రప్రదేశ్, తెలంగాణ అంతటా స్థానిక వార్తా వేదిక. మీ జిల్లా, మీ మండలం, మీ ఊరి వార్తలను తెలుగులో, ఇంగ్లీష్‌లో అందిస్తాం.', 'MAVY NEWS is a local news platform for all of Andhra Pradesh and Telangana. We report the news of your district, mandal and village, in Telugu and English.')}</p>
 <h2>${T(ctx, 'మేము వార్తలు ఎలా ప్రచురిస్తాం', 'How we publish')}</h2>
 <p>${T(ctx, 'ప్రతి వార్తను మా ఎడిటర్లు పరిశీలించిన తర్వాతే ప్రచురిస్తాం. సిటిజన్ జర్నలిస్టులు యాప్ ద్వారా వార్తలు పంపుతారు; ఆధార్‌తో ధృవీకరించిన తర్వాతే వారికి అనుమతి ఇస్తాం. ఇతర సంస్థల నుంచి తీసుకున్న సమాచారానికి మూలం పేరు స్పష్టంగా రాస్తాం.', 'Every story is checked by our editors before it is published. Citizen journalists send stories through the app and are verified before they can post. When information comes from another outlet, we name the source.')}</p>
 <h2>${T(ctx, 'తప్పు కనిపిస్తే', 'If something is wrong')}</h2>
