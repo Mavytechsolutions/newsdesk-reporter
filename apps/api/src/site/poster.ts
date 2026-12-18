@@ -65,74 +65,63 @@ async function load(url: string | null | undefined): Promise<Buffer | null> {
 const rect = (w: number, h: number, color: string, r = 0) =>
   Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" rx="${r}" fill="${color}"/></svg>`);
 
+/**
+ * Tall poster like Way2News link previews: photo on top, a brand strip ("download MAVY NEWS"), the reporter line,
+ * then the headline and story in large text. Fixed 600 × 830 so WhatsApp shows it as a big, readable card.
+ */
 export async function renderPoster(a: PosterStory): Promise<Buffer> {
   const te = a.language === 'te';
-  const inner = W - PAD * 2;
+  const PW = 600, PH = 830, P = 18;
+  const inner = PW - P * 2;
   const layers: OverlayOptions[] = [];
   let y = 0;
 
-  // header: MAVY NEWS
-  const headH = 96;
-  layers.push({ input: rect(W, headH, NAVY), top: 0, left: 0 });
-  const logo = await text('MAVY <span foreground="#22C55E">NEWS</span>', { size: 40, bold: true, color: '#FFFFFF', width: 400, markup: true });
-  layers.push({ input: logo.img, top: Math.round((headH - logo.h) / 2), left: PAD });
-  const tag = await text(te ? 'మీ ఊరి వార్తలు · హైపర్ లోకల్' : 'Your local news · hyperlocal', { size: 22, color: '#E5E7EB', width: 420 });
-  layers.push({ input: tag.img, top: Math.round((headH - tag.h) / 2), left: W - PAD - tag.w });
-  y = headH;
-
-  // photo (16:9)
+  // photo
   const photoBuf = await load(a.heroImageUrl ?? (a.youtubeId ? `https://i.ytimg.com/vi/${a.youtubeId}/hqdefault.jpg` : null));
   if (photoBuf) {
-    const ph = Math.round(W * 9 / 16);
-    const p = await sharp(photoBuf).rotate().resize(W, ph, { fit: 'cover', position: 'attention' }).jpeg().toBuffer().catch(() => null);
-    if (p) { layers.push({ input: p, top: y, left: 0 }); y += ph; }
+    const ph = 300;
+    const p = await sharp(photoBuf).rotate().resize(PW, ph, { fit: 'cover', position: 'attention' }).jpeg().toBuffer().catch(() => null);
+    if (p) { layers.push({ input: p, top: 0, left: 0 }); y = ph; }
   }
 
-  // headline + story
-  y += 28;
-  const head = await fitted(a.headline, 200, { size: 40, bold: true, color: '#0B1F3A', width: inner, spacing: 4 });
-  layers.push({ input: head.img, top: y, left: PAD });
-  y += head.h + 18;
-  const story = (a.summary || a.body || '').replace(/\s+/g, ' ').trim();
-  if (story) {
-    const s = await fitted(story, photoBuf ? 330 : 560, { size: 28, color: '#1F2937', width: inner, spacing: 8 });
-    layers.push({ input: s.img, top: y, left: PAD });
-    y += s.h;
-  }
-  y += 30;
+  // brand strip: "Telugu local news · download" + MAVY NEWS
+  const stripH = 58;
+  layers.push({ input: rect(PW, stripH, NAVY), top: y, left: 0 });
+  const tag = await text(te ? 'మీ ఊరి వార్తలు. యాప్ డౌన్‌లోడ్ చేయండి' : 'Your local news. Download the app', { size: 22, color: '#FFFFFF', width: 360 });
+  layers.push({ input: tag.img, top: y + Math.round((stripH - tag.h) / 2), left: P });
+  const logo = await text('MAVY <span foreground="#22C55E">NEWS</span>', { size: 32, bold: true, color: '#FFFFFF', width: 240, markup: true });
+  layers.push({ input: logo.img, top: y + Math.round((stripH - logo.h) / 2), left: PW - P - logo.w });
+  y += stripH;
 
-  // byline: reporter (with small round photo) + place
+  // reporter line (with small round photo) — the person who sent the news
   const face = await load(a.reporterPhoto);
-  const faceSize = 64;
-  const by = await text(`${te ? 'వార్త అందించినవారు' : 'Reported by'}: ${a.reporter || 'MAVY NEWS'}`, { size: 26, bold: true, color: NAVY, width: inner - (face ? faceSize + 16 : 0) });
-  const place = a.placeLine ? await text(`📍 ${a.placeLine}`.replace('📍 ', '• '), { size: 22, color: '#4B5563', width: inner - (face ? faceSize + 16 : 0) }) : null;
-  const byH = Math.max(face ? faceSize : 0, by.h + (place ? place.h + 4 : 0)) + 32;
-  layers.push({ input: rect(W, byH, '#EEF3FA'), top: y, left: 0 });
-  let tx = PAD;
+  const fs = 34;
+  const who = `${te ? 'వార్త అందించినవారు' : 'Reported by'}: ${a.reporter || 'MAVY NEWS'}${a.placeLine ? ` · ${a.placeLine}` : ''}`;
+  const by = await text(who, { size: 21, bold: true, color: NAVY, width: inner - (face ? fs + 10 : 0) });
+  const byH = Math.max(face ? fs : 0, by.h) + 16;
+  layers.push({ input: rect(PW, byH, '#EEF3FA'), top: y, left: 0 });
+  let tx = P;
   if (face) {
-    const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${faceSize}" height="${faceSize}"><circle cx="${faceSize / 2}" cy="${faceSize / 2}" r="${faceSize / 2}"/></svg>`);
-    const f = await sharp(face).resize(faceSize, faceSize, { fit: 'cover' }).composite([{ input: circle, blend: 'dest-in' }]).png().toBuffer().catch(() => null);
-    if (f) { layers.push({ input: f, top: y + Math.round((byH - faceSize) / 2), left: PAD }); tx = PAD + faceSize + 16; }
+    const circle = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${fs}" height="${fs}"><circle cx="${fs / 2}" cy="${fs / 2}" r="${fs / 2}"/></svg>`);
+    const f = await sharp(face).resize(fs, fs, { fit: 'cover' }).composite([{ input: circle, blend: 'dest-in' }]).png().toBuffer().catch(() => null);
+    if (f) { layers.push({ input: f, top: y + Math.round((byH - fs) / 2), left: P }); tx = P + fs + 10; }
   }
-  const textH = by.h + (place ? place.h + 4 : 0);
-  let ty = y + Math.round((byH - textH) / 2);
-  layers.push({ input: by.img, top: ty, left: tx });
-  if (place) layers.push({ input: place.img, top: ty + by.h + 4, left: tx });
-  y += byH;
+  layers.push({ input: by.img, top: y + Math.round((byH - by.h) / 2), left: tx });
+  y += byH + 14;
 
-  // footer
-  const footH = 84;
-  layers.push({ input: rect(W, footH, NAVY), top: y, left: 0 });
-  const ft = await text(te ? 'పూర్తి వార్త MAVY NEWS యాప్‌లో' : 'Full story on the MAVY NEWS app', { size: 24, color: '#FFFFFF', width: 560 });
-  layers.push({ input: ft.img, top: y + Math.round((footH - ft.h) / 2), left: PAD });
-  const badge = await text('MAVY NEWS', { size: 24, bold: true, color: NAVY, width: 260 });
-  const bw = badge.w + 32, bh = badge.h + 16;
-  layers.push({ input: rect(bw, bh, '#22C55E', 10), top: y + Math.round((footH - bh) / 2), left: W - PAD - bw });
-  layers.push({ input: badge.img, top: y + Math.round((footH - badge.h) / 2), left: W - PAD - bw + 16 });
-  y += footH;
+  // headline + story, as large as the space allows
+  const head = await fitted(a.headline, 170, { size: 37, bold: true, color: '#111827', width: inner, spacing: 4 });
+  layers.push({ input: head.img, top: y, left: P });
+  y += head.h + 10;
+  const story = (a.summary || a.body || '').replace(/\s+/g, ' ').trim();
+  const room = PH - y - 16;
+  if (story && room > 40) {
+    const st = await fitted(story, room, { size: 29, color: '#374151', width: inner, spacing: 9 });
+    layers.push({ input: st.img, top: y, left: P });
+  }
 
-  return sharp({ create: { width: W, height: y, channels: 3, background: '#FFFFFF' } })
-    .composite(layers).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
+  return sharp({ create: { width: PW, height: PH, channels: 3, background: '#FFFFFF' } })
+    .composite(layers).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
 }
 
 /** Quick self-check (used by /api/v1/health/poster): draws a Telugu line and reports its size. */

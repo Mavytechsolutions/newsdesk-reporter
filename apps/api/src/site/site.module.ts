@@ -143,7 +143,14 @@ const langLink = (ctx: Ctx, l: Lang) => {
   return `${u.pathname}${u.search}`;
 };
 
-function layout(ctx: Ctx, o: { title: string; description: string; body: string; canonical: string; og?: string; image?: string | null; jsonld?: unknown; band?: string; side?: string }) {
+/** 1234 → "1.2k", 1200000 → "1.2M" (like the counts under shared links). */
+function compactNum(n: number) {
+  if (n >= 1e6) return `${(n / 1e6).toFixed(1).replace(/\.0$/, '')}M`;
+  if (n >= 1e3) return `${(n / 1e3).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(n);
+}
+
+function layout(ctx: Ctx, o: { title: string; description: string; body: string; canonical: string; og?: string; image?: string | null; jsonld?: unknown; band?: string; side?: string; ogTitle?: string; ogDescription?: string }) {
   const cats = ctx.cats.filter((c) => !['for-you', 'local'].includes(c.slug));
   const today = fmtDate(new Date(), ctx.lang);
   const ld = o.jsonld ? `<script type="application/ld+json">${JSON.stringify(o.jsonld).replace(/</g, '\\u003c')}</script>` : '';
@@ -161,7 +168,7 @@ function layout(ctx: Ctx, o: { title: string; description: string; body: string;
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/site/site.css?v=5">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
-<meta property="og:title" content="${esc(o.title)}"><meta property="og:description" content="${esc(o.description)}"><meta property="og:url" content="${esc(o.canonical)}">
+<meta property="og:title" content="${esc(o.ogTitle ?? o.title)}">${o.ogDescription === '' ? '' : `<meta property="og:description" content="${esc(o.ogDescription ?? o.description)}">`}<meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
 ${o.image ? `<meta property="og:image" content="${esc(o.image)}"><meta property="og:image:secure_url" content="${esc(o.image)}"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="900"><meta name="twitter:card" content="summary_large_image">` : `<meta property="og:image" content="${esc(absolute('/site/icon-512.png'))}">`}
 ${ld}
@@ -411,8 +418,11 @@ ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి
     const published = a.publishedAt instanceof Date ? a.publishedAt.toISOString() : a.publishedAt;
     this.send(res, layout(ctx, {
       title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article',
-      // the preview picture is the news poster (photo + headline + story), like Way2News links on WhatsApp
-      image: absolute(`/n/${a.slug}/poster.jpg?lang=${a.language}&v=${new Date(a.updatedAt as any).getTime()}`), body,
+      // the preview picture is the news poster (photo + headline + story), like Way2News links on WhatsApp;
+      // the poster already has the headline and story, so the card's text stays short (Google still gets the full title)
+      ogTitle: `${compactNum((a as any).viewCount ?? 0)} Views, ${compactNum((a as any).shareCount ?? 0)} Shares On MAVY NEWS`,
+      ogDescription: '',
+      image: absolute(`/n/${a.slug}/poster.jpg?lang=${a.language}&v=${new Date(a.updatedAt as any).getTime()}-2`), body,
       side: await this.sideHtml(ctx),
       jsonld: {
         '@context': 'https://schema.org', '@type': 'NewsArticle', headline: String(a.headline).slice(0, 110), description: a.summary,

@@ -348,6 +348,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       dislikeCount: a.dislikeCount,
       commentCount: a.commentCount,
       shareCount: a.shareCount,
+      viewCount: a.viewCount,
       heroImageUrl: a.heroImageUrl,
       heroImageCredit: a.heroImageCredit,
       /** YouTube video id when the story has a video */

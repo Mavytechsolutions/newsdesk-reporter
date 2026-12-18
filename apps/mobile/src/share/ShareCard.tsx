@@ -20,7 +20,8 @@ const useShareQueue = create<{ req: Req | null }>(() => ({ req: null }));
 /** Text-only share (no picture could be made): headline, summary and link. */
 const shareText = (a: ArticleCard) => `${a.headline}\n\n${a.summary}\n\n👉 ${a.shareUrl}\n— MAVY NEWS`;
 /** With the picture card the story is already in the picture, so the message is only the link. */
-const cardText = (a: ArticleCard) => `👉 ${a.shareUrl}\n— MAVY NEWS`;
+/** Like Way2News: headline, link, "Shared via". WhatsApp shows the poster card above it. */
+const cardText = (a: ArticleCard) => `${a.headline}\n${a.shareUrl}\n\nShared via MAVY NEWS`;
 
 async function textOnly(a: ArticleCard, via: Via) {
   const text = shareText(a);
