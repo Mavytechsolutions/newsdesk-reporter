@@ -150,7 +150,7 @@ function compactNum(n: number) {
   return String(n);
 }
 
-function layout(ctx: Ctx, o: { title: string; description: string; body: string; canonical: string; og?: string; image?: string | null; jsonld?: unknown; band?: string; side?: string; ogTitle?: string; ogDescription?: string }) {
+function layout(ctx: Ctx, o: { title: string; description: string; body: string; canonical: string; og?: string; image?: string | null; jsonld?: unknown; band?: string; side?: string; ogTitle?: string; ogDescription?: string; linkPreview?: boolean }) {
   const cats = ctx.cats.filter((c) => !['for-you', 'local'].includes(c.slug));
   const today = fmtDate(new Date(), ctx.lang);
   const ld = o.jsonld ? `<script type="application/ld+json">${JSON.stringify(o.jsonld).replace(/</g, '\\u003c')}</script>` : '';
@@ -160,7 +160,7 @@ function layout(ctx: Ctx, o: { title: string; description: string; body: string;
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(o.title)}</title>
-<meta name="description" content="${esc(o.description)}">
+${o.linkPreview ? '' : `<meta name="description" content="${esc(o.description)}">`}
 <link rel="canonical" href="${esc(o.canonical)}">
 <link rel="alternate" hreflang="te" href="${esc(absolute(langLink(ctx, 'te')))}"><link rel="alternate" hreflang="en" href="${esc(absolute(langLink(ctx, 'en')))}">
 <meta name="theme-color" content="#0B1F3A">
@@ -416,12 +416,16 @@ ${img ? `<figure><img src="${esc(img)}" alt="" width="1280" height="720" fetchpr
 </article>
 ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి మరిన్ని వార్తలు', 'More like this')}</h2></div>${list(ctx, card.related)}` : ''}`;
     const published = a.publishedAt instanceof Date ? a.publishedAt.toISOString() : a.publishedAt;
+    res.setHeader('Vary', 'User-Agent'); // WhatsApp gets a slightly different page head (see linkPreview)
     this.send(res, layout(ctx, {
       title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article',
       // the preview picture is the news poster (photo + headline + story), like Way2News links on WhatsApp;
       // the poster already has the headline and story, so the card's text stays short (Google still gets the full title)
       ogTitle: `${compactNum((a as any).viewCount ?? 0)} Views, ${compactNum((a as any).shareCount ?? 0)} Shares On MAVY NEWS`,
       ogDescription: '',
+      // WhatsApp's link reader gets no description at all (like Way2News), so under the poster it shows only
+      // "N Views, M Shares On MAVY NEWS"; Google and browsers still get the full description
+      linkPreview: /WhatsApp/i.test(req.get('user-agent') ?? ''),
       image: absolute(`/n/${a.slug}/poster.jpg?lang=${a.language}&v=${new Date(a.updatedAt as any).getTime()}-2`), body,
       side: await this.sideHtml(ctx),
       jsonld: {
