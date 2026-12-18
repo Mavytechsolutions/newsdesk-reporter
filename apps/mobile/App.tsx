@@ -10,6 +10,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFonts, NotoSansTelugu_400Regular, NotoSansTelugu_700Bold } from '@expo-google-fonts/noto-sans-telugu';
 import { initAuth, useAuth } from './src/api/client';
 import { usePushNotifications } from './src/push';
+import { useUpdateCheck } from './src/updateCheck';
 import { useSettings } from './src/store/settings';
 import { useFont, useTheme } from './src/theme';
 import { useT } from './src/i18n';
@@ -87,6 +88,8 @@ function Root() {
   useEffect(() => {
     initAuth();
   }, []);
+  // "new version on the Play Store" message
+  useUpdateCheck(hydrated && authReady && onboarded);
   // phone notifications (asked after the first-time setup); a tap opens the screen it is about
   usePushNotifications(hydrated && authReady && onboarded, (screen, params) => {
     if (!navRef.isReady()) return;

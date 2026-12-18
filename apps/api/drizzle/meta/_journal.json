@@ -120,6 +120,13 @@
       "when": 1797535308113,
       "tag": "0016_ads",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797558748102,
+      "tag": "0017_app_settings",
+      "breakpoints": true
     }
   ]
 }

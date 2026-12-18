@@ -790,7 +790,13 @@
     if (!confirm('Remove the SMS key? Logins go back to the testing code 1234 (not safe).')) return;
     call('DELETE', '/admin/sms/key').then(function (x) { msg('smsMsg', 'Removed.', true); showSms(x); }).catch(function (err) { msg('smsMsg', err.message); });
   });
-  function loadPush() { loadSms(); call('GET', '/admin/push').then(showPush).catch(function (err) { $('pushState').textContent = err.message; }); }
+  function loadVer() { call('GET', '/app/version').then(function (v) { $('verLatest').value = v.latest || ''; }).catch(function () {}); }
+  $('verSave').addEventListener('click', function () {
+    var n = parseInt($('verLatest').value, 10); if (!(n > 0)) return msg('verMsg', 'Type the version number, e.g. 58903');
+    call('PUT', '/admin/app-version', { latest: n }).then(function (v) { msg('verMsg', '✔ Saved. Readers on versions older than ' + v.latest + ' will be asked to update.', true); })
+      .catch(function (e) { msg('verMsg', e.message); });
+  });
+  function loadPush() { loadSms(); loadVer(); call('GET', '/admin/push').then(showPush).catch(function (err) { $('pushState').textContent = err.message; }); }
   $('pushFile').addEventListener('change', function () {
     var f = this.files && this.files[0]; if (!f) return;
     msg('pushMsg', 'Checking with Google…', true);

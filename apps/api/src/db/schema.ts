@@ -525,3 +525,10 @@ export const ads = pgTable('ads', {
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 }, (t) => ({ activeIdx: index('ads_active_idx').on(t.active, t.startsAt) }));
+
+/** Small app-wide settings (e.g. latest app version on the Play Store). */
+export const appSettings = pgTable('app_settings', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+  updatedAt: ts('updated_at').notNull().defaultNow(),
+});
