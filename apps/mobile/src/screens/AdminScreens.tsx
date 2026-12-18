@@ -224,8 +224,8 @@ export function AdminHomeScreen({ navigation }: any) {
     return <EmptyState icon="lock-closed-outline" title={L('అడ్మిన్ లాగిన్ అవసరం', 'Admin login needed')} action={{ title: L('అడ్మిన్ లాగిన్', 'Admin login'), onPress: () => navigation.replace('AdminLogin') }} />;
   const roleName = role === 'SUPER_ADMIN' ? L('సూపర్ అడ్మిన్', 'Super Admin') : role === 'MANAGING_EDITOR' ? L('మేనేజింగ్ ఎడిటర్', 'Managing Editor') : L('సబ్-అడ్మిన్', 'Sub-admin');
   const c = counts.data;
-  const item = (icon: any, title: string, sub: string, screen: string, badge?: number) => (
-    <Pressable onPress={() => navigation.navigate(screen)} accessibilityRole="button" style={({ pressed }) => [styles.card, styles.row, { backgroundColor: th.card, borderColor: th.border, opacity: pressed ? 0.85 : 1 }]}>
+  const item = (icon: any, title: string, sub: string, screen: string, badge?: number, params?: object) => (
+    <Pressable onPress={() => navigation.navigate(screen, params)} accessibilityRole="button" style={({ pressed }) => [styles.card, styles.row, { backgroundColor: th.card, borderColor: th.border, opacity: pressed ? 0.85 : 1 }]}>
       <View style={[styles.iconCircle, { backgroundColor: th.navy }]}><Ionicons name={icon} size={22} color="#fff" /></View>
       <View style={{ flex: 1, marginLeft: 12 }}>
         <T bold size={16}>{title}</T>
@@ -248,6 +248,7 @@ export function AdminHomeScreen({ navigation }: any) {
         <Count n={c?.journalists} label={L('జర్నలిస్టులు', 'Journalists')} />
       </View>
       {counts.isError ? <T color={th.red} style={{ marginBottom: 8 }}>{errText(counts.error)}</T> : null}
+      {item('create-outline', L('✍ వార్త రాయండి', '✍ Write news'), L('హెడ్‌లైన్, వార్త, ఫోటో — వెంటనే ప్రచురణ', 'Headline, matter, photo — published at once'), 'WriteStory', undefined, { admin: true })}
       {item('newspaper-outline', L('వార్తల సమీక్ష', 'Review stories'), L('ఆమోదించి ప్రచురించండి, మార్పులు కోరండి', 'Approve & publish, send back, reject'), 'AdminReview', c?.waiting)}
       {item('id-card-outline', L('జర్నలిస్ట్ దరఖాస్తులు', 'Journalist requests'), L('ఆధార్ చూసి ఆమోదించండి', 'Check Aadhaar and approve'), 'AdminRequests', c?.requests)}
       {item('ribbon-outline', L('జర్నలిస్టులు & పాయింట్లు', 'Journalists & points'), L('స్థాయిలు, పాయింట్లు, నిలిపివేత', 'Levels, points, suspend'), 'AdminJournalists')}

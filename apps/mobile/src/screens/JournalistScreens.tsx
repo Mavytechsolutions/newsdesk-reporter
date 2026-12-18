@@ -410,6 +410,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const name = useName();
   const qc = useQueryClient();
   const editing: MyPost | undefined = route?.params?.post;
+  /** admin / sub-admin writing from the admin panel: same form, but it is published at once (no approval) */
+  const asAdmin: boolean = !!route?.params?.admin;
   const appLang = useSettings((s) => s.language);
   const cats = useCategories();
   const [lang, setLang] = useState<'te' | 'en'>(editing?.language ?? appLang);
@@ -454,7 +456,23 @@ export function WriteStoryScreen({ navigation, route }: any) {
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
-      if (photo) heroImageUrl = (await apiUpload<{ url: string }>('/journalist/media', {}, photo)).url;
+      if (photo) heroImageUrl = (await apiUpload<{ url: string }>(asAdmin ? '/newsroom/media' : '/journalist/media', {}, photo)).url;
+      if (asAdmin) {
+        const words = body.trim().split(/\s+/);
+        const summary = (words.length > 100 ? words.slice(0, 100).join(' ') + '…' : body.trim()).slice(0, 1200);
+        const a = await api<{ id: string }>('/newsroom/articles', { method: 'POST', body: {
+          translations: [{ language: lang, headline: headline.trim(), summary, body: body.trim() }],
+          categoryId, scope, locationIds: locationId ? [locationId] : [],
+          ...(heroImageUrl ? { heroImageUrl, heroImageCredit: 'MAVY NEWS' } : {}),
+          videoUrl: video.trim() || null,
+        } });
+        for (const action of ['submit', 'start_review', 'approve', 'publish'])
+          await api(`/newsroom/articles/${a.id}/transition`, { method: 'POST', body: { action } });
+        await qc.invalidateQueries({ queryKey: ['feed'] });
+        await qc.invalidateQueries({ queryKey: ['admin'] });
+        done(L('✔ వార్త ప్రచురించబడింది — ఇప్పుడు యాప్‌లో, వెబ్‌సైట్‌లో కనిపిస్తుంది.', '✔ News published — it is live in the app and on the website now.'), w.ok, () => navigation.goBack());
+        return;
+      }
       const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null };
       if (editing) await api(`/journalist/posts/${editing.id}`, { method: 'PATCH', body: payload });
       else await api('/journalist/posts', { method: 'POST', body: payload });
@@ -472,7 +490,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
       {editing?.editorNote ? (
         <View style={[styles.note, { backgroundColor: th.chip, marginTop: 0 }]}><T size={14}><T bold size={14}>{w.editorSays}: </T>{editing.editorNote}</T></View>
       ) : null}
-      <T size={13} color={th.muted} style={{ lineHeight: 20 }}>⚠️ {w.rules}</T>
+      {asAdmin ? null : <T size={13} color={th.muted} style={{ lineHeight: 20 }}>⚠️ {w.rules}</T>}
 
       <T bold style={styles.label}>{w.lang}</T>
       <View style={styles.row}>
@@ -538,7 +556,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
       {video && !isYoutube(video) ? <T size={12.5} color={th.red} style={{ marginTop: 4 }}>{w.badVideo}</T> : null}
 
       {error ? <T color={th.red} bold style={{ marginTop: 12 }}>{error}</T> : null}
-      <Button title={busy ? w.wait : w.sendStory} icon="send" loading={busy} disabled={busy} onPress={submit} style={{ marginTop: 18 }} />
+      <Button title={busy ? w.wait : asAdmin ? L('ప్రచురించండి', 'Publish') : w.sendStory} icon="send" loading={busy} disabled={busy} onPress={submit} style={{ marginTop: 18 }} />
     </ScrollView>
   );
 }
