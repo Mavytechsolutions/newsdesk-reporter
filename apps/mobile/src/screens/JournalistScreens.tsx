@@ -439,6 +439,38 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [error, setError] = useState('');
   useEffect(() => { if (startCat) setCategoryId(startCat); }, [startCat]);
 
+  // admin editing an existing story (from Review stories): load it into the same form
+  const editId: string | undefined = route?.params?.editId;
+  const [loaded, setLoaded] = useState<any>(null);
+  useEffect(() => { if (editId) navigation.setOptions({ title: L('వార్త మార్చండి', 'Edit story') }); }, [editId]);
+  useEffect(() => {
+    if (!editId) return;
+    (async () => {
+      try {
+        const a: any = await api(`/newsroom/articles/${editId}`);
+        const t = a.translations.find((x: any) => x.language === appLang) ?? a.translations[0];
+        setLoaded(a);
+        setLang(t.language); setHeadline(t.headline); setBody(t.body || t.summary);
+        setKeepPhoto(a.heroImageUrl ?? null);
+        setVideo(a.youtubeId ? `https://youtu.be/${a.youtubeId}` : '');
+        const area: Scope = a.scope ?? 'LOCAL';
+        setScope(area);
+        if (!AREA_SLUGS.includes(a.category?.slug)) setCategoryId(a.categoryId);
+        const loc = a.locations?.[0]?.location;
+        if (loc && area === 'STATE') setStateId(loc.id);
+        else if (loc && loc.type === 'DISTRICT') setPlace({ district: loc });
+        else if (loc && loc.type === 'STATE') setPlace({ state: loc });
+        else if (loc) {
+          // a mandal: find its district from the place's path (/state/district/mandal/)
+          const [stateId2, districtId] = String(loc.path).split('/').filter(Boolean);
+          const ds: Place[] = await api(`/locations?parentId=${stateId2}`);
+          const d = ds.find((x) => x.id === districtId);
+          setPlace(d ? { district: d, mandal: loc } : { mandal: loc });
+        }
+      } catch (e) { setError((e as Error).message); }
+    })();
+  }, [editId]);
+
   const submit = async () => {
     setError('');
     if (headline.trim().length < 10) return setError(w.needHeadline);
@@ -460,6 +492,23 @@ export function WriteStoryScreen({ navigation, route }: any) {
       if (asAdmin) {
         const words = body.trim().split(/\s+/);
         const summary = (words.length > 100 ? words.slice(0, 100).join(' ') + '…' : body.trim()).slice(0, 1200);
+        if (editId) {
+          if (!loaded) return;
+          // keep the story's other language as it is; replace only the one edited here
+          const others = loaded.translations.filter((x: any) => x.language !== lang)
+            .map((x: any) => ({ language: x.language, headline: x.headline, summary: x.summary, body: x.body }));
+          await api(`/newsroom/articles/${editId}`, { method: 'PATCH', body: {
+            translations: [{ language: lang, headline: headline.trim(), summary, body: body.trim() }, ...others],
+            categoryId, scope, locationIds: locationId ? [locationId] : [],
+            ...(heroImageUrl ? { heroImageUrl, heroImageCredit: loaded.heroImageCredit || 'MAVY NEWS' } : { heroImageUrl: null }),
+            videoUrl: video.trim() || null,
+            ...(loaded.status === 'PUBLISHED' ? { correctionNote: 'Edited from the admin app' } : {}),
+          } });
+          await qc.invalidateQueries({ queryKey: ['feed'] });
+          await qc.invalidateQueries({ queryKey: ['admin'] });
+          done(L('✔ మార్పులు సేవ్ అయ్యాయి.', '✔ Changes saved.'), w.ok, () => navigation.goBack());
+          return;
+        }
         const a = await api<{ id: string }>('/newsroom/articles', { method: 'POST', body: {
           translations: [{ language: lang, headline: headline.trim(), summary, body: body.trim() }],
           categoryId, scope, locationIds: locationId ? [locationId] : [],
@@ -558,7 +607,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
       {video && !isYoutube(video) ? <T size={12.5} color={th.red} style={{ marginTop: 4 }}>{w.badVideo}</T> : null}
 
       {error ? <T color={th.red} bold style={{ marginTop: 12 }}>{error}</T> : null}
-      <Button title={busy ? w.wait : asAdmin ? L('ప్రచురించండి', 'Publish') : w.sendStory} icon="send" loading={busy} disabled={busy} onPress={submit} style={{ marginTop: 18 }} />
+      <Button title={busy ? w.wait : asAdmin ? (editId ? L('మార్పులు సేవ్ చేయండి', 'Save changes') : L('ప్రచురించండి', 'Publish')) : w.sendStory} icon="send" loading={busy} disabled={busy} onPress={submit} style={{ marginTop: 18 }} />
     </ScrollView>
   );
 }

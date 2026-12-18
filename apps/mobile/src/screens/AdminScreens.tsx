@@ -45,6 +45,9 @@ function tell(text: string) {
 const errText = (e: unknown) => (e instanceof Error ? e.message : 'Something went wrong');
 
 /** A small box that asks for a reason / note (Android has no text prompt built in). */
+/** office accounts: their stories are credited to "MAVY NEWS" */
+const DESK_ROLES = ['SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR', 'SUB_EDITOR', 'MARKETING_MANAGER'];
+
 export function NoteBox({ visible, title, onCancel, onSend }: { visible: boolean; title: string; onCancel: () => void; onSend: (note: string) => void }) {
   const th = useTheme();
   const L = useL();
@@ -281,14 +284,14 @@ const STATUS_LABEL: Record<string, [string, string, string]> = {
   REJECTED: ['తిరస్కరణ', 'Rejected', '#D7262E'], ARCHIVED: ['తీసివేశారు', 'Taken down', '#D7262E'], DRAFT: ['డ్రాఫ్ట్', 'Draft', '#6B7280'],
 };
 interface AdminArticle {
-  id: string; slug: string; status: string; isBreaking: boolean; heroImageUrl: string | null; updatedAt: string;
+  id: string; slug: string; status: string; isBreaking: boolean; heroImageUrl: string | null; updatedAt: string; sourceType?: string;
   translations: { language: string; headline: string; summary: string; body: string }[];
   category: { nameTe: string; nameEn: string } | null;
   locations: { location: { nameTe: string; nameEn: string } }[];
-  author: { name: string | null; contributorLevel: JournalistLevel | null; phone: string | null } | null;
+  author: { name: string | null; contributorLevel: JournalistLevel | null; phone: string | null; role?: string } | null;
 }
 
-export function AdminReviewScreen() {
+export function AdminReviewScreen({ navigation }: any) {
   const th = useTheme();
   const L = useL();
   const lang = useSettings((s) => s.language);
@@ -383,13 +386,17 @@ export function AdminReviewScreen() {
                 {a.heroImageUrl ? <Image source={{ uri: a.heroImageUrl }} style={styles.hero} resizeMode="cover" /> : null}
                 <T size={15} style={{ marginTop: 8, lineHeight: 25 }}>{t?.body || t?.summary}</T>
                 <View style={[styles.row, { marginTop: 10, flexWrap: 'wrap' }]}>
-                  <T bold size={13} style={{ marginRight: 6 }}>✍ {a.author?.name ?? '—'}</T>
+                  <T bold size={13} style={{ marginRight: 6 }}>✍ {DESK_ROLES.includes(a.author?.role ?? '') || a.sourceType === 'AI_ASSISTED' ? 'MAVY NEWS' : a.author?.name ?? '—'}</T>
                   {a.author?.contributorLevel ? <LevelBadge level={a.author.contributorLevel} small /> : null}
                   <View style={{ width: 8 }} />
                   {call(a.author?.phone)}
                 </View>
                 {busy ? <ActivityIndicator color={th.green} style={{ marginTop: 12 }} /> : (
                   <View style={{ marginTop: 12 }}>
+                    {!['REJECTED', 'ARCHIVED'].includes(a.status) ? (
+                      <Button kind="outline" title={L('✏ మార్చండి (హెడ్‌లైన్, వార్త, ఫోటో)', '✏ Edit (headline, matter, photo)')} icon="create-outline" style={{ marginBottom: 8 }}
+                        onPress={() => navigation.navigate('WriteStory', { admin: true, editId: a.id })} />
+                    ) : null}
                     {['SUBMITTED', 'IN_REVIEW', 'APPROVED'].includes(a.status) ? (
                       <>
                         <Button title={L('ఆమోదించి ప్రచురించు', 'Approve & publish')} icon="checkmark-circle-outline" onPress={() => publish(a)} />
