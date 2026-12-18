@@ -3,12 +3,14 @@
  * makes for sharing. It is the story link's preview picture (og:image), so a link shared on WhatsApp shows this
  * poster as a big tappable card that opens the story in the MAVY NEWS app — the way Way2News links look.
  */
-import sharp, { type OverlayOptions } from 'sharp';
 import path from 'node:path';
 import { existsSync, readFileSync } from 'node:fs';
+import sharp, { type OverlayOptions } from 'sharp';
 import { config } from '../config';
 
 const FONT_DIR = [path.resolve(__dirname, '..', '..', 'assets', 'fonts'), path.resolve(process.cwd(), 'assets', 'fonts')].find((d) => existsSync(d))!;
+// the server's small Linux has no font settings: point the text drawer at our own fonts (read when it first draws text)
+if (!process.env.FONTCONFIG_FILE) process.env.FONTCONFIG_FILE = path.join(FONT_DIR, 'fonts.conf');
 const BOLD = path.join(FONT_DIR, 'NotoSansTelugu_700Bold.ttf');
 const REG = path.join(FONT_DIR, 'NotoSansTelugu_400Regular.ttf');
 const W = 900; // picture width (WhatsApp shows big previews for pictures up to ~300 KB)
@@ -131,4 +133,11 @@ export async function renderPoster(a: PosterStory): Promise<Buffer> {
 
   return sharp({ create: { width: W, height: y, channels: 3, background: '#FFFFFF' } })
     .composite(layers).jpeg({ quality: 78, mozjpeg: true }).toBuffer();
+}
+
+/** Quick self-check (used by /api/v1/health/poster): draws a Telugu line and reports its size. */
+export async function posterSelfCheck() {
+  const t0 = Date.now();
+  const r = await text('తిరుమల టీటీడీకి విరాళం', { size: 40, bold: true, color: '#000000', width: 800 });
+  return { fontDir: FONT_DIR, teluguWidth: r.w, teluguHeight: r.h, ms: Date.now() - t0 };
 }

@@ -24,6 +24,7 @@ import { CommunityModule } from './articles/community.module';
 import { SiteModule } from './site/site.module';
 import { MediaModule } from './media/media.module';
 import { Public } from './common/auth.decorators';
+import { posterSelfCheck } from './site/poster';
 
 @Controller('health')
 @Public()
@@ -36,6 +37,10 @@ class HealthController {
     } catch {
       throw new ServiceUnavailableException({ status: 'error', database: 'down' });
     }
+  }
+  /** Can the server draw news posters (Telugu text)? */
+  @Get('poster') async poster() {
+    try { return { status: 'ok', ...(await posterSelfCheck()) }; } catch (e) { return { status: 'error', error: String(e) }; }
   }
 }
 
