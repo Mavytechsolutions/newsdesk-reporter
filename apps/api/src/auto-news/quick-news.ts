@@ -29,6 +29,7 @@ import { UNSCOPED_ROLES } from '../articles/workflow';
 import { DESK_EMAIL } from '../db/seed';
 import { ClaudeService, MODEL, WrittenPost, costPaise } from './claude.service';
 import { isWithinAny } from '../locations/locations.module';
+import { scopeFor } from '../articles/scope';
 
 const SOURCE_KINDS = ['OFFICIAL', 'REPORTER', 'UNVERIFIED'] as const;
 
@@ -171,6 +172,7 @@ export class QuickNewsService {
     const articleId = await this.db.transaction(async (tx) => {
       const [a] = await tx.insert(articles).values({
         slug: slugify(en.headline), status: 'SUBMITTED', sourceType: 'AI_ASSISTED', authorId: desk.id, categoryId: fallback.id,
+        scope: scopeFor(fallback.slug, undefined, ['type' in loc! ? loc!.type : 'DISTRICT']),
         sourceName: dto.sourceName.trim().slice(0, 120), heroImageUrl: hero, heroImageCredit: hero ? dto.sourceName.trim().slice(0, 120) : null,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values([

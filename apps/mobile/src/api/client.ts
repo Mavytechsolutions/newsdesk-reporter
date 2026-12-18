@@ -130,19 +130,27 @@ function xhrPost(url: string, headers: Record<string, string>, body: FormData): 
   });
 }
 
-export async function apiUpload<T>(path: string, fields: Record<string, string>, file: { uri: string; name: string; type?: string }, retry = true): Promise<T> {
+type UpFile = { uri: string; name: string; type?: string };
+
+/** Upload one photo (field "file"). */
+export function apiUpload<T>(path: string, fields: Record<string, string>, file: UpFile): Promise<T> {
+  return apiUploadFiles<T>(path, fields, [{ ...file, field: 'file' }]);
+}
+
+/** Upload a form with any number of photos (each with its own field name, e.g. "photos"), or none. */
+export async function apiUploadFiles<T>(path: string, fields: Record<string, string>, files: (UpFile & { field: string })[], retry = true): Promise<T> {
   const send = async () => {
     const { access } = useAuth.getState();
     const fd = new FormData(); // a fresh form each try: a form cannot be sent twice
     Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
     const headers: Record<string, string> = access ? { Authorization: `Bearer ${access}` } : {};
     if (Platform.OS === 'web') {
-      fd.append('file', await (await fetch(file.uri)).blob(), file.name);
+      for (const f of files) fd.append(f.field, await (await fetch(f.uri)).blob(), f.name);
       return fetch(`${base()}${path}`, { method: 'POST', headers, body: fd });
     }
     // On phones Expo replaces `fetch` with its own version, which cannot send a file given as { uri } and fails before
     // anything is sent (the app used to show "No internet connection"). React Native's XMLHttpRequest sends these files.
-    fd.append('file', { uri: file.uri, name: file.name, type: file.type ?? 'image/jpeg' } as any);
+    for (const f of files) fd.append(f.field, { uri: f.uri, name: f.name, type: f.type ?? 'image/jpeg' } as any);
     return xhrPost(`${base()}${path}`, headers, fd);
   };
   let res: Response;
@@ -154,10 +162,10 @@ export async function apiUpload<T>(path: string, fields: Record<string, string>,
     try {
       res = await send();
     } catch {
-      throw new ApiError(0, 'Could not send the photo. Check your mobile data / Wi-Fi and try again.');
+      throw new ApiError(0, 'Could not send. Check your mobile data / Wi-Fi and try again.');
     }
   }
-  if (res.status === 401 && retry && (await tryRefresh())) return apiUpload<T>(path, fields, file, false);
+  if (res.status === 401 && retry && (await tryRefresh())) return apiUploadFiles<T>(path, fields, files, false);
   if (res.status === 413) throw new ApiError(413, 'The photo is too big. Please choose a smaller photo or take a new one.');
   const data = await res.json().catch(() => null);
   if (!res.ok) {
