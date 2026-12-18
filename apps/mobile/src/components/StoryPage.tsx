@@ -14,6 +14,7 @@ import * as Speech from 'expo-speech';
 import { useNavigation } from '@react-navigation/native';
 import type { ArticleCard } from '../api/types';
 import { HeroImage } from './NewsCard';
+import { Image } from 'expo-image';
 import { Button, T } from './ui';
 import { categoryColor, useFont, useTheme } from '../theme';
 import { timeAgo, useName, useT } from '../i18n';
@@ -87,6 +88,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
               </Pressable>
             ) : null}
             <View style={[styles.row, { marginTop: 12 }]}>
+              {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 6, backgroundColor: th.border }} contentFit="cover" /> : null}
               <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
               {a.reporterLevel === 'SENIOR' ? <Ionicons name="ribbon" size={14} color="#D4A017" style={{ marginLeft: 4 }} accessibilityLabel="Senior Journalist" /> : null}
             </View>

@@ -1,4 +1,7 @@
-import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, Patch, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Injectable, Module, Patch, Post, Put, UploadedFile, UseInterceptors } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { Throttle } from '@nestjs/throttler';
+import { MAX_BYTES, processAvatar, savePublicPhoto } from '../media/media.module';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { ArrayMaxSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUrl, IsUUID, MaxLength } from 'class-validator';
 import { Db, InjectDb } from '../db/db.module';
@@ -10,7 +13,6 @@ import { LocationsModule, LocationsService } from '../locations/locations.module
 
 class UpdateProfileDto {
   @IsOptional() @IsString() @MaxLength(80) name?: string;
-  @IsOptional() @IsUrl({ protocols: ['https'] }) photoUrl?: string;
   @IsOptional() @IsIn(['te', 'en']) language?: 'te' | 'en';
   @IsOptional() @IsBoolean() notifyBreaking?: boolean;
   @IsOptional() @IsBoolean() notifyDistrict?: boolean;
@@ -52,6 +54,21 @@ export class UsersService {
       if (u?.level && dto.name.trim() !== (u.name ?? '')) throw new BadRequestException('Your name is verified as a MAVY NEWS journalist. Ask the admin to change it.');
     }
     await this.db.update(users).set({ ...dto, updatedAt: new Date() }).where(eq(users.id, userId));
+    return this.me(userId);
+  }
+
+  /** Profile photo: shown next to the reporter's name on stories and shared posters. */
+  async setPhoto(userId: string, file: Express.Multer.File | undefined, ip: string) {
+    if (!file) throw new BadRequestException('Choose a photo');
+    const out = await processAvatar(file.buffer);
+    const { name, url } = await savePublicPhoto(out);
+    await this.db.update(users).set({ photoUrl: url, updatedAt: new Date() }).where(eq(users.id, userId));
+    await this.audit.log({ actorId: userId, action: 'user.photo', entity: 'user', entityId: userId, metadata: { file: name }, ip });
+    return this.me(userId);
+  }
+
+  async removePhoto(userId: string) {
+    await this.db.update(users).set({ photoUrl: null, updatedAt: new Date() }).where(eq(users.id, userId));
     return this.me(userId);
   }
 
@@ -110,6 +127,13 @@ class MeController {
   /** sessionRole = what this login may do right now (phone/OTP logins are always READER; email+password gives newsroom powers) */
   @Get() async me(@CurrentUser() u: AuthUser) { return { ...(await this.svc.me(u.id)), sessionRole: u.role }; }
   @Patch() update(@CurrentUser() u: AuthUser, @Body() dto: UpdateProfileDto) { return this.svc.update(u.id, dto); }
+
+  @Post('photo')
+  @Throttle({ default: { limit: 10, ttl: 3600_000 } })
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_BYTES, files: 1 } }))
+  photo(@UploadedFile() file: Express.Multer.File | undefined, @CurrentUser() u: AuthUser, @ClientIp() ip: string) { return this.svc.setPhoto(u.id, file, ip); }
+
+  @Delete('photo') removePhoto(@CurrentUser() u: AuthUser) { return this.svc.removePhoto(u.id); }
   @Put('locations') setLocations(@CurrentUser() u: AuthUser, @Body() dto: SetLocationsDto) { return this.svc.setLocations(u.id, dto); }
   @Put('categories') setCategories(@CurrentUser() u: AuthUser, @Body() dto: SetCategoriesDto) { return this.svc.setCategories(u.id, dto); }
   @Delete() @HttpCode(200) remove(@CurrentUser() u: AuthUser, @ClientIp() ip: string) { return this.svc.deleteAccount(u.id, ip); }

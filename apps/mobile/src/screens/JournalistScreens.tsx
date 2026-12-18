@@ -228,7 +228,7 @@ function Progress({ approved, next, lang }: { approved: number; next: { level: J
 export { PlaceSelect, placeOf } from './PlacesScreen';
 export type { PlaceValue } from './PlacesScreen';
 
-async function pickPhoto(fromCamera: boolean) {
+export async function pickPhoto(fromCamera: boolean) {
   const perm = fromCamera ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) return null;
   const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 0.8, exif: false };

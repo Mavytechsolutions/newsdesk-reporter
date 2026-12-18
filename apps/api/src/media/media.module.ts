@@ -33,6 +33,19 @@ export async function processPhoto(buf: Buffer, maxSide = 1280, quality = 80) {
   }
 }
 
+/** A small square profile photo (reporter's face on shared posters). */
+export async function processAvatar(buf: Buffer) {
+  try {
+    return await sharp(buf, { failOn: 'error', limitInputPixels: 60_000_000 })
+      .rotate()
+      .resize({ width: 400, height: 400, fit: 'cover', position: 'attention' })
+      .jpeg({ quality: 82, mozjpeg: true })
+      .toBuffer();
+  } catch {
+    throw new BadRequestException('This file is not a photo we can use. Please choose a JPG or PNG photo.');
+  }
+}
+
 /** Saves a processed public story photo and returns its public URL. */
 export async function savePublicPhoto(out: Buffer) {
   if (!existsSync(config.mediaDir)) mkdirSync(config.mediaDir, { recursive: true });

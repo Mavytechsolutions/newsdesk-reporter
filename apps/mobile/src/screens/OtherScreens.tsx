@@ -12,12 +12,13 @@ import { FlipDeck } from '../components/FlipDeck';
 import { StoryPage } from '../components/StoryPage';
 import { Button, Chip, EmptyState, ErrorState, FeedSkeleton, T } from '../components/ui';
 import { useCategories, useFeed, useHistory, useJournalistMe, useMe } from '../api/hooks';
-import { api, logout, saveLogin, useAuth, ApiError, serverUrl, switchServer, testServer } from '../api/client';
+import { api, apiUpload, logout, saveLogin, useAuth, ApiError, serverUrl, switchServer, testServer } from '../api/client';
 import type { ArticleCard } from '../api/types';
 import { useFont, useTheme } from '../theme';
 import { useName, useT } from '../i18n';
 import { useSettings } from '../store/settings';
-import { JournalistCard } from './JournalistScreens';
+import { JournalistCard, pickPhoto } from './JournalistScreens';
+import { Image } from 'expo-image';
 import { ADMIN_ROLES } from './AdminScreens';
 
 // ---------------- Saved (offline) ----------------
@@ -165,6 +166,56 @@ export function LoginScreen({ navigation }: any) {
 }
 
 // ---------------- Profile & settings ----------------
+/** Round profile photo. A reporter's photo is printed on every news poster they share. */
+function ProfilePhoto({ photo, canEdit, te, journalist, onChanged }: { photo: string | null; canEdit: boolean; te: boolean; journalist: boolean; onChanged: () => void }) {
+  const th = useTheme();
+  const [busy, setBusy] = useState(false);
+  const L = (a: string, b: string) => (te ? a : b);
+  const upload = async (fromCamera: boolean) => {
+    const p = await pickPhoto(fromCamera);
+    if (!p) return;
+    setBusy(true);
+    try {
+      await apiUpload('/me/photo', {}, p);
+      onChanged();
+    } catch (e: any) {
+      Alert.alert('MAVY NEWS', e?.message ?? L('ఫోటో అప్‌లోడ్ కాలేదు. మళ్లీ ప్రయత్నించండి.', 'Photo could not be uploaded. Please try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const choose = () => {
+    const opts: any[] = [
+      { text: L('కెమెరాతో తీయండి', 'Take a photo'), onPress: () => upload(true) },
+      { text: L('గ్యాలరీ నుండి', 'Choose from gallery'), onPress: () => upload(false) },
+    ];
+    if (photo) opts.push({ text: L('ఫోటో తీసివేయండి', 'Remove photo'), style: 'destructive', onPress: async () => { await api('/me/photo', { method: 'DELETE' }).catch(() => undefined); onChanged(); } });
+    opts.push({ text: L('రద్దు', 'Cancel'), style: 'cancel' });
+    Alert.alert(L('మీ ఫోటో', 'Your photo'), journalist ? L('మీరు షేర్ చేసే ప్రతి వార్త పోస్టర్‌పై మీ ఫోటో కనిపిస్తుంది.', 'Your photo appears on every news poster you share.') : undefined, opts);
+  };
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Pressable disabled={!canEdit || busy} onPress={choose} accessibilityRole="button" accessibilityLabel={L('ఫోటో మార్చండి', 'Change photo')}>
+        {photo ? (
+          <Image source={{ uri: photo }} style={{ width: 84, height: 84, borderRadius: 42, backgroundColor: th.border }} contentFit="cover" />
+        ) : (
+          <Ionicons name="person-circle" size={84} color={th.navy === th.header ? th.navy : th.muted} />
+        )}
+        {canEdit ? (
+          <View style={{ position: 'absolute', right: 0, bottom: 2, width: 28, height: 28, borderRadius: 14, backgroundColor: th.green, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: th.card }}>
+            <Ionicons name={busy ? 'hourglass-outline' : 'camera'} size={14} color="#fff" />
+          </View>
+        ) : null}
+      </Pressable>
+      {canEdit && !photo && journalist ? (
+        <T size={12.5} color={th.green} style={{ marginTop: 4, textAlign: 'center' }}>
+          {L('మీ ఫోటో జోడించండి — మీ వార్త పోస్టర్‌లపై కనిపిస్తుంది', 'Add your photo — it shows on your news posters')}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
 export function ProfileScreen({ navigation }: any) {
   const th = useTheme();
   const t = useT();
@@ -195,7 +246,13 @@ export function ProfileScreen({ navigation }: any) {
   return (
     <ScrollView style={{ flex: 1, backgroundColor: th.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, padding: 16, paddingBottom: 40 }}>
       <View style={[styles.card, { backgroundColor: th.card, alignItems: 'center' }]}>
-        <Ionicons name="person-circle" size={64} color={th.navy === th.header ? th.navy : th.muted} />
+        <ProfilePhoto
+          photo={loggedIn ? (me.data as any)?.photoUrl ?? null : null}
+          canEdit={loggedIn && !!me.data}
+          te={language === 'te'}
+          journalist={!!journalist.data?.level}
+          onChanged={() => { me.refetch(); qc.invalidateQueries({ queryKey: ['feed'] }); }}
+        />
         {loggedIn && me.data ? (
           editing ? (
             <View style={{ width: '100%', marginTop: 8 }}>

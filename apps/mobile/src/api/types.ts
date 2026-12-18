@@ -29,6 +29,10 @@ export interface ArticleCard {
   category: { slug: string; nameEn: string; nameTe: string };
   locations: Place[];
   reporter: string | null;
+  /** reporter's small round photo */
+  reporterPhoto?: string | null;
+  /** "Mandal, District, State" */
+  placeLine?: string;
   /** citizen journalists only */
   reporterLevel?: JournalistLevel | null;
   sourceType: 'STAFF' | 'CITIZEN' | 'AGENCY' | 'AI_ASSISTED';

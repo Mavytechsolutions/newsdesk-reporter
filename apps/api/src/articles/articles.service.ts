@@ -86,7 +86,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         translations: true, tags: true,
         locations: { with: { location: true } },
         category: true,
-        author: { columns: { id: true, name: true, contributorLevel: true, phone: true } },
+        author: { columns: { id: true, name: true, contributorLevel: true, phone: true, photoUrl: true } },
       },
     });
   }
@@ -261,12 +261,33 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
   }
 
   // ---------- Public reading ----------
+  /** id → names of every place (small table, reloaded every 30 minutes) — builds "Mandal, District, State" lines. */
+  private placeNames = new Map<string, { nameEn: string; nameTe: string }>();
+  private placeNamesAt = 0;
+  private async loadPlaceNames() {
+    if (this.placeNames.size && Date.now() - this.placeNamesAt < 30 * 60_000) return;
+    const rows = await this.db.select({ id: locations.id, nameEn: locations.nameEn, nameTe: locations.nameTe }).from(locations);
+    this.placeNames = new Map(rows.map((r) => [r.id, { nameEn: r.nameEn, nameTe: r.nameTe }]));
+    this.placeNamesAt = Date.now();
+  }
+
+  /** The story's most exact place with everything above it, smallest first: "Gooty, Anantapur, Andhra Pradesh". */
+  placeLine(a: FullArticle, lang: Language): string {
+    const locs = a.locations.map((l) => l.location).filter(Boolean);
+    if (!locs.length) return '';
+    const deepest = locs.reduce((x, y) => (y.path.length > x.path.length ? y : x));
+    const ids = deepest.path.split('/').filter(Boolean).reverse();
+    const names = ids.map((id) => this.placeNames.get(id) ?? (id === deepest.id ? deepest : undefined)).filter(Boolean) as { nameEn: string; nameTe: string }[];
+    return names.map((n) => (lang === 'te' ? n.nameTe || n.nameEn : n.nameEn)).join(', ');
+  }
+
   async hydrate(ids: string[]) {
     const map = new Map<string, FullArticle>();
     if (!ids.length) return map;
+    await this.loadPlaceNames().catch(() => undefined);
     const rows = await this.db.query.articles.findMany({
       where: inArray(articles.id, ids),
-      with: { translations: true, tags: true, locations: { with: { location: true } }, category: true, author: { columns: { id: true, name: true, contributorLevel: true, phone: true } } },
+      with: { translations: true, tags: true, locations: { with: { location: true } }, category: true, author: { columns: { id: true, name: true, contributorLevel: true, phone: true, photoUrl: true } } },
     });
     rows.forEach((r) => map.set(r.id, r as FullArticle));
     return map;
@@ -287,6 +308,10 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       category: { slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
       locations: a.locations.map((l) => ({ id: l.location.id, type: l.location.type, nameEn: l.location.nameEn, nameTe: l.location.nameTe })),
       reporter: a.author?.name ?? null,
+      /** the reporter's small round photo (shared posters, story page) */
+      reporterPhoto: a.author?.photoUrl ?? null,
+      /** "Mandal, District, State" of the story */
+      placeLine: this.placeLine(a, t?.language ?? lang),
       /** set for citizen journalists: JUNIOR | JOURNALIST | SENIOR (senior shows a badge) */
       reporterLevel: a.sourceType === 'CITIZEN' ? a.author?.contributorLevel ?? null : null,
       sourceType: a.sourceType,
