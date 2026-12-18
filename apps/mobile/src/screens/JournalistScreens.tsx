@@ -499,8 +499,10 @@ export function WriteStoryScreen({ navigation, route }: any) {
       </View>
 
       <T bold style={styles.label}>{w.headline} *</T>
-      <TextInput value={headline} onChangeText={setHeadline} placeholder={w.headlinePh} placeholderTextColor={th.muted} maxLength={160}
-        style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card }]} accessibilityLabel={w.headline} />
+      {/* wraps onto several lines (a one-line box scrolls sideways, so the start of a long headline can't be reached) */}
+      <TextInput value={headline} onChangeText={(v) => setHeadline(v.replace(/\s*\n\s*/g, ' '))} placeholder={w.headlinePh} placeholderTextColor={th.muted} maxLength={160}
+        multiline submitBehavior="blurAndSubmit" returnKeyType="done" textAlignVertical="top" scrollEnabled={false}
+        style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card, minHeight: 56 }]} accessibilityLabel={w.headline} />
       <T size={11.5} color={th.muted} style={{ textAlign: 'right', marginTop: 3 }}>{headline.length} / 160</T>
 
       <T bold style={styles.label}>{w.body} *</T>
