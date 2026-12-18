@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import * as Haptics from 'expo-haptics';
 import type { ArticleCard } from '../api/types';
 import { api } from '../api/client';
-import { captureAndShare, shareLink } from './capture';
+import { captureAndShare } from './capture';
 import { T } from '../components/ui';
 
 type Via = 'any' | 'whatsapp';
@@ -20,8 +20,7 @@ const useShareQueue = create<{ req: Req | null }>(() => ({ req: null }));
 /** Text-only share (no picture could be made): headline, summary and link. */
 const shareText = (a: ArticleCard) => `${a.headline}\n\n${a.summary}\n\n👉 ${a.shareUrl}\n— MAVY NEWS`;
 /** With the picture card the story is already in the picture, so the message is only the link. */
-/** Like Way2News: headline, link, "Shared via". WhatsApp shows the poster card above it. */
-const cardText = (a: ArticleCard) => `${a.headline}\n${a.shareUrl}\n\nShared via MAVY NEWS`;
+const cardText = (a: ArticleCard) => `👉 ${a.shareUrl}\n— MAVY NEWS`;
 
 async function textOnly(a: ArticleCard, via: Via) {
   const text = shareText(a);
@@ -37,13 +36,6 @@ export async function shareArticle(a: ArticleCard, via: Via = 'any') {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   api(`/articles/${a.id}/share`, { method: 'POST' }).catch(() => undefined);
   if (Platform.OS === 'web') return textOnly(a, via);
-  // Like Way2News: send the link only. WhatsApp shows our server-drawn poster as a big preview card,
-  // and tapping it opens the story in the MAVY NEWS app (or the website with a download button).
-  try {
-    return await shareLink(cardText(a), a.headline, via);
-  } catch {
-    /* fall back to sharing the poster picture made on the phone */
-  }
   await new Promise<void>((resolve) => {
     useShareQueue.setState({ req: { a, via, done: resolve } });
     setTimeout(resolve, 15000); // never leave the button stuck
