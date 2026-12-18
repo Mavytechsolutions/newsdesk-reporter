@@ -204,6 +204,7 @@ function band(ctx: Ctx, items: Card[], breaking: boolean) {
 }
 
 function places(ctx: Ctx, a: Card) {
+  if (a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL') return a.placeLine;
   return a.locations.filter((l) => l.type !== 'STATE').map((l) => (ctx.lang === 'te' ? l.nameTe : l.nameEn)).join(', ');
 }
 function byline(ctx: Ctx, a: Card) {

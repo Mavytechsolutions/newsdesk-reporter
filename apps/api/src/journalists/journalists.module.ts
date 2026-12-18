@@ -48,6 +48,7 @@ import { config } from '../config';
 import { MAX_BYTES, processPhoto, savePublicPhoto } from '../media/media.module';
 import { UNSCOPED_ROLES } from '../articles/workflow';
 import { LEVELS, nextLevel } from './points';
+import { SCOPES, Scope, scopeFor } from '../articles/scope';
 
 const PRIVATE_DIR = () => path.join(config.mediaDir, 'private');
 const PRIVATE_RE = /^[a-f0-9]{32}\.jpg$/;
@@ -65,7 +66,9 @@ class PostDto {
   @IsString() @MinLength(10) @MaxLength(160) headline: string;
   @IsString() @MinLength(30) @MaxLength(5000) body: string;
   @IsUUID() categoryId: string;
-  @IsUUID() locationId: string;
+  /** LOCAL | STATE | NATIONAL | INTERNATIONAL (National/International need no place) */
+  @IsOptional() @IsIn(SCOPES as unknown as string[]) scope?: Scope;
+  @IsOptional() @IsUUID() locationId?: string | null;
   @IsOptional() @IsUrl({ require_tld: false, require_protocol: true }) heroImageUrl?: string | null;
   /** YouTube link — the journalist uploads the video to YouTube and pastes the link */
   @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
@@ -165,27 +168,33 @@ export class JournalistsService {
     return { url, bytes: out.length };
   }
 
-  private async checkPost(dto: PostDto) {
+  /** Checks the story and works out where it belongs: its scope and its place (none for National / International). */
+  private async checkPost(dto: PostDto): Promise<{ scope: Scope; locationId: string | null }> {
     const [c] = await this.db.select().from(categories).where(eq(categories.id, dto.categoryId));
     if (!c || !c.active || c.isVirtual) throw new BadRequestException('Choose a valid news category');
-    await this.locs.requireAll([dto.locationId]);
     if (dto.heroImageUrl && !dto.heroImageUrl.startsWith(`${config.publicWebUrl}/media/`)) throw new BadRequestException('Upload the photo from the app');
+    const loc = dto.locationId ? (await this.locs.requireAll([dto.locationId]))[0] : null;
+    const scope = scopeFor(c.slug, dto.scope, loc ? [loc.type] : []);
+    if (scope === 'NATIONAL' || scope === 'INTERNATIONAL') return { scope, locationId: null };
+    if (!loc) throw new BadRequestException('Choose the place of this news');
+    if (scope === 'STATE' && loc.type !== 'STATE') throw new BadRequestException('Choose Andhra Pradesh or Telangana for state news');
+    return { scope, locationId: loc.id };
   }
 
   async createPost(user: AuthUser, dto: PostDto, ip: string) {
     const u = await this.requireActiveJournalist(user.id);
-    await this.checkPost(dto);
+    const where = await this.checkPost(dto);
     const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(articles)
       .where(and(eq(articles.authorId, user.id), gte(articles.createdAt, new Date(Date.now() - 24 * 3600_000))));
     if (n >= DAILY_POST_LIMIT) throw new BadRequestException(`You can send up to ${DAILY_POST_LIMIT} stories a day. Please try tomorrow.`);
     const id = await this.db.transaction(async (tx) => {
       const [a] = await tx.insert(articles).values({
-        slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId,
+        slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId, scope: where.scope,
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (u.name ?? 'MAVY NEWS') : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values({ articleId: a.id, language: dto.language, headline: dto.headline.trim(), summary: summaryOf(dto.body), body: dto.body.trim() });
-      await tx.insert(articleLocations).values({ articleId: a.id, locationId: dto.locationId });
+      if (where.locationId) await tx.insert(articleLocations).values({ articleId: a.id, locationId: where.locationId });
       await tx.insert(articleStatusHistory).values({ articleId: a.id, fromStatus: 'DRAFT', toStatus: 'SUBMITTED', actorId: user.id, note: 'Sent from the app' });
       await this.audit.log({ actorId: user.id, action: 'journalist.post', entity: 'article', entityId: a.id, ip }, tx as unknown as Db);
       return a.id;
@@ -198,10 +207,10 @@ export class JournalistsService {
     const [a] = await this.db.select().from(articles).where(eq(articles.id, id));
     if (!a || a.authorId !== user.id) throw new NotFoundException('Story not found');
     if (a.status !== 'CHANGES_REQUESTED') throw new BadRequestException('You can change a story only when the editor sends it back to you');
-    await this.checkPost(dto);
+    const where = await this.checkPost(dto);
     await this.db.transaction(async (tx) => {
       const res = await tx.update(articles).set({
-        status: 'SUBMITTED', categoryId: dto.categoryId, updatedAt: new Date(),
+        status: 'SUBMITTED', categoryId: dto.categoryId, scope: where.scope, updatedAt: new Date(),
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? a.heroImageCredit ?? 'MAVY NEWS' : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
       }).where(and(eq(articles.id, id), eq(articles.status, 'CHANGES_REQUESTED'))).returning({ id: articles.id });
@@ -209,7 +218,7 @@ export class JournalistsService {
       await tx.delete(articleTranslations).where(eq(articleTranslations.articleId, id));
       await tx.insert(articleTranslations).values({ articleId: id, language: dto.language, headline: dto.headline.trim(), summary: summaryOf(dto.body), body: dto.body.trim() });
       await tx.delete(articleLocations).where(eq(articleLocations.articleId, id));
-      await tx.insert(articleLocations).values({ articleId: id, locationId: dto.locationId });
+      if (where.locationId) await tx.insert(articleLocations).values({ articleId: id, locationId: where.locationId });
       await tx.insert(articleStatusHistory).values({ articleId: id, fromStatus: 'CHANGES_REQUESTED', toStatus: 'SUBMITTED', actorId: user.id, note: 'Corrected and resent from the app' });
       await this.audit.log({ actorId: user.id, action: 'journalist.resubmit', entity: 'article', entityId: id, ip }, tx as unknown as Db);
     });
@@ -232,6 +241,7 @@ export class JournalistsService {
       return {
         id: a.id, slug: a.slug, status: a.status, language: t?.language, headline: t?.headline, body: t?.body,
         category: { id: a.category.id, slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
+        scope: a.scope,
         location: a.locations[0] ? { id: a.locations[0].location.id, nameEn: a.locations[0].location.nameEn, nameTe: a.locations[0].location.nameTe } : null,
         heroImageUrl: a.heroImageUrl,
         youtubeId: a.youtubeId ?? null,

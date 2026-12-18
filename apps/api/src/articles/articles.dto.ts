@@ -17,7 +17,10 @@ export class TranslationDto {
 export class CreateArticleDto {
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2) @ValidateNested({ each: true }) @Type(() => TranslationDto) translations: TranslationDto[];
   @IsUUID() categoryId: string;
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @IsUUID('all', { each: true }) locationIds: string[];
+  /** empty for National / International news */
+  @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) locationIds: string[];
+  /** LOCAL | STATE | NATIONAL | INTERNATIONAL — worked out from the places when left out */
+  @IsOptional() @IsIn(['LOCAL', 'STATE', 'NATIONAL', 'INTERNATIONAL']) scope?: 'LOCAL' | 'STATE' | 'NATIONAL' | 'INTERNATIONAL';
   @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @MaxLength(40, { each: true }) tags?: string[];
   @IsOptional() @IsBoolean() isBreaking?: boolean;
   @IsOptional() @IsBoolean() isFeatured?: boolean;
@@ -33,7 +36,8 @@ export class CreateArticleDto {
 export class UpdateArticleDto {
   @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(2) @ValidateNested({ each: true }) @Type(() => TranslationDto) translations?: TranslationDto[];
   @IsOptional() @IsUUID() categoryId?: string;
-  @IsOptional() @IsArray() @ArrayMinSize(1) @ArrayMaxSize(20) @IsUUID('all', { each: true }) locationIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) locationIds?: string[];
+  @IsOptional() @IsIn(['LOCAL', 'STATE', 'NATIONAL', 'INTERNATIONAL']) scope?: 'LOCAL' | 'STATE' | 'NATIONAL' | 'INTERNATIONAL';
   @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @MaxLength(40, { each: true }) tags?: string[];
   @IsOptional() @IsBoolean() isBreaking?: boolean;
   @IsOptional() @IsBoolean() isFeatured?: boolean;

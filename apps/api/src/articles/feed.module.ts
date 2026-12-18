@@ -58,11 +58,11 @@ export class FeedService {
       .where(and(eq(articleLocations.articleId, articles.id), or(...locationIds.map((id) => sql`${locations.path} like ${'%/' + id + '/%'}`)))));
   }
 
-  /** Statewide or wider news (tagged at STATE level) is relevant to every reader. */
+  /** News for everyone: statewide, national and international stories. */
   private broadNews(): SQL {
-    return exists(this.db.select({ x: sql`1` }).from(articleLocations)
+    return or(inArray(articles.scope, ['STATE', 'NATIONAL', 'INTERNATIONAL']), exists(this.db.select({ x: sql`1` }).from(articleLocations)
       .innerJoin(locations, eq(locations.id, articleLocations.locationId))
-      .where(and(eq(articleLocations.articleId, articles.id), eq(locations.type, 'STATE'))));
+      .where(and(eq(articleLocations.articleId, articles.id), eq(locations.type, 'STATE')))))!;
   }
 
   private async prefs(user?: AuthUser, guestLocations?: string[]) {
@@ -98,7 +98,14 @@ export class FeedService {
     } else {
       const [c] = await this.db.select().from(categories).where(eq(categories.slug, tab));
       if (!c || c.isVirtual) throw new NotFoundException('Unknown news tab');
-      where.push(eq(articles.categoryId, c.id));
+      // the National / International / state sections also hold stories marked with that area under any topic
+      if (c.slug === 'national') where.push(or(eq(articles.categoryId, c.id), eq(articles.scope, 'NATIONAL'))!);
+      else if (c.slug === 'international') where.push(or(eq(articles.categoryId, c.id), eq(articles.scope, 'INTERNATIONAL'))!);
+      else if (c.slug === 'andhra-pradesh' || c.slug === 'telangana') {
+        const [st] = await this.db.select({ id: locations.id }).from(locations)
+          .where(and(eq(locations.type, 'STATE'), eq(locations.nameEn, c.slug === 'telangana' ? 'Telangana' : 'Andhra Pradesh')));
+        where.push(st ? or(eq(articles.categoryId, c.id), and(eq(articles.scope, 'STATE'), this.withinAny([st.id])))! : eq(articles.categoryId, c.id));
+      } else where.push(eq(articles.categoryId, c.id));
     }
     return this.articlesSvc.page(where, q, lang, user?.id);
   }

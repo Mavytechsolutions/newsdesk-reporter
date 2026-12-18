@@ -3,7 +3,7 @@
  * the journalist desk (level, points, my stories) and writing a story from the phone.
  * Levels: Junior (0–99 approved stories, 5 points each) → Journalist (100+, 10) → Senior (500+, 20, badge).
  */
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, Image, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
@@ -11,7 +11,7 @@ import { manipulateAsync, SaveFormat } from 'expo-image-manipulator';
 import { useQueryClient } from '@tanstack/react-query';
 import { api, apiUpload, useAuth } from '../api/client';
 import { useCategories, useJournalistMe, useLocations, useMyPosts } from '../api/hooks';
-import type { JournalistLevel, MyPost, Place } from '../api/types';
+import type { JournalistLevel, MyPost, Place, Scope } from '../api/types';
 import { Button, Chip, ErrorState, T } from '../components/ui';
 import { useTheme } from '../theme';
 import { useName, useT } from '../i18n';
@@ -415,16 +415,27 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [lang, setLang] = useState<'te' | 'en'>(editing?.language ?? appLang);
   const [headline, setHeadline] = useState(editing?.headline ?? '');
   const [body, setBody] = useState(editing?.body ?? '');
-  const [categoryId, setCategoryId] = useState<string | undefined>(editing?.category.id);
+  const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
   const [catSheet, setCatSheet] = useState(false);
-  const catList = (cats.data ?? []).filter((c) => !c.isVirtual);
+  // the National / International / state sections are chosen as the news area below, not as a topic
+  const AREA_SLUGS = ['national', 'international', 'andhra-pradesh', 'telangana'];
+  const catList = (cats.data ?? []).filter((c) => !c.isVirtual && !AREA_SLUGS.includes(c.slug));
+  const L = (te: string, en: string) => (appLang === 'te' ? te : en);
+  const editScope: Scope | undefined = editing?.scope as Scope | undefined
+    ?? (editing?.category.slug === 'national' ? 'NATIONAL' : editing?.category.slug === 'international' ? 'INTERNATIONAL' : undefined);
+  const [scope, setScope] = useState<Scope>(editScope ?? 'LOCAL');
+  const states = useLocations();
+  const [stateId, setStateId] = useState<string | undefined>(editScope === 'STATE' ? editing?.location?.id : undefined);
   const [place, setPlace] = useState<PlaceValue>(
-    editing?.location ? { district: { ...editing.location, type: 'DISTRICT' } as Place } : {});
+    editing?.location && editScope !== 'STATE' ? { district: { ...editing.location, type: 'DISTRICT' } as Place } : {});
+  // a story first written under the National / International section keeps a normal topic: ask for one again
+  const startCat = editing && AREA_SLUGS.includes(editing.category.slug) ? undefined : editing?.category.id;
   const [photo, setPhoto] = useState<{ uri: string; name: string; type: string } | null>(null);
   const [keepPhoto, setKeepPhoto] = useState<string | null>(editing?.heroImageUrl ?? null);
   const [video, setVideo] = useState(editing?.youtubeId ? `https://youtu.be/${editing.youtubeId}` : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  useEffect(() => { if (startCat) setCategoryId(startCat); }, [startCat]);
 
   const submit = async () => {
     setError('');
@@ -432,12 +443,19 @@ export function WriteStoryScreen({ navigation, route }: any) {
     if (body.trim().length < 30) return setError(w.needBody);
     if (!categoryId) return setError(w.needCat);
     if (video.trim() && !isYoutube(video)) return setError(w.badVideo);
-    if (!placeOf(place)) return setError(w.needPlace);
+    let locationId: string | null = null;
+    if (scope === 'LOCAL') {
+      if (!placeOf(place)) return setError(L('ఈ వార్త ఏ ఊరిది / జిల్లాది ఎంచుకోండి', 'Choose the district / mandal of this news'));
+      locationId = placeOf(place)!.id;
+    } else if (scope === 'STATE') {
+      if (!stateId) return setError(L('రాష్ట్రం ఎంచుకోండి', 'Choose the state'));
+      locationId = stateId;
+    }
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
       if (photo) heroImageUrl = (await apiUpload<{ url: string }>('/journalist/media', {}, photo)).url;
-      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, locationId: placeOf(place)!.id, heroImageUrl, videoUrl: video.trim() || null };
+      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null };
       if (editing) await api(`/journalist/posts/${editing.id}`, { method: 'PATCH', body: payload });
       else await api('/journalist/posts', { method: 'POST', body: payload });
       await qc.invalidateQueries({ queryKey: ['journalist'] });
@@ -478,8 +496,30 @@ export function WriteStoryScreen({ navigation, route }: any) {
       <PickSheet visible={catSheet} title={w.category} items={catList as any} selectedId={categoryId} search
         onPick={(c) => { if (c) setCategoryId(c.id); setCatSheet(false); }} onClose={() => setCatSheet(false)} />
 
-      <T bold style={styles.label}>{w.place} *</T>
-      <PlaceSelect value={place} onChange={setPlace} />
+      <T bold style={styles.label}>{L('ఈ వార్త ఎక్కడిది? *', 'Where is this news from? *')}</T>
+      <View style={[styles.row, { flexWrap: 'wrap' }]}>
+        {([
+          ['LOCAL', L('📍 లోకల్ (మండలం / జిల్లా)', '📍 Local (mandal / district)')],
+          ['STATE', L('🏛 రాష్ట్రం మొత్తం', '🏛 Whole state')],
+          ['NATIONAL', L('🇮🇳 జాతీయం', '🇮🇳 National')],
+          ['INTERNATIONAL', L('🌍 అంతర్జాతీయం', '🌍 International')],
+        ] as [Scope, string][]).map(([k, label]) => <Chip key={k} label={label} active={scope === k} onPress={() => setScope(k)} />)}
+      </View>
+      {scope === 'LOCAL' ? (
+        <View style={{ marginTop: 8 }}><PlaceSelect value={place} onChange={setPlace} allowAllDistricts={false} /></View>
+      ) : scope === 'STATE' ? (
+        <View style={[styles.row, { marginTop: 8 }]}>
+          {(states.data ?? []).filter((s) => s.type === 'STATE').map((st) => (
+            <Chip key={st.id} label={appLang === 'te' ? st.nameTe : st.nameEn} active={stateId === st.id} onPress={() => setStateId(st.id)} />
+          ))}
+        </View>
+      ) : (
+        <T size={13} color={th.muted} style={{ marginTop: 6, lineHeight: 20 }}>
+          {scope === 'NATIONAL'
+            ? L('దేశ వార్త: అందరు పాఠకులకు, "జాతీయం" విభాగంలో కనిపిస్తుంది. ఊరు ఎంచుకోవాల్సిన అవసరం లేదు.', 'India news: shown to every reader and in the National section. No place needed.')
+            : L('ప్రపంచ వార్త: అందరు పాఠకులకు, "అంతర్జాతీయం" విభాగంలో కనిపిస్తుంది. ఊరు ఎంచుకోవాల్సిన అవసరం లేదు.', 'World news: shown to every reader and in the International section. No place needed.')}
+        </T>
+      )}
 
       <T bold style={styles.label}>{w.photo}</T>
       <T size={13} color={th.muted}>{w.photoHint}</T>

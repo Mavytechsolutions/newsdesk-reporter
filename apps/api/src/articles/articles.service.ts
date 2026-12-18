@@ -12,6 +12,7 @@ import { AuthUser } from '../common/auth.decorators';
 import { slugify, wordCount } from '../common/text';
 import { AuditService } from '../audit/audit.module';
 import { isWithinAny, LocationsService } from '../locations/locations.module';
+import { Scope, SCOPE_PLACE, scopeFor } from './scope';
 import { config } from '../config';
 import { canEdit, UNSCOPED_ROLES, WORKFLOW } from './workflow';
 import { awardForPublish, revokeForTakedown } from '../journalists/points';
@@ -77,6 +78,14 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
   private async assertCategory(id: string) {
     const [c] = await this.db.select().from(categories).where(eq(categories.id, id));
     if (!c || !c.active || c.isVirtual) throw new BadRequestException('Choose a valid news category');
+    return c;
+  }
+
+  /** National / International news has no place; Local and State news need one. */
+  private resolveScope(slug: string, asked: Scope | undefined, locs: { type: string }[]): Scope {
+    const scope = scopeFor(slug, asked, locs.map((l) => l.type));
+    if ((scope === 'LOCAL' || scope === 'STATE') && !locs.length) throw new BadRequestException('Choose at least one place, or mark the story National / International');
+    return scope;
   }
 
   async loadFull(id: string) {
@@ -100,8 +109,10 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
   // ---------- Newsroom ----------
   async create(dto: CreateArticleDto, actor: AuthUser, ip: string) {
     this.validateContent(dto.translations, dto.heroImageUrl, dto.heroImageCredit);
-    await this.assertCategory(dto.categoryId);
-    const locs = await this.locationsSvc.requireAll(dto.locationIds);
+    const cat = await this.assertCategory(dto.categoryId);
+    let locs = await this.locationsSvc.requireAll(dto.locationIds);
+    const scope = this.resolveScope(cat.slug, dto.scope, locs);
+    if (scope === 'NATIONAL' || scope === 'INTERNATIONAL') locs = [];
     await this.assertInScope(actor, locs.map((l) => l.path));
 
     const headline = dto.translations.find((t) => t.language === 'en')?.headline ?? dto.translations[0].headline;
@@ -110,6 +121,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         slug: slugify(headline),
         authorId: actor.id,
         categoryId: dto.categoryId,
+        scope,
         isBreaking: dto.isBreaking ?? false,
         isFeatured: dto.isFeatured ?? false,
         sourceType: dto.sourceType ?? 'STAFF',
@@ -120,7 +132,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values(dto.translations.map((t) => ({ ...t, articleId: a.id })));
-      await tx.insert(articleLocations).values([...new Set(dto.locationIds)].map((locationId) => ({ articleId: a.id, locationId })));
+      if (locs.length) await tx.insert(articleLocations).values([...new Set(locs.map((l) => l.id))].map((locationId) => ({ articleId: a.id, locationId })));
       if (dto.tags?.length) await tx.insert(articleTags).values([...new Set(dto.tags.map((t) => t.trim().toLowerCase()))].map((tag) => ({ articleId: a.id, tag })));
       await this.audit.log({ actorId: actor.id, action: 'article.create', entity: 'article', entityId: a.id, ip }, tx as unknown as Db);
       return a.id;
@@ -134,18 +146,22 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     await this.assertInScope(actor, a.locations.map((l) => l.location.path));
     if (a.status === 'PUBLISHED' && !dto.correctionNote) throw new BadRequestException('Editing a published story needs a correctionNote');
     this.validateContent(dto.translations, dto.heroImageUrl ?? a.heroImageUrl, dto.heroImageCredit ?? a.heroImageCredit);
-    if (dto.categoryId) await this.assertCategory(dto.categoryId);
-    if (dto.locationIds) {
-      const locs = await this.locationsSvc.requireAll(dto.locationIds);
-      await this.assertInScope(actor, locs.map((l) => l.path));
+    const cat = dto.categoryId ? await this.assertCategory(dto.categoryId) : a.category;
+    let newLocs = dto.locationIds ? await this.locationsSvc.requireAll(dto.locationIds) : undefined;
+    let scope: Scope | undefined;
+    if (dto.categoryId || dto.locationIds || dto.scope) {
+      scope = this.resolveScope(cat.slug, dto.scope ?? (dto.locationIds ? undefined : (a.scope as Scope)), newLocs ?? a.locations.map((l) => l.location));
+      if (scope === 'NATIONAL' || scope === 'INTERNATIONAL') newLocs = [];
     }
+    if (newLocs) await this.assertInScope(actor, newLocs.map((l) => l.path));
 
     await this.db.transaction(async (tx) => {
-      const { translations, locationIds, tags, correctionNote, scheduledAt, videoUrl, ...fields } = dto;
+      const { translations, locationIds, tags, correctionNote, scheduledAt, videoUrl, scope: _askedScope, ...fields } = dto;
       const video = cleanVideo(videoUrl);
       await tx.update(articles).set({
         ...fields,
         ...(video !== undefined ? { youtubeId: video } : {}),
+        ...(scope ? { scope } : {}),
         ...(scheduledAt !== undefined ? { scheduledAt: scheduledAt ? new Date(scheduledAt) : null } : {}),
         updatedAt: new Date(),
       }).where(eq(articles.id, id));
@@ -153,9 +169,9 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         await tx.delete(articleTranslations).where(eq(articleTranslations.articleId, id));
         await tx.insert(articleTranslations).values(translations.map((t) => ({ ...t, articleId: id })));
       }
-      if (locationIds) {
+      if (newLocs) {
         await tx.delete(articleLocations).where(eq(articleLocations.articleId, id));
-        await tx.insert(articleLocations).values([...new Set(locationIds)].map((locationId) => ({ articleId: id, locationId })));
+        if (newLocs.length) await tx.insert(articleLocations).values([...new Set(newLocs.map((l) => l.id))].map((locationId) => ({ articleId: id, locationId })));
       }
       if (tags) {
         await tx.delete(articleTags).where(eq(articleTags.articleId, id));
@@ -273,6 +289,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
 
   /** The story's most exact place with everything above it, smallest first: "Gooty, Anantapur, Andhra Pradesh". */
   placeLine(a: FullArticle, lang: Language): string {
+    if (a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL') return SCOPE_PLACE[a.scope][lang === 'te' ? 'te' : 'en'];
     const locs = a.locations.map((l) => l.location).filter(Boolean);
     if (!locs.length) return '';
     const deepest = locs.reduce((x, y) => (y.path.length > x.path.length ? y : x));
@@ -310,7 +327,9 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       reporter: a.author?.name ?? null,
       /** the reporter's small round photo (shared posters, story page) */
       reporterPhoto: a.author?.photoUrl ?? null,
-      /** "Mandal, District, State" of the story */
+      /** LOCAL | STATE | NATIONAL | INTERNATIONAL */
+      scope: a.scope,
+      /** "Mandal, District, State" of the story ("India" / "World" for national / international news) */
       placeLine: this.placeLine(a, t?.language ?? lang),
       /** set for citizen journalists: JUNIOR | JOURNALIST | SENIOR (senior shows a badge) */
       reporterLevel: a.sourceType === 'CITIZEN' ? a.author?.contributorLevel ?? null : null,

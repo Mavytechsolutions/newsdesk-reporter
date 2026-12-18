@@ -33,6 +33,7 @@ export interface ArticleCard {
   reporterPhoto?: string | null;
   /** "Mandal, District, State" */
   placeLine?: string;
+  scope?: Scope;
   /** citizen journalists only */
   reporterLevel?: JournalistLevel | null;
   sourceType: 'STAFF' | 'CITIZEN' | 'AGENCY' | 'AI_ASSISTED';
@@ -104,7 +105,11 @@ export interface JournalistMe {
   pointsPerPost: number | null;
   levels: { level: JournalistLevel; from: number; points: number; te: string; en: string }[];
 }
+/** where the news is about */
+export type Scope = 'LOCAL' | 'STATE' | 'NATIONAL' | 'INTERNATIONAL';
+
 export interface MyPost {
+  scope?: Scope;
   id: string;
   slug: string;
   status: 'SUBMITTED' | 'IN_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'SCHEDULED' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED' | 'DRAFT';

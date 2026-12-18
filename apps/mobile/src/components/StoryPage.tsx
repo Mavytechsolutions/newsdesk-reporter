@@ -54,7 +54,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
   );
   const hasPhoto = !!(a.heroImageUrl || a.youtubeId); // a video shows its YouTube picture with a play mark
   const imageH = hasPhoto ? Math.round(height * 0.42) : 0; // no photo → no empty box, the words start at the top
-  const place = a.locations[0] ? name(a.locations[0]) : '';
+  const place = a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL' ? a.placeLine ?? '' : a.locations[0] ? name(a.locations[0]) : '';
   const BAR = 64;
   const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - (hasPhoto ? 130 : 190 + topSpace)) / 28));
   const who = a.reporter || 'MAVY NEWS';

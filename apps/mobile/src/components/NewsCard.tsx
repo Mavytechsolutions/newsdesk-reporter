@@ -41,7 +41,7 @@ export function Meta({ a, light }: { a: ArticleCard; light?: boolean }) {
   const t = useT();
   const name = useName();
   const color = light ? 'rgba(255,255,255,0.85)' : th.muted;
-  const place = a.locations[0] ? name(a.locations[0]) : '';
+  const place = a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL' ? a.placeLine ?? '' : a.locations[0] ? name(a.locations[0]) : '';
   return (
     <View style={styles.metaRow}>
       {a.isBreaking && <View style={[styles.badge, { backgroundColor: th.red }]}><T bold size={11} color="#fff">{t.breaking}</T></View>}

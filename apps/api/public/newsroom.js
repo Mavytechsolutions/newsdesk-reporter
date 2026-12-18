@@ -172,6 +172,8 @@
       isBreaking: $('breaking').checked,
       tags: $('tags').value.split(/[,،]/).map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 15),
     };
+    if ($('scope').value) body.scope = $('scope').value;
+    if (body.scope === 'NATIONAL' || body.scope === 'INTERNATIONAL') body.locationIds = [];
     if (state.photoUrl) {
       if (!$('photoCredit').value.trim()) throw new Error('ఫోటో క్రెడిట్ రాయండి (Photo credit is required)');
       body.heroImageUrl = state.photoUrl; body.heroImageCredit = $('photoCredit').value.trim();
@@ -238,6 +240,7 @@
       $('teHeadline').value = te.headline || ''; $('teSummary').value = te.summary || ''; $('teBody').value = te.body === te.summary ? '' : (te.body || '');
       if (en) { $('enHeadline').value = en.headline; $('enSummary').value = en.summary; $('enBody').value = en.body === en.summary ? '' : en.body; $('enBox').open = true; }
       $('category').value = a.categoryId;
+      $('scope').value = a.scope || '';
       $('breaking').checked = a.isBreaking;
       $('tags').value = (a.tags || []).map(function (t) { return t.tag; }).join(', ');
       if (a.heroImageUrl) { setPhoto(a.heroImageUrl); $('photoCredit').value = a.heroImageCredit || ''; }

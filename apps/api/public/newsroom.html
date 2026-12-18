@@ -116,6 +116,15 @@ details summary{cursor:pointer;font-weight:700;margin-top:14px}
       <label>వర్గం (Category) *</label>
       <select id="category" required></select>
 
+      <label>వార్త ప్రాంతం (News area)</label>
+      <select id="scope">
+        <option value="">ప్రాంతం బట్టి (From the place below)</option>
+        <option value="LOCAL">📍 లోకల్ — జిల్లా / మండలం (Local)</option>
+        <option value="STATE">🏛 రాష్ట్రం మొత్తం (Whole state)</option>
+        <option value="NATIONAL">🇮🇳 జాతీయం — అందరికీ (National, no place needed)</option>
+        <option value="INTERNATIONAL">🌍 అంతర్జాతీయం — అందరికీ (International, no place needed)</option>
+      </select>
+
       <label>ప్రాంతం (Place) *</label>
       <select id="district"></select>
       <p class="help">మొత్తం జిల్లా కోసం జిల్లానే ఉంచండి, లేదా కింద మండలాలు / పట్టణాలు ఎంచుకోండి.</p>

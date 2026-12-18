@@ -151,6 +151,8 @@ export const articles = pgTable('articles', {
   heroImageCredit: text('hero_image_credit'),
   /** YouTube video id (11 characters) when the story has a video */
   youtubeId: text('youtube_id'),
+  /** where the news is about: LOCAL (mandal/district) | STATE | NATIONAL (India) | INTERNATIONAL (world) */
+  scope: text('scope').notNull().default('LOCAL'),
   authorId: uuid('author_id').notNull().references(() => users.id),
   categoryId: uuid('category_id').notNull().references(() => categories.id),
   scheduledAt: ts('scheduled_at'),
