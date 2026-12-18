@@ -166,7 +166,7 @@ ${o.linkPreview ? '' : `<meta name="description" content="${esc(o.description)}"
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/site/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site/site.css?v=5">
+<link rel="stylesheet" href="/site/site.css?v=6">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.ogTitle ?? o.title)}">${o.ogDescription === '' ? '' : `<meta property="og:description" content="${esc(o.ogDescription ?? o.description)}">`}<meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
@@ -404,13 +404,27 @@ class SiteController {
       : `${T(ctx, 'మూలం', 'Source')}: ${esc(a.sourceLabel)}`;
     const credit = `${T(ctx, 'ప్రచురణకర్త', 'Publisher')}: MAVY NEWS (MAVY TECH SOLUTIONS PVT LTD)${a.reporter ? ` · ${T(ctx, 'రిపోర్టర్', 'Reporter')}: ${esc(a.reporter)}` : ''}`;
     const wa = `https://wa.me/?text=${encodeURIComponent(`${a.headline}\n${url}`)}`;
+    // Android phones (people who tapped a shared link): show the start of the story and ask them to read the rest in
+    // the app. The button opens the app if it is installed, otherwise the Play Store. Computers and iPhones see it all.
+    // The full text stays in the page (marked as app-only for Google, the way news sites mark paywalled text).
+    const ua = req.get('user-agent') ?? '';
+    const parts = String(a.body || a.summary || '').split(/\n{2,}/).filter((p) => p.trim());
+    const gate = /Android/i.test(ua) && parts.length > 0 && String(a.body || '').length > 200;
+    const firstWords = (parts[0] ?? '').split(/\s+/);
+    const firstPara = `<p>${esc(firstWords.length > 45 ? firstWords.slice(0, 45).join(' ') + '…' : parts[0] ?? '')}</p>`;
+    const restParas = (firstWords.length > 45 ? [firstWords.slice(45).join(' '), ...parts.slice(1)] : parts.slice(1)).map((p) => `<p>${esc(p)}</p>`).join('');
+    const openApp = `intent://www.mavynews.com/n/${encodeURIComponent(a.slug)}#Intent;scheme=https;package=in.mavynews.app;S.browser_fallback_url=${encodeURIComponent(`${config.appDownloadUrl}&referrer=${encodeURIComponent(`utm_source=story&utm_content=${a.slug}`)}`)};end`;
     const other = a.availableLanguages.find((l) => l !== a.language);
     const body = `<article class="story ${catCls(a.category.slug)}">
 <div class="head"><p class="crumb"><a href="/c/${esc(a.category.slug)}">${esc(catName(ctx, card))}</a>${other ? ` &nbsp; <a href="?lang=${other}" lang="${other}">${other === 'en' ? 'Read in English' : 'తెలుగులో చదవండి'}</a>` : ''}</p>
 <h1>${esc(a.headline)}</h1>${showSummary ? `<p class="sum">${esc(a.summary)}</p>` : ''}${meta(ctx, card)}</div>
 ${(a as any).youtubeId ? `<figure class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc((a as any).youtubeId)}" title="${esc(a.headline)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>` : ''}
 ${img ? `<figure><img src="${esc(img)}" alt="" width="1280" height="720" fetchpriority="high">${a.heroImageCredit ? `<figcaption>${T(ctx, 'ఫోటో', 'Photo')}: ${esc(a.heroImageCredit)}</figcaption>` : ''}</figure>` : ''}
-<div class="text">${paras}</div>
+${gate ? `<div class="text">${firstPara}</div>
+<div class="text paywall locked">${restParas}</div>
+<div class="app-gate"><p class="gate-title">${T(ctx, 'పూర్తి వార్త MAVY NEWS యాప్‌లో చదవండి', 'Read the full story in the MAVY NEWS app')}</p>
+<a class="gate-btn" href="${esc(openApp)}">${T(ctx, '📲 యాప్‌లో పూర్తి వార్త చదవండి', '📲 Read full story in the app')}</a>
+<p class="gate-note">${T(ctx, 'యాప్ లేకపోతే Play Store తెరుచుకుంటుంది — ఉచితంగా డౌన్‌లోడ్ చేసుకోండి.', 'No app yet? Play Store opens — it is free.')}</p></div>` : `<div class="text">${paras}</div>`}
 <p class="source">${credit}<br>${source}<br><a href="/contact">${T(ctx, 'ఈ వార్త గురించి మమ్మల్ని సంప్రదించండి', 'Contact us about this story')}</a></p>
 <div class="share"><a class="wa" href="${esc(wa)}" rel="noopener" target="_blank">${T(ctx, 'వాట్సాప్‌లో పంపండి', 'Share on WhatsApp')}</a><button type="button" id="share-btn" data-url="${esc(url)}" data-title="${esc(a.headline)}" data-done="${T(ctx, 'లింక్ కాపీ అయింది', 'Link copied')}">${T(ctx, 'లింక్ షేర్ చేయండి', 'Share link')}</button></div>
 </article>
@@ -434,6 +448,7 @@ ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి
         ...(img ? { image: [absolute(img)] } : {}),
         author: a.reporter ? { '@type': 'Person', name: a.reporter } : { '@type': 'Organization', name: 'MAVY NEWS' },
         publisher: { '@type': 'NewsMediaOrganization', name: 'MAVY NEWS', logo: { '@type': 'ImageObject', url: absolute('/site/icon-512.png') } },
+        ...(gate ? { isAccessibleForFree: false, hasPart: { '@type': 'WebPageElement', isAccessibleForFree: false, cssSelector: '.paywall' } } : {}),
         ...(card.locations.length ? { contentLocation: card.locations.map((l) => ({ '@type': 'Place', name: l.nameEn })) } : {}),
       },
     }), 200, 300);

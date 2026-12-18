@@ -183,3 +183,11 @@ details.all summary{cursor:pointer;color:var(--green-dark);font-weight:700;margi
 
 figure.video{position:relative;aspect-ratio:16/9;margin:0 0 16px;background:#000;border-radius:12px;overflow:hidden}
 figure.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+/* Android: start of the story, then "read the full story in the app" */
+.story .paywall.locked{max-height:0;overflow:hidden}
+.app-gate{margin:8px 0 18px;padding:18px 16px;border-radius:14px;background:#0B1F3A;color:#fff;text-align:center;position:relative}
+.app-gate::before{content:"";position:absolute;left:0;right:0;top:-70px;height:70px;background:linear-gradient(rgba(255,255,255,0),var(--bg,#fff))}
+.app-gate .gate-title{font-weight:700;font-size:1.1rem;margin:0 0 12px}
+.app-gate .gate-btn{display:block;background:#16A34A;color:#fff;font-weight:700;font-size:1.1rem;padding:14px 12px;border-radius:12px;text-decoration:none}
+.app-gate .gate-note{font-size:.85rem;opacity:.85;margin:10px 0 0}
