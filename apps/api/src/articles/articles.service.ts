@@ -27,6 +27,12 @@ const SOURCE_LABELS: Record<string, string> = {
 
 type FullArticle = NonNullable<Awaited<ReturnType<ArticlesService['loadFull']>>>;
 
+const DESK_ROLES = ['SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR', 'SUB_EDITOR', 'MARKETING_MANAGER'];
+/** Written by the office rather than a named reporter: admin / editor accounts and the AI desk. */
+function deskStory(a: { sourceType: string; author?: { role?: string | null } | null }) {
+  return a.sourceType === 'AI_ASSISTED' || DESK_ROLES.includes(a.author?.role ?? '');
+}
+
 @Injectable()
 export class ArticlesService implements OnModuleInit, OnModuleDestroy {
   private readonly log = new Logger('Articles');
@@ -95,7 +101,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         translations: true, tags: true,
         locations: { with: { location: true } },
         category: true,
-        author: { columns: { id: true, name: true, contributorLevel: true, phone: true, photoUrl: true } },
+        author: { columns: { id: true, name: true, contributorLevel: true, phone: true, photoUrl: true, role: true } },
       },
     });
   }
@@ -304,7 +310,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     await this.loadPlaceNames().catch(() => undefined);
     const rows = await this.db.query.articles.findMany({
       where: inArray(articles.id, ids),
-      with: { translations: true, tags: true, locations: { with: { location: true } }, category: true, author: { columns: { id: true, name: true, contributorLevel: true, phone: true, photoUrl: true } } },
+      with: { translations: true, tags: true, locations: { with: { location: true } }, category: true, author: { columns: { id: true, name: true, contributorLevel: true, phone: true, photoUrl: true, role: true } } },
     });
     rows.forEach((r) => map.set(r.id, r as FullArticle));
     return map;
@@ -324,9 +330,10 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       ...(withBody ? { body: t?.body, tags: a.tags.map((x) => x.tag) } : {}),
       category: { slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
       locations: a.locations.map((l) => ({ id: l.location.id, type: l.location.type, nameEn: l.location.nameEn, nameTe: l.location.nameTe })),
-      reporter: a.author?.name ?? null,
+      // news written by the office (admin / editors / desk) is credited to "MAVY NEWS", not a person
+      reporter: deskStory(a) ? 'MAVY NEWS' : a.author?.name ?? null,
       /** the reporter's small round photo (shared posters, story page) */
-      reporterPhoto: a.author?.photoUrl ?? null,
+      reporterPhoto: deskStory(a) ? null : a.author?.photoUrl ?? null,
       /** LOCAL | STATE | NATIONAL | INTERNATIONAL */
       scope: a.scope,
       /** "Mandal, District, State" of the story ("India" / "World" for national / international news) */

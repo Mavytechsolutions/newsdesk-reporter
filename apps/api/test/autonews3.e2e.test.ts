@@ -142,7 +142,7 @@ describe('Quick convert', () => {
     const u = await api.get(v1('/admin/quick-news/usage')).set(as()).expect(200);
     expect(u.body).toMatchObject({ spentTodayInr: 1.62, limitInr: 100, keyConfigured: true });
   });
-  it('can be edited and then approved like any story; readers see "MAVY Desk"', async () => {
+  it('can be edited and then approved like any story; readers see "MAVY NEWS"', async () => {
     await api.patch(v1(`/newsroom/articles/${articleId}`)).set(as()).send({ translations: [
       { language: 'te', headline: 'గుత్తిలో తాగునీటిపై కలెక్టర్ సమీక్ష', summary: 'గుత్తి మండలంలో తాగునీటి సరఫరాపై కలెక్టర్ సమీక్షించారు.', body: 'గుత్తి మండలంలో తాగునీటి సరఫరాపై కలెక్టర్ సమీక్షించారు.' },
       { language: 'en', headline: 'Collector reviews water supply in Gooty', summary: 'The Collector reviewed drinking water supply in Gooty mandal.', body: 'The Collector reviewed drinking water supply in Gooty mandal.' },
@@ -152,7 +152,7 @@ describe('Quick convert', () => {
     const slug = (await pool.query('select slug, status from articles where id = $1', [articleId])).rows[0];
     expect(slug.status).toBe('PUBLISHED');
     const pub = await api.get(v1(`/articles/${slug.slug}?lang=te`)).expect(200);
-    expect(pub.body.reporter).toBe('MAVY Desk');
+    expect(pub.body.reporter).toBe('MAVY NEWS');
   });
   it('unverified forwards are flagged, and their photos can never be used', async () => {
     reply = post({ needs_verification: true, verification_reason: 'Forwarded claim without an official source' });

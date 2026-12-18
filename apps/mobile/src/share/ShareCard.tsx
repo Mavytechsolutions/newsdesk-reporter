@@ -76,7 +76,7 @@ export function ShareCardHost() {
   const a = req.a;
   const te = a.language === 'te';
   const photo = a.heroImageUrl ?? (a.youtubeId ? `https://i.ytimg.com/vi/${a.youtubeId}/hqdefault.jpg` : null);
-  const reporter = a.reporter || 'MAVY NEWS Desk';
+  const reporter = a.reporter || 'MAVY NEWS';
   const loc = a.locations?.[0];
   const place = a.placeLine || (loc ? (te ? loc.nameTe : loc.nameEn) : '');
   return (
