@@ -1,5 +1,5 @@
-import { posterSelfCheck } from './site/poster';
 import 'reflect-metadata';
+import { posterSelfCheck } from './site/poster';
 import { INestApplication, RequestMethod, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import helmet from 'helmet';
