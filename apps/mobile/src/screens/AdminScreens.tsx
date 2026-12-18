@@ -1,6 +1,5 @@
 /**
  * Admin inside the app (email + password login). Same powers as the web admin page:
- *  - ✨ quick news: WhatsApp message / press note → Claude writes the story (QuickNewsScreen.tsx)
  *  - review stories (approve & publish / send back / reject / take down)
  *  - journalist requests (view Aadhaar, approve / reject)
  *  - journalists (points, suspend / reactivate)
@@ -249,7 +248,6 @@ export function AdminHomeScreen({ navigation }: any) {
         <Count n={c?.journalists} label={L('జర్నలిస్టులు', 'Journalists')} />
       </View>
       {counts.isError ? <T color={th.red} style={{ marginBottom: 8 }}>{errText(counts.error)}</T> : null}
-      {item('sparkles-outline', L('✨ క్విక్ న్యూస్', '✨ Quick news'), L('WhatsApp మెసేజ్ / ప్రెస్ నోట్ → Claude వార్త', 'WhatsApp message / press note → news by Claude'), 'AdminQuickNews')}
       {item('newspaper-outline', L('వార్తల సమీక్ష', 'Review stories'), L('ఆమోదించి ప్రచురించండి, మార్పులు కోరండి', 'Approve & publish, send back, reject'), 'AdminReview', c?.waiting)}
       {item('id-card-outline', L('జర్నలిస్ట్ దరఖాస్తులు', 'Journalist requests'), L('ఆధార్ చూసి ఆమోదించండి', 'Check Aadhaar and approve'), 'AdminRequests', c?.requests)}
       {item('ribbon-outline', L('జర్నలిస్టులు & పాయింట్లు', 'Journalists & points'), L('స్థాయిలు, పాయింట్లు, నిలిపివేత', 'Levels, points, suspend'), 'AdminJournalists')}
