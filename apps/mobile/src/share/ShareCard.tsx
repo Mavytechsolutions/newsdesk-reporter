@@ -3,7 +3,7 @@
  * take a picture of it, and send picture + headline + link to WhatsApp (or any app).
  * If anything fails (no WhatsApp, web preview, old phone), we fall back to sharing text.
  */
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Platform, Share as RNShare, StyleSheet, View, Linking } from 'react-native';
 import { Image } from 'expo-image';
 import { create } from 'zustand';
@@ -47,6 +47,7 @@ export function ShareCardHost() {
   const req = useShareQueue((s) => s.req);
   const ref = useRef<any>(null);
   const imageReady = useRef(false);
+  const [ratio, setRatio] = useState(4 / 5); // photo-only posts keep the picture's own shape
   const faceReady = useRef(false);
 
   useEffect(() => {
@@ -82,21 +83,26 @@ export function ShareCardHost() {
   return (
     <View style={styles.offscreen} pointerEvents="none">
       <View ref={ref} collapsable={false} style={styles.card}>
-        <View style={styles.top}>
+        {a.imageOnly && photo ? null : <View style={styles.top}>
           <T bold size={18} color="#fff" style={{ letterSpacing: 1 }}>MAVY <T bold size={18} color="#16A34A">NEWS</T></T>
           <T size={11} color="rgba(255,255,255,0.85)" style={{ fontFamily: 'NotoSansTelugu_400Regular' }}>మీ ఊరి వార్తలు · హైపర్ లోకల్</T>
-        </View>
-        {photo ? (
+        </View>}
+        {a.imageOnly && photo ? (
+          // photo-only post: the whole picture, uncropped, then who sent it and the MAVY NEWS strip
+          <Image source={{ uri: photo }} style={{ width: '100%', aspectRatio: ratio }} contentFit="contain"
+            onLoad={(e: any) => { const w = e?.source?.width, h = e?.source?.height; if (w && h) setRatio(w / h); setTimeout(() => (imageReady.current = true), 80); }}
+            onError={() => (imageReady.current = true)} />
+        ) : photo ? (
           <Image source={{ uri: photo }} style={{ width: '100%', height: 200 }} contentFit="cover"
             onLoad={() => (imageReady.current = true)} onError={() => (imageReady.current = true)} />
         ) : null /* no photo: no empty box, the headline starts right under the name bar */}
-        <View style={{ padding: 14 }}>
+        {a.imageOnly && photo ? null : <View style={{ padding: 14 }}>
           {a.isBreaking && <View style={styles.breaking}><T bold size={11} color="#fff">{te ? 'బ్రేకింగ్' : 'BREAKING'}</T></View>}
           <T bold size={19} color="#0B1220" style={{ lineHeight: 29, fontFamily: te ? 'NotoSansTelugu_700Bold' : undefined }}>{a.headline}</T>
           <T size={14.5} color="#28303F" style={{ marginTop: 6, lineHeight: 24, fontFamily: te ? 'NotoSansTelugu_400Regular' : undefined }} numberOfLines={9}>
             {a.summary}
           </T>
-        </View>
+        </View>}
         {/* who posted it: shown on every shared picture */}
         <View style={styles.byline}>
           {a.reporterPhoto ? (

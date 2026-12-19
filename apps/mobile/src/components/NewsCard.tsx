@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -66,9 +66,34 @@ export function CardActions({ a, light }: { a: ArticleCard; light?: boolean }) {
   );
 }
 
+/** A picture shown whole (no cropping), at its own shape — for photo-only posts. */
+export function FullPhoto({ uri, label, maxHeight }: { uri: string; label?: string; maxHeight?: number }) {
+  const [ratio, setRatio] = useState(4 / 5);
+  return (
+    <Image source={{ uri }} accessibilityLabel={label} cachePolicy="memory-disk" contentFit="contain"
+      onLoad={(e: any) => { const w = e?.source?.width, h = e?.source?.height; if (w && h) setRatio(w / h); }}
+      style={{ width: '100%', aspectRatio: ratio, maxHeight, backgroundColor: '#000' }} />
+  );
+}
+
 /** Compact feed card: photo, headline, short summary, meta and actions. */
 export function NewsCard({ a, onPress }: { a: ArticleCard; onPress: () => void }) {
   const th = useTheme();
+  if (a.imageOnly && a.heroImageUrl) {
+    // photo-only post: just the whole picture, then place/time and share buttons
+    return (
+      <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.card, { backgroundColor: th.card, opacity: pressed ? 0.92 : 1 }]}>
+        <FullPhoto uri={a.heroImageUrl} label={a.headline} />
+        <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
+          <Meta a={a} />
+          <View style={styles.footer}>
+            <T size={12} color={th.muted} numberOfLines={1} style={{ flex: 1 }}>{a.reporter ? `✍ ${a.reporter}` : a.sourceLabel}</T>
+            <CardActions a={a} />
+          </View>
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <Pressable onPress={onPress} accessibilityRole="button" style={({ pressed }) => [styles.card, { backgroundColor: th.card, opacity: pressed ? 0.92 : 1 }]}>
       {a.heroImageUrl || a.youtubeId ? <HeroImage a={a} height={180} /> : null}

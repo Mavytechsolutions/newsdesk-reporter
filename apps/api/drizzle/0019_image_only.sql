@@ -1,0 +1,1 @@
+ALTER TABLE "articles" ADD COLUMN "image_only" boolean DEFAULT false NOT NULL;

@@ -34,6 +34,8 @@ export interface ArticleCard {
   /** "Mandal, District, State" */
   placeLine?: string;
   scope?: Scope;
+  /** picture-only post: show just the image */
+  imageOnly?: boolean;
   /** citizen journalists only */
   reporterLevel?: JournalistLevel | null;
   sourceType: 'STAFF' | 'CITIZEN' | 'AGENCY' | 'AI_ASSISTED';
@@ -110,6 +112,7 @@ export type Scope = 'LOCAL' | 'STATE' | 'NATIONAL' | 'INTERNATIONAL';
 
 export interface MyPost {
   scope?: Scope;
+  imageOnly?: boolean;
   id: string;
   slug: string;
   status: 'SUBMITTED' | 'IN_REVIEW' | 'CHANGES_REQUESTED' | 'APPROVED' | 'SCHEDULED' | 'PUBLISHED' | 'REJECTED' | 'ARCHIVED' | 'DRAFT';

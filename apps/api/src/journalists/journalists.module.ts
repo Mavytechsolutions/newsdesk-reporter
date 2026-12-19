@@ -28,7 +28,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Transform, Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { and, desc, eq, gte, inArray, isNotNull, or, sql, SQL } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { existsSync, mkdirSync, promises as fs } from 'fs';
@@ -72,6 +72,8 @@ class PostDto {
   @IsOptional() @IsUrl({ require_tld: false, require_protocol: true }) heroImageUrl?: string | null;
   /** YouTube link — the journalist uploads the video to YouTube and pastes the link */
   @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
+  /** a picture-only post (the app fills short automatic headline/story texts) */
+  @IsOptional() @IsBoolean() imageOnly?: boolean;
 }
 class ListDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
@@ -173,6 +175,7 @@ export class JournalistsService {
     const [c] = await this.db.select().from(categories).where(eq(categories.id, dto.categoryId));
     if (!c || !c.active || c.isVirtual) throw new BadRequestException('Choose a valid news category');
     if (dto.heroImageUrl && !dto.heroImageUrl.startsWith(`${config.publicWebUrl}/media/`)) throw new BadRequestException('Upload the photo from the app');
+    if (dto.imageOnly && !dto.heroImageUrl) throw new BadRequestException('Add the photo for a photo-only post');
     const loc = dto.locationId ? (await this.locs.requireAll([dto.locationId]))[0] : null;
     const scope = scopeFor(c.slug, dto.scope, loc ? [loc.type] : []);
     if (scope === 'NATIONAL' || scope === 'INTERNATIONAL') return { scope, locationId: null };
@@ -189,7 +192,7 @@ export class JournalistsService {
     if (n >= DAILY_POST_LIMIT) throw new BadRequestException(`You can send up to ${DAILY_POST_LIMIT} stories a day. Please try tomorrow.`);
     const id = await this.db.transaction(async (tx) => {
       const [a] = await tx.insert(articles).values({
-        slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId, scope: where.scope,
+        slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly,
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (u.name ?? 'MAVY NEWS') : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
       }).returning({ id: articles.id });
@@ -210,7 +213,7 @@ export class JournalistsService {
     const where = await this.checkPost(dto);
     await this.db.transaction(async (tx) => {
       const res = await tx.update(articles).set({
-        status: 'SUBMITTED', categoryId: dto.categoryId, scope: where.scope, updatedAt: new Date(),
+        status: 'SUBMITTED', categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly, updatedAt: new Date(),
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? a.heroImageCredit ?? 'MAVY NEWS' : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
       }).where(and(eq(articles.id, id), eq(articles.status, 'CHANGES_REQUESTED'))).returning({ id: articles.id });
@@ -242,6 +245,7 @@ export class JournalistsService {
         id: a.id, slug: a.slug, status: a.status, language: t?.language, headline: t?.headline, body: t?.body,
         category: { id: a.category.id, slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
         scope: a.scope,
+        imageOnly: a.imageOnly,
         location: a.locations[0] ? { id: a.locations[0].location.id, nameEn: a.locations[0].location.nameEn, nameTe: a.locations[0].location.nameTe } : null,
         heroImageUrl: a.heroImageUrl,
         youtubeId: a.youtubeId ?? null,

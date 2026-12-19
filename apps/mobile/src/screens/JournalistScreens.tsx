@@ -417,6 +417,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [lang, setLang] = useState<'te' | 'en'>(editing?.language ?? appLang);
   const [headline, setHeadline] = useState(editing?.headline ?? '');
   const [body, setBody] = useState(editing?.body ?? '');
+  /** photo-only post: no headline or matter, readers see just the picture */
+  const [imageOnly, setImageOnly] = useState<boolean>(!!(editing as any)?.imageOnly);
   const [categoryId, setCategoryId] = useState<string | undefined>(undefined);
   const [catSheet, setCatSheet] = useState(false);
   // the National / International / state sections are chosen as the news area below, not as a topic
@@ -450,7 +452,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
         const a: any = await api(`/newsroom/articles/${editId}`);
         const t = a.translations.find((x: any) => x.language === appLang) ?? a.translations[0];
         setLoaded(a);
-        setLang(t.language); setHeadline(t.headline); setBody(t.body || t.summary);
+        setLang(t.language); setHeadline(t.headline); setBody(t.body || t.summary); setImageOnly(!!a.imageOnly);
         setKeepPhoto(a.heroImageUrl ?? null);
         setVideo(a.youtubeId ? `https://youtu.be/${a.youtubeId}` : '');
         const area: Scope = a.scope ?? 'LOCAL';
@@ -473,8 +475,15 @@ export function WriteStoryScreen({ navigation, route }: any) {
 
   const submit = async () => {
     setError('');
-    if (headline.trim().length < 10) return setError(w.needHeadline);
-    if (body.trim().length < 30) return setError(w.needBody);
+    if (imageOnly) {
+      if (!photo && !keepPhoto) return setError(L('ఫోటో జత చేయండి', 'Add the photo'));
+    } else {
+      if (headline.trim().length < 10) return setError(w.needHeadline);
+      if (body.trim().length < 30) return setError(w.needBody);
+    }
+    // a photo-only post still carries a short automatic headline/text (for search, the website and links)
+    const hl = imageOnly ? (lang === 'te' ? '📷 చిత్ర వార్త · MAVY NEWS' : '📷 Photo news · MAVY NEWS') : headline.trim();
+    const txt = imageOnly ? (lang === 'te' ? 'ఈ వార్త చిత్ర రూపంలో ఉంది. చిత్రాన్ని చూడండి — MAVY NEWS' : 'This news is shared as a picture. See the photo — MAVY NEWS') : body.trim();
     if (!categoryId) return setError(w.needCat);
     if (video.trim() && !isYoutube(video)) return setError(w.badVideo);
     let locationId: string | null = null;
@@ -490,16 +499,16 @@ export function WriteStoryScreen({ navigation, route }: any) {
       let heroImageUrl = keepPhoto;
       if (photo) heroImageUrl = (await apiUpload<{ url: string }>(asAdmin ? '/newsroom/media' : '/journalist/media', {}, photo)).url;
       if (asAdmin) {
-        const words = body.trim().split(/\s+/);
-        const summary = (words.length > 100 ? words.slice(0, 100).join(' ') + '…' : body.trim()).slice(0, 1200);
+        const words = txt.split(/\s+/);
+        const summary = (words.length > 100 ? words.slice(0, 100).join(' ') + '…' : txt).slice(0, 1200);
         if (editId) {
           if (!loaded) return;
           // keep the story's other language as it is; replace only the one edited here
           const others = loaded.translations.filter((x: any) => x.language !== lang)
             .map((x: any) => ({ language: x.language, headline: x.headline, summary: x.summary, body: x.body }));
           await api(`/newsroom/articles/${editId}`, { method: 'PATCH', body: {
-            translations: [{ language: lang, headline: headline.trim(), summary, body: body.trim() }, ...others],
-            categoryId, scope, locationIds: locationId ? [locationId] : [],
+            translations: [{ language: lang, headline: hl, summary, body: txt }, ...(imageOnly ? [] : others)],
+            categoryId, scope, imageOnly, locationIds: locationId ? [locationId] : [],
             ...(heroImageUrl ? { heroImageUrl, heroImageCredit: loaded.heroImageCredit || 'MAVY NEWS' } : { heroImageUrl: null }),
             videoUrl: video.trim() || null,
             ...(loaded.status === 'PUBLISHED' ? { correctionNote: 'Edited from the admin app' } : {}),
@@ -510,8 +519,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
           return;
         }
         const a = await api<{ id: string }>('/newsroom/articles', { method: 'POST', body: {
-          translations: [{ language: lang, headline: headline.trim(), summary, body: body.trim() }],
-          categoryId, scope, locationIds: locationId ? [locationId] : [],
+          translations: [{ language: lang, headline: hl, summary, body: txt }],
+          categoryId, scope, imageOnly, locationIds: locationId ? [locationId] : [],
           ...(heroImageUrl ? { heroImageUrl, heroImageCredit: 'MAVY NEWS' } : {}),
           videoUrl: video.trim() || null,
         } });
@@ -522,7 +531,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
         done(L('✔ వార్త ప్రచురించబడింది — ఇప్పుడు యాప్‌లో, వెబ్‌సైట్‌లో కనిపిస్తుంది.', '✔ News published — it is live in the app and on the website now.'), w.ok, () => navigation.goBack());
         return;
       }
-      const payload = { language: lang, headline: headline.trim(), body: body.trim(), categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null };
+      const payload = { language: lang, headline: hl, body: txt, categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null, imageOnly };
       if (editing) await api(`/journalist/posts/${editing.id}`, { method: 'PATCH', body: payload });
       else await api('/journalist/posts', { method: 'POST', body: payload });
       await qc.invalidateQueries({ queryKey: ['journalist'] });
@@ -547,6 +556,16 @@ export function WriteStoryScreen({ navigation, route }: any) {
         <Chip label="English" active={lang === 'en'} onPress={() => setLang('en')} />
       </View>
 
+      <T bold style={styles.label}>{L('పోస్ట్ రకం', 'Type of post')}</T>
+      <View style={styles.row}>
+        <Chip label={L('📰 వార్త (హెడ్‌లైన్ + మేటర్)', '📰 News (headline + matter)')} active={!imageOnly} onPress={() => setImageOnly(false)} />
+        <Chip label={L('🖼 ఫోటో మాత్రమే', '🖼 Only photo')} active={imageOnly} onPress={() => setImageOnly(true)} />
+      </View>
+      {imageOnly ? (
+        <T size={13} color={th.muted} style={{ marginTop: 6, lineHeight: 20 }}>
+          {L('హెడ్‌లైన్, మేటర్ అవసరం లేదు. కింద ఫోటో జత చేయండి — యాప్‌లో ఫోటో మాత్రమే పూర్తిగా కనిపిస్తుంది.', 'No headline or matter needed. Add the photo below — the app shows just the full photo.')}
+        </T>
+      ) : (<>
       <T bold style={styles.label}>{w.headline} *</T>
       {/* wraps onto several lines (a one-line box scrolls sideways, so the start of a long headline can't be reached) */}
       <TextInput value={headline} onChangeText={(v) => setHeadline(v.replace(/\s*\n\s*/g, ' '))} placeholder={w.headlinePh} placeholderTextColor={th.muted} maxLength={160}
@@ -558,6 +577,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
       <TextInput value={body} onChangeText={setBody} placeholder={w.bodyPh} placeholderTextColor={th.muted} maxLength={5000} multiline textAlignVertical="top"
         style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card, minHeight: 180, lineHeight: 26 }]} accessibilityLabel={w.body} />
       <T size={11.5} color={th.muted} style={{ textAlign: 'right', marginTop: 3 }}>{body.length} / 5000</T>
+      </>)}
 
       <View style={{ marginTop: 18 }}>
         <DropField label={`${w.category} *`} value={catList.find((c) => c.id === categoryId) ? name(catList.find((c) => c.id === categoryId)!) : null} onPress={() => setCatSheet(true)} />
@@ -590,7 +610,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
         </T>
       )}
 
-      <T bold style={styles.label}>{w.photo}</T>
+      <T bold style={styles.label}>{w.photo}{imageOnly ? ' *' : ''}</T>
       <T size={13} color={th.muted}>{w.photoHint}</T>
       {keepPhoto && !photo ? (
         <View>

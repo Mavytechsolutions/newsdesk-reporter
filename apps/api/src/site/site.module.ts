@@ -166,7 +166,7 @@ ${o.linkPreview ? '' : `<meta name="description" content="${esc(o.description)}"
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/site/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site/site.css?v=6">
+<link rel="stylesheet" href="/site/site.css?v=7">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.ogTitle ?? o.title)}">${o.ogDescription === '' ? '' : `<meta property="og:description" content="${esc(o.ogDescription ?? o.description)}">`}<meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
@@ -409,13 +409,21 @@ class SiteController {
     // The full text stays in the page (marked as app-only for Google, the way news sites mark paywalled text).
     const ua = req.get('user-agent') ?? '';
     const parts = String(a.body || a.summary || '').split(/\n{2,}/).filter((p) => p.trim());
-    const gate = /Android/i.test(ua) && parts.length > 0 && String(a.body || '').length > 200;
+    const imageOnly = !!(a as any).imageOnly && !!img;
+    const gate = !imageOnly && /Android/i.test(ua) && parts.length > 0 && String(a.body || '').length > 200;
     const firstWords = (parts[0] ?? '').split(/\s+/);
     const firstPara = `<p>${esc(firstWords.length > 45 ? firstWords.slice(0, 45).join(' ') + '…' : parts[0] ?? '')}</p>`;
     const restParas = (firstWords.length > 45 ? [firstWords.slice(45).join(' '), ...parts.slice(1)] : parts.slice(1)).map((p) => `<p>${esc(p)}</p>`).join('');
     const openApp = `intent://www.mavynews.com/n/${encodeURIComponent(a.slug)}#Intent;scheme=https;package=in.mavynews.app;S.browser_fallback_url=${encodeURIComponent(`${config.appDownloadUrl}&referrer=${encodeURIComponent(`utm_source=story&utm_content=${a.slug}`)}`)};end`;
     const other = a.availableLanguages.find((l) => l !== a.language);
-    const body = `<article class="story ${catCls(a.category.slug)}">
+    // photo-only post: just the picture (the short automatic headline is kept for screen readers and search)
+    const body = imageOnly ? `<article class="story image-only ${catCls(a.category.slug)}">
+<h1 class="sr-only">${esc(a.headline)}</h1>
+<figure class="full"><img src="${esc(img!)}" alt="${esc(a.headline)}" fetchpriority="high"></figure>
+<div class="head">${meta(ctx, card)}</div>
+<p><a class="get-app" href="${esc(config.appDownloadUrl)}">${T(ctx, 'మరిన్ని వార్తల కోసం MAVY NEWS యాప్', 'More news in the MAVY NEWS app')}</a></p>
+<div class="share"><a class="wa" href="${esc(wa)}" rel="noopener" target="_blank">${T(ctx, 'వాట్సాప్‌లో పంపండి', 'Share on WhatsApp')}</a></div>
+</article>` : `<article class="story ${catCls(a.category.slug)}">
 <div class="head"><p class="crumb"><a href="/c/${esc(a.category.slug)}">${esc(catName(ctx, card))}</a>${other ? ` &nbsp; <a href="?lang=${other}" lang="${other}">${other === 'en' ? 'Read in English' : 'తెలుగులో చదవండి'}</a>` : ''}</p>
 <h1>${esc(a.headline)}</h1>${showSummary ? `<p class="sum">${esc(a.summary)}</p>` : ''}${meta(ctx, card)}</div>
 ${(a as any).youtubeId ? `<figure class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc((a as any).youtubeId)}" title="${esc(a.headline)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>` : ''}
@@ -440,7 +448,7 @@ ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి
       // WhatsApp's link reader gets no description at all (like Way2News), so under the poster it shows only
       // "N Views, M Shares On MAVY NEWS"; Google and browsers still get the full description
       linkPreview: /WhatsApp/i.test(req.get('user-agent') ?? ''),
-      image: absolute(`/n/${a.slug}/poster.jpg?lang=${a.language}&v=${new Date(a.updatedAt as any).getTime()}-2`), body,
+      image: imageOnly ? absolute(img!) : absolute(`/n/${a.slug}/poster.jpg?lang=${a.language}&v=${new Date(a.updatedAt as any).getTime()}-2`), body,
       side: await this.sideHtml(ctx),
       jsonld: {
         '@context': 'https://schema.org', '@type': 'NewsArticle', headline: String(a.headline).slice(0, 110), description: a.summary,

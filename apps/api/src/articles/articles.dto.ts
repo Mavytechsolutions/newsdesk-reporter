@@ -21,6 +21,8 @@ export class CreateArticleDto {
   @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) locationIds: string[];
   /** LOCAL | STATE | NATIONAL | INTERNATIONAL — worked out from the places when left out */
   @IsOptional() @IsIn(['LOCAL', 'STATE', 'NATIONAL', 'INTERNATIONAL']) scope?: 'LOCAL' | 'STATE' | 'NATIONAL' | 'INTERNATIONAL';
+  /** a picture-only post */
+  @IsOptional() @IsBoolean() imageOnly?: boolean;
   @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @MaxLength(40, { each: true }) tags?: string[];
   @IsOptional() @IsBoolean() isBreaking?: boolean;
   @IsOptional() @IsBoolean() isFeatured?: boolean;
@@ -38,6 +40,8 @@ export class UpdateArticleDto {
   @IsOptional() @IsUUID() categoryId?: string;
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) locationIds?: string[];
   @IsOptional() @IsIn(['LOCAL', 'STATE', 'NATIONAL', 'INTERNATIONAL']) scope?: 'LOCAL' | 'STATE' | 'NATIONAL' | 'INTERNATIONAL';
+  /** a picture-only post */
+  @IsOptional() @IsBoolean() imageOnly?: boolean;
   @IsOptional() @IsArray() @ArrayMaxSize(15) @IsString({ each: true }) @MaxLength(40, { each: true }) tags?: string[];
   @IsOptional() @IsBoolean() isBreaking?: boolean;
   @IsOptional() @IsBoolean() isFeatured?: boolean;

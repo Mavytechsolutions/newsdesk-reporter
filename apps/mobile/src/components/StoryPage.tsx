@@ -64,7 +64,19 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
     <View style={{ height, backgroundColor: th.card }}>
       <Animated.View style={{ flex: 1, transform: [{ translateX: dx }] }} {...pan.panHandlers}>
         <Pressable onPress={onTap ?? open} style={{ flex: 1 }} accessibilityRole="button" accessibilityLabel={a.headline}>
-          {hasPhoto ? (
+          {a.imageOnly && a.heroImageUrl ? (
+            // photo-only post: the whole picture fills the page (nothing cropped), place / time / reporter under it
+            <View style={{ flex: 1, paddingBottom: BAR }}>
+              <View style={{ flex: 1, backgroundColor: '#000', marginTop: topSpace }}>
+                <Image source={{ uri: a.heroImageUrl }} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory-disk" priority="high" accessibilityLabel={a.headline} />
+                <View style={styles.brand}><T bold size={11} color="#fff">MAVY <T bold size={11} color="#7CE3A1">NEWS</T></T></View>
+              </View>
+              <View style={[styles.row, { paddingHorizontal: 18, paddingVertical: 10 }]}>
+                {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 6, backgroundColor: th.border }} contentFit="cover" /> : null}
+                <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
+              </View>
+            </View>
+          ) : hasPhoto ? (
             <View>
               <HeroImage a={a} height={imageH} instant />
               {a.isBreaking ? <View style={[styles.breaking, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
@@ -79,7 +91,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
               <T bold size={12} color={th.muted}>MAVY <T bold size={12} color={th.green}>NEWS</T></T>
             </View>
           )}
-          <View style={{ paddingHorizontal: 18, paddingTop: hasPhoto ? 14 : 12, flex: 1 }}>
+          {a.imageOnly && a.heroImageUrl ? null : <View style={{ paddingHorizontal: 18, paddingTop: hasPhoto ? 14 : 12, flex: 1 }}>
             <T bold size={hasPhoto ? 21 : 24} style={{ lineHeight: hasPhoto ? 31 : 35 }} numberOfLines={hasPhoto ? 3 : 4}>{a.headline}</T>
             <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.9 }} numberOfLines={a.hasMore || a.summary.length > 260 ? summaryLines - 1 : summaryLines}>{a.summary}</T>
             {a.hasMore || a.summary.length > 260 ? (
@@ -92,7 +104,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
               <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
               {a.reporterLevel === 'SENIOR' ? <Ionicons name="ribbon" size={14} color="#D4A017" style={{ marginLeft: 4 }} accessibilityLabel="Senior Journalist" /> : null}
             </View>
-          </View>
+          </View>}
         </Pressable>
       </Animated.View>
 

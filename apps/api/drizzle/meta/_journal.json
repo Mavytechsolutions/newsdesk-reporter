@@ -134,6 +134,13 @@
       "when": 1797568357154,
       "tag": "0018_news_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797643157698,
+      "tag": "0019_image_only",
+      "breakpoints": true
     }
   ]
 }

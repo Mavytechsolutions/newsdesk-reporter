@@ -116,6 +116,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
   async create(dto: CreateArticleDto, actor: AuthUser, ip: string) {
     this.validateContent(dto.translations, dto.heroImageUrl, dto.heroImageCredit);
     const cat = await this.assertCategory(dto.categoryId);
+    if (dto.imageOnly && !dto.heroImageUrl) throw new BadRequestException('Add the photo for a photo-only post');
     let locs = await this.locationsSvc.requireAll(dto.locationIds);
     const scope = this.resolveScope(cat.slug, dto.scope, locs);
     if (scope === 'NATIONAL' || scope === 'INTERNATIONAL') locs = [];
@@ -128,6 +129,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         authorId: actor.id,
         categoryId: dto.categoryId,
         scope,
+        imageOnly: dto.imageOnly ?? false,
         isBreaking: dto.isBreaking ?? false,
         isFeatured: dto.isFeatured ?? false,
         sourceType: dto.sourceType ?? 'STAFF',
@@ -336,6 +338,8 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       reporterPhoto: deskStory(a) ? null : a.author?.photoUrl ?? null,
       /** LOCAL | STATE | NATIONAL | INTERNATIONAL */
       scope: a.scope,
+      /** picture-only post: show just the image */
+      imageOnly: a.imageOnly,
       /** "Mandal, District, State" of the story ("India" / "World" for national / international news) */
       placeLine: this.placeLine(a, t?.language ?? lang),
       /** set for citizen journalists: JUNIOR | JOURNALIST | SENIOR (senior shows a badge) */

@@ -4,7 +4,7 @@ import * as Speech from 'expo-speech';
 import { Ionicons } from '@expo/vector-icons';
 import { useArticle, useReaction, markRead, shareArticle, useToggleSave } from '../api/hooks';
 import { MoreSheet } from '../components/StoryPage';
-import { HeroImage, Meta } from '../components/NewsCard';
+import { FullPhoto, HeroImage, Meta } from '../components/NewsCard';
 import { VideoPlayer } from '../components/VideoPlayer';
 import { ReactionButton, ReactionSummary } from '../components/Reactions';
 import { Chip, ErrorState, FeedSkeleton, T } from '../components/ui';
@@ -61,11 +61,12 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: th.card }} contentContainerStyle={{ paddingBottom: 40 }}>
-      {a.youtubeId ? <VideoPlayer id={a.youtubeId} width={winW} /> : a.heroImageUrl ? <HeroImage a={a} height={240} /> : null}
+      {a.imageOnly && a.heroImageUrl ? <FullPhoto uri={a.heroImageUrl} label={a.headline} />
+        : a.youtubeId ? <VideoPlayer id={a.youtubeId} width={winW} /> : a.heroImageUrl ? <HeroImage a={a} height={240} /> : null}
       {a.heroImageCredit ? <T size={11} color={th.muted} style={{ paddingHorizontal: 16, paddingTop: 4 }}>{t.photo}: {a.heroImageCredit}</T> : null}
       <View style={{ padding: 16 }}>
         <Meta a={a} />
-        <T bold size={23} style={{ marginTop: 8 }}>{a.headline}</T>
+        {a.imageOnly ? null : <T bold size={23} style={{ marginTop: 8 }}>{a.headline}</T>}
         <T size={12} color={th.muted} style={{ marginTop: 8 }}>
           {lang === 'te' ? 'ప్రచురణకర్త' : 'Publisher'}: MAVY NEWS · {a.reporter ? `${t.by}: ${a.reporter} · ` : ''}{t.source}: {a.sourceLabel} · {new Date(a.publishedAt).toLocaleString(lang === 'te' ? 'te-IN' : 'en-IN', { dateStyle: 'medium', timeStyle: 'short' })}
           {a.updatedAt > a.publishedAt ? ` · ${t.updated} ${timeAgo(a.updatedAt, t)}` : ''}
@@ -87,8 +88,10 @@ function ArticleBody({ a, lang, setLang, navigation }: { a: ArticleCard; lang: '
             a.availableLanguages.map((l) => <Chip key={l} label={l === 'te' ? 'తెలుగు' : 'English'} active={l === lang} onPress={() => setLang(l)} />)}
         </View>
 
-        <T size={17} bold style={{ marginTop: 6 }}>{a.summary}</T>
-        {(a.body ?? '').split(/\n{2,}/).map((p, i) => <T key={i} size={17} style={{ marginTop: 14 }}>{p}</T>)}
+        {a.imageOnly ? null : <>
+          <T size={17} bold style={{ marginTop: 6 }}>{a.summary}</T>
+          {(a.body ?? '').split(/\n{2,}/).map((p, i) => <T key={i} size={17} style={{ marginTop: 14 }}>{p}</T>)}
+        </>}
 
         {a.tags?.length ? (
           <View style={styles.wrap}>{a.tags.map((tag) => <Chip key={tag} label={`#${tag}`} onPress={() => navigation.navigate('Explore', { q: tag })} />)}</View>
