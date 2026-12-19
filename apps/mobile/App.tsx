@@ -25,6 +25,7 @@ import { CommentsScreen } from './src/screens/CommentsScreen';
 import { ShareCardHost } from './src/share/ShareCard';
 import { BookmarksScreen, HistoryScreen, LoginScreen, ProfileScreen, TopicsScreen, VideosScreen } from './src/screens/OtherScreens';
 import { BecomeJournalistScreen, JournalistDeskScreen, JournalistWatcher, WriteStoryScreen } from './src/screens/JournalistScreens';
+import { PaperClipScreen } from './src/screens/PaperClipScreen';
 import { AdminHomeScreen, AdminJournalistsScreen, AdminLoginScreen, AdminPasswordScreen, AdminRequestsScreen, AdminReviewScreen, AdminSubAdminsScreen } from './src/screens/AdminScreens';
 
 const queryClient = new QueryClient({
@@ -128,6 +129,7 @@ function Root() {
           <Stack.Screen name="AdminLogin" component={AdminLoginScreen} options={{ title: '', presentation: 'modal' }} />
           <Stack.Screen name="AdminPassword" component={AdminPasswordScreen} options={{ title: '' }} />
           <Stack.Screen name="Admin" component={AdminHomeScreen} options={{ title: language === 'te' ? 'అడ్మిన్ ప్యానెల్' : 'Admin panel' }} />
+          <Stack.Screen name="PaperClip" component={PaperClipScreen} options={{ title: language === 'te' ? 'పేపర్ క్లిప్పింగ్స్' : 'Paper clippings' }} />
           <Stack.Screen name="AdminReview" component={AdminReviewScreen} options={{ title: language === 'te' ? 'వార్తల సమీక్ష' : 'Review stories' }} />
           <Stack.Screen name="AdminRequests" component={AdminRequestsScreen} options={{ title: language === 'te' ? 'జర్నలిస్ట్ దరఖాస్తులు' : 'Journalist requests' }} />
           <Stack.Screen name="AdminJournalists" component={AdminJournalistsScreen} options={{ title: language === 'te' ? 'జర్నలిస్టులు' : 'Journalists' }} />

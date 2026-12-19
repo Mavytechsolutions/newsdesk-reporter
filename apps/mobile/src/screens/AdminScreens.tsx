@@ -252,6 +252,7 @@ export function AdminHomeScreen({ navigation }: any) {
       </View>
       {counts.isError ? <T color={th.red} style={{ marginBottom: 8 }}>{errText(counts.error)}</T> : null}
       {item('create-outline', L('✍ వార్త రాయండి', '✍ Write news'), L('హెడ్‌లైన్, వార్త, ఫోటో — వెంటనే ప్రచురణ', 'Headline, matter, photo — published at once'), 'WriteStory', undefined, { admin: true })}
+      {item('document-text-outline', L('📰 పేపర్ క్లిప్పింగ్స్ (ప్రయోగం)', '📰 Paper clippings (test)'), L('పేపర్ కటింగ్ లాంటి చిత్రం — షేర్ మాత్రమే, ఫీడ్‌లో కాదు', 'Newspaper-cutting picture — share only, not in the feed'), 'PaperClip')}
       {item('newspaper-outline', L('వార్తల సమీక్ష', 'Review stories'), L('ఆమోదించి ప్రచురించండి, మార్పులు కోరండి', 'Approve & publish, send back, reject'), 'AdminReview', c?.waiting)}
       {item('id-card-outline', L('జర్నలిస్ట్ దరఖాస్తులు', 'Journalist requests'), L('ఆధార్ చూసి ఆమోదించండి', 'Check Aadhaar and approve'), 'AdminRequests', c?.requests)}
       {item('ribbon-outline', L('జర్నలిస్టులు & పాయింట్లు', 'Journalists & points'), L('స్థాయిలు, పాయింట్లు, నిలిపివేత', 'Levels, points, suspend'), 'AdminJournalists')}
