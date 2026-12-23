@@ -26,12 +26,12 @@ export interface PosterStory {
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** One block of wrapped text as a transparent picture. */
-async function text(s: string, opts: { size: number; bold?: boolean; color: string; width: number; spacing?: number; markup?: boolean }) {
+async function text(s: string, opts: { size: number; bold?: boolean; color: string; width: number; spacing?: number; markup?: boolean; center?: boolean }) {
   const { data, info } = await sharp({
     text: {
       text: `<span foreground="${opts.color}" size="${Math.round(opts.size * 1024 * 0.75)}">${opts.markup ? s : xml(s)}</span>`,
       fontfile: opts.bold ? BOLD : REG, font: `Noto Sans Telugu ${opts.bold ? 'Bold' : ''}`.trim(),
-      width: opts.width, wrap: 'word-char', rgba: true, spacing: opts.spacing ?? Math.round(opts.size * 0.45), dpi: 72,
+      width: opts.width, wrap: 'word-char', rgba: true, align: opts.center ? 'centre' : 'left', spacing: opts.spacing ?? Math.round(opts.size * 0.45), dpi: 72,
     },
   }).png().toBuffer({ resolveWithObject: true });
   return { img: data, w: info.width, h: info.height };
@@ -121,6 +121,42 @@ export async function renderPoster(a: PosterStory): Promise<Buffer> {
   }
 
   return sharp({ create: { width: PW, height: PH, channels: 3, background: '#FFFFFF' } })
+    .composite(layers).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
+}
+
+/**
+ * Preview picture for a VIDEO story, like a Facebook reel shared on WhatsApp: the headline in yellow on a black band,
+ * the video's picture with a big play button, and a small MAVY NEWS mark.
+ */
+export async function renderVideoPoster(a: PosterStory): Promise<Buffer> {
+  const VW = 640, P = 20;
+  const layers: OverlayOptions[] = [];
+  const head = await fitted(a.headline, 150, { size: 36, bold: true, color: '#FFE600', width: VW - P * 2, spacing: 6, center: true });
+  const bandH = head.h + 34;
+  layers.push({ input: head.img, top: 17, left: Math.round((VW - head.w) / 2) });
+  let thumb: Buffer | null = null;
+  if (a.youtubeId) {
+    for (const q of ['maxresdefault', 'sddefault', 'hqdefault']) {
+      thumb = await load(`https://i.ytimg.com/vi/${a.youtubeId}/${q}.jpg`);
+      if (thumb && thumb.length > 2000) break; // YouTube sends a tiny grey picture when a size is missing
+    }
+  }
+  if (!thumb) thumb = await load(a.heroImageUrl);
+  const vh = 560;
+  const pic = thumb
+    ? await sharp(thumb).resize(VW, vh, { fit: 'cover', position: 'attention' }).jpeg().toBuffer().catch(() => null)
+    : null;
+  layers.push({ input: pic ?? rect(VW, vh, '#1F2937'), top: bandH, left: 0 });
+  // play button
+  const pb = 150;
+  const play = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${pb}" height="${pb}"><circle cx="${pb / 2}" cy="${pb / 2}" r="${pb / 2 - 2}" fill="rgba(0,0,0,0.55)"/><circle cx="${pb / 2}" cy="${pb / 2}" r="${pb / 2 - 26}" fill="rgba(0,0,0,0.35)"/><path d="M${pb * 0.4} ${pb * 0.3} L${pb * 0.4} ${pb * 0.7} L${pb * 0.72} ${pb * 0.5} Z" fill="#fff"/></svg>`);
+  layers.push({ input: play, top: bandH + Math.round((vh - pb) / 2), left: Math.round((VW - pb) / 2) });
+  // MAVY NEWS mark
+  const mark = await text('MAVY <span foreground="#22C55E">NEWS</span>', { size: 24, bold: true, color: '#FFFFFF', width: 220, markup: true });
+  const mw = mark.w + 24, mh = mark.h + 14;
+  layers.push({ input: rect(mw, mh, 'rgba(11,31,58,0.85)', 8), top: bandH + vh - mh - 16, left: VW - mw - 16 });
+  layers.push({ input: mark.img, top: bandH + vh - mh - 16 + 7, left: VW - mw - 16 + 12 });
+  return sharp({ create: { width: VW, height: bandH + vh, channels: 3, background: '#000000' } })
     .composite(layers).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
 }
 

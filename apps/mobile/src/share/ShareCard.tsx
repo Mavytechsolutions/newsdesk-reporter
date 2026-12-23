@@ -10,7 +10,7 @@ import { create } from 'zustand';
 import * as Haptics from 'expo-haptics';
 import type { ArticleCard } from '../api/types';
 import { api } from '../api/client';
-import { captureAndShare } from './capture';
+import { captureAndShare, shareLink } from './capture';
 import { T } from '../components/ui';
 
 type Via = 'any' | 'whatsapp';
@@ -36,6 +36,11 @@ export async function shareArticle(a: ArticleCard, via: Via = 'any') {
   Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
   api(`/articles/${a.id}/share`, { method: 'POST' }).catch(() => undefined);
   if (Platform.OS === 'web') return textOnly(a, via);
+  // video stories go as a link, like a Facebook reel on WhatsApp: a big video card with
+  // "views • likes | Video by MAVY NEWS"; tapping it opens the video in the app (or the Play Store)
+  if (a.youtubeId && !a.imageOnly) {
+    try { return await shareLink(a.shareUrl, a.headline, via); } catch { /* fall back to the picture */ }
+  }
   await new Promise<void>((resolve) => {
     useShareQueue.setState({ req: { a, via, done: resolve } });
     setTimeout(resolve, 15000); // never leave the button stuck

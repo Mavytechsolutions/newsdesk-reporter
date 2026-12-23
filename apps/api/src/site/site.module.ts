@@ -11,7 +11,7 @@
  *   /robots.txt /sitemap.xml /news-sitemap.xml
  * Language: ?lang=te|en (remembered in a cookie). Telugu by default.
  */
-import { renderPoster } from './poster';
+import { renderPoster, renderVideoPoster } from './poster';
 import { Controller, Get, Injectable, Module, NotFoundException, Param, Query, Req, Res } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { and, desc, eq, gte, isNotNull, lt, sql, SQL } from 'drizzle-orm';
@@ -166,7 +166,7 @@ ${o.linkPreview ? '' : `<meta name="description" content="${esc(o.description)}"
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/site/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site/site.css?v=7">
+<link rel="stylesheet" href="/site/site.css?v=8">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.ogTitle ?? o.title)}">${o.ogDescription === '' ? '' : `<meta property="og:description" content="${esc(o.ogDescription ?? o.description)}">`}<meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
@@ -380,7 +380,7 @@ class SiteController {
     const key = `${a.id}|${a.language}|${new Date(a.updatedAt as any).getTime()}`;
     let jpg = this.posters.get(key);
     if (!jpg) {
-      jpg = await renderPoster(a as any);
+      jpg = (a as any).youtubeId && !(a as any).imageOnly ? await renderVideoPoster(a as any) : await renderPoster(a as any);
       if (this.posters.size > 300) this.posters.delete(this.posters.keys().next().value!);
       this.posters.set(key, jpg);
     }
@@ -410,7 +410,9 @@ class SiteController {
     const ua = req.get('user-agent') ?? '';
     const parts = String(a.body || a.summary || '').split(/\n{2,}/).filter((p) => p.trim());
     const imageOnly = !!(a as any).imageOnly && !!img;
-    const gate = !imageOnly && /Android/i.test(ua) && parts.length > 0 && String(a.body || '').length > 200;
+    // a video story opened on an Android phone: the video's picture and one button that opens it in the app (or Play Store)
+    const videoGate = !imageOnly && !!(a as any).youtubeId && /Android/i.test(ua) && !/WhatsApp/i.test(ua);
+    const gate = !imageOnly && !videoGate && /Android/i.test(ua) && parts.length > 0 && String(a.body || '').length > 200;
     const firstWords = (parts[0] ?? '').split(/\s+/);
     const firstPara = `<p>${esc(firstWords.length > 45 ? firstWords.slice(0, 45).join(' ') + '…' : parts[0] ?? '')}</p>`;
     const restParas = (firstWords.length > 45 ? [firstWords.slice(45).join(' '), ...parts.slice(1)] : parts.slice(1)).map((p) => `<p>${esc(p)}</p>`).join('');
@@ -426,7 +428,9 @@ class SiteController {
 </article>` : `<article class="story ${catCls(a.category.slug)}">
 <div class="head"><p class="crumb"><a href="/c/${esc(a.category.slug)}">${esc(catName(ctx, card))}</a>${other ? ` &nbsp; <a href="?lang=${other}" lang="${other}">${other === 'en' ? 'Read in English' : 'తెలుగులో చదవండి'}</a>` : ''}</p>
 <h1>${esc(a.headline)}</h1>${showSummary ? `<p class="sum">${esc(a.summary)}</p>` : ''}${meta(ctx, card)}</div>
-${(a as any).youtubeId ? `<figure class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc((a as any).youtubeId)}" title="${esc(a.headline)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>` : ''}
+${videoGate ? `<a class="video-gate" href="${esc(openApp)}"><img src="https://i.ytimg.com/vi/${esc((a as any).youtubeId)}/hqdefault.jpg" alt="${esc(a.headline)}"><span class="play" aria-hidden="true"></span></a>
+<div class="app-gate"><a class="gate-btn" href="${esc(openApp)}">${T(ctx, '▶ వీడియో MAVY NEWS యాప్‌లో చూడండి', '▶ Watch the video in the MAVY NEWS app')}</a>
+<p class="gate-note">${T(ctx, 'యాప్ లేకపోతే Play Store తెరుచుకుంటుంది — ఉచితంగా డౌన్‌లోడ్ చేసుకోండి.', 'No app yet? Play Store opens — it is free.')}</p></div>` : (a as any).youtubeId ? `<figure class="video"><iframe src="https://www.youtube-nocookie.com/embed/${esc((a as any).youtubeId)}" title="${esc(a.headline)}" loading="lazy" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></figure>` : ''}
 ${img ? `<figure><img src="${esc(img)}" alt="" width="1280" height="720" fetchpriority="high">${a.heroImageCredit ? `<figcaption>${T(ctx, 'ఫోటో', 'Photo')}: ${esc(a.heroImageCredit)}</figcaption>` : ''}</figure>` : ''}
 ${gate ? `<div class="text">${firstPara}</div>
 <div class="text paywall locked">${restParas}</div>
@@ -443,7 +447,10 @@ ${card.related?.length ? `<div class="sec-head"><h2>${T(ctx, 'ఇలాంటి
       title: `${a.headline} | MAVY NEWS`, description: a.summary, canonical: url, og: 'article',
       // the preview picture is the news poster (photo + headline + story), like Way2News links on WhatsApp;
       // the poster already has the headline and story, so the card's text stays short (Google still gets the full title)
-      ogTitle: `${compactNum((a as any).viewCount ?? 0)} Views, ${compactNum((a as any).shareCount ?? 0)} Shares On MAVY NEWS`,
+      // like a Facebook reel on WhatsApp: "6.2M views • 177K likes | Video by MAVY NEWS"
+      ogTitle: (a as any).youtubeId && !imageOnly
+        ? `${compactNum((a as any).viewCount ?? 0)} views • ${compactNum((a as any).likeCount ?? 0)} likes | Video by MAVY NEWS`
+        : `${compactNum((a as any).viewCount ?? 0)} Views, ${compactNum((a as any).shareCount ?? 0)} Shares On MAVY NEWS`,
       ogDescription: '',
       // WhatsApp's link reader gets no description at all (like Way2News), so under the poster it shows only
       // "N Views, M Shares On MAVY NEWS"; Google and browsers still get the full description
