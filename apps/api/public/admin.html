@@ -12,7 +12,7 @@
 *{box-sizing:border-box}
 body{margin:0;font-family:'MAVY Telugu','Noto Sans Telugu','Noto Sans',system-ui,-apple-system,sans-serif;background:var(--bg);color:var(--text);font-size:16px}
 header{background:var(--navy);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:5}
-header .logo{font-weight:800;letter-spacing:1px;font-size:19px;flex:1}header .logo b{color:var(--green)}
+header .logo{font-weight:800;letter-spacing:1px;font-size:19px;flex:1;display:flex;align-items:center;gap:10px}.logo-plate{background:#fff;border-radius:8px;padding:3px 6px;display:inline-flex}.logo-plate img{height:32px;width:auto;display:block}header .logo b{color:var(--green)}
 header .who{font-size:13px;opacity:.85}
 button{font:inherit;cursor:pointer}
 .btn{border:0;border-radius:12px;padding:13px 18px;font-weight:700;font-size:16px;background:var(--green);color:#fff}
@@ -127,7 +127,7 @@ table.users td .sub{font-size:12px;color:var(--muted)}
 </head>
 <body>
 <header>
-  <div class="logo">MAVY <b>NEWS</b> · Admin</div>
+  <div class="logo"><span class="logo-plate"><img src="/site/logo.png?v=1" alt="MAVY NEWS" height="32"></span> Admin</div>
   <a class="link" href="/newsroom">✍ Newsroom</a>
   <span class="who" id="who"></span>
   <button class="link hidden" id="logout">Log out</button>

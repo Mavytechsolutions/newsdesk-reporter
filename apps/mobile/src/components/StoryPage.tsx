@@ -7,6 +7,7 @@
  * Tap the story to show/hide the top bar; swipe left to open the full story.
  */
 import React, { useMemo, useRef, useState } from 'react';
+import { Logo } from './Logo';
 import { Animated, Modal, PanResponder, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { levelName } from '../screens/JournalistScreens';
 import { Ionicons } from '@expo/vector-icons';
@@ -69,7 +70,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
             <View style={{ flex: 1, paddingBottom: BAR }}>
               <View style={{ flex: 1, backgroundColor: '#000', marginTop: topSpace }}>
                 <Image source={{ uri: a.heroImageUrl }} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory-disk" priority="high" accessibilityLabel={a.headline} />
-                <View style={styles.brand}><T bold size={11} color="#fff">MAVY <T bold size={11} color="#7CE3A1">NEWS</T></T></View>
+                <Logo height={20} style={styles.brand} />
               </View>
               <View style={[styles.row, { paddingHorizontal: 18, paddingVertical: 10 }]}>
                 {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 6, backgroundColor: th.border }} contentFit="cover" /> : null}
@@ -80,7 +81,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
             <View>
               <HeroImage a={a} height={imageH} instant />
               {a.isBreaking ? <View style={[styles.breaking, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
-              <View style={styles.brand}><T bold size={11} color="#fff">MAVY <T bold size={11} color="#7CE3A1">NEWS</T></T></View>
+              <Logo height={20} style={styles.brand} />
               {a.heroImageCredit ? <T size={9} color="rgba(255,255,255,0.85)" style={styles.credit}>📷 {a.heroImageCredit}</T> : null}
             </View>
           ) : (
@@ -88,7 +89,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
               {a.isBreaking ? <View style={[styles.tag, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
               <View style={[styles.tag, { backgroundColor: accent }]}><T bold size={12} color="#fff">{name(a.category)}</T></View>
               <View style={{ flex: 1 }} />
-              <T bold size={12} color={th.muted}>MAVY <T bold size={12} color={th.green}>NEWS</T></T>
+              <Logo height={22} />
             </View>
           )}
           {a.imageOnly && a.heroImageUrl ? null : <View style={{ paddingHorizontal: 18, paddingTop: hasPhoto ? 14 : 12, flex: 1 }}>
@@ -234,7 +235,7 @@ const styles = StyleSheet.create({
   credit: { position: 'absolute', right: 8, bottom: 6, textShadowColor: '#000', textShadowRadius: 3 },
   tag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6, marginRight: 8 },
   breaking: { position: 'absolute', left: 12, top: 12, paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6 },
-  brand: { position: 'absolute', left: 12, bottom: 10, backgroundColor: 'rgba(0,0,0,0.55)', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 4 },
+  brand: { position: 'absolute', left: 12, bottom: 10 },
   bar: { position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', alignItems: 'center', borderTopWidth: StyleSheet.hairlineWidth, paddingHorizontal: 4 },
   slot: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   wa: { width: 54, height: 54, borderRadius: 27, backgroundColor: '#1FAF54', alignItems: 'center', justifyContent: 'center', marginTop: -18, elevation: 4, shadowColor: '#000', shadowOpacity: 0.2, shadowRadius: 4, shadowOffset: { width: 0, height: 2 } },

@@ -32,7 +32,7 @@ const SITE_DIR = path.join(process.cwd(), 'public', 'site');
 const SITE_FILES: Record<string, string> = {
   'site.css': 'text/css', 'site.js': 'text/javascript', 'anek-telugu.woff2': 'font/woff2', 'anek-latin.woff2': 'font/woff2',
   'icon-192.png': 'image/png', 'icon-512.png': 'image/png', 'apple-touch-icon.png': 'image/png', 'favicon.png': 'image/png',
-  'OFL-anek-telugu.txt': 'text/plain',
+  'OFL-anek-telugu.txt': 'text/plain', 'logo.png': 'image/png',
 };
 const CAT_COLORS: Record<string, string> = {
   'andhra-pradesh': '#0E7490', telangana: '#BE185D', national: '#EA580C', international: '#4338CA', politics: '#B45309',
@@ -166,7 +166,7 @@ ${o.linkPreview ? '' : `<meta name="description" content="${esc(o.description)}"
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/site/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site/site.css?v=8">
+<link rel="stylesheet" href="/site/site.css?v=9">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.ogTitle ?? o.title)}">${o.ogDescription === '' ? '' : `<meta property="og:description" content="${esc(o.ogDescription ?? o.description)}">`}<meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
@@ -176,7 +176,7 @@ ${ld}
 <body>
 <a class="skip" href="#main">${T(ctx, 'వార్తలకు వెళ్లండి', 'Skip to news')}</a>
 <header class="mast"><div class="wrap">
-  <a class="brand" href="/" aria-label="MAVY NEWS"><b>MAVY <span>NEWS</span></b><small>${esc(today)}</small></a>
+  <a class="brand" href="/" aria-label="MAVY NEWS"><span class="logo-plate"><img src="/site/logo.png?v=1" alt="MAVY NEWS" width="110" height="48"></span><small>${esc(today)}</small></a>
   <nav class="lang" aria-label="${T(ctx, 'భాష', 'Language')}"><a href="${esc(langLink(ctx, 'te'))}" ${ctx.lang === 'te' ? 'aria-current="true"' : ''} lang="te">తెలుగు</a><a href="${esc(langLink(ctx, 'en'))}" ${ctx.lang === 'en' ? 'aria-current="true"' : ''} lang="en">English</a></nav>
   <a class="contact-link" href="/contact">${T(ctx, 'సంప్రదించండి', 'Contact us')}</a>
   ${config.appDownloadUrl ? `<a class="get-app" href="${esc(config.appDownloadUrl)}">${T(ctx, 'యాప్ డౌన్‌లోడ్', 'Get the app')}</a>` : ''}
@@ -192,7 +192,7 @@ ${o.band ?? ''}
 <aside class="side">${o.side ?? ''}</aside>
 </div>
 <footer class="foot"><div class="wrap">
-  <div><b>MAVY <span>NEWS</span></b><p>${T(ctx, 'ఆంధ్రప్రదేశ్, తెలంగాణ అంతటా స్థానిక వార్తలు — తెలుగులో, ఇంగ్లీష్‌లో.', 'Local news from all of Andhra Pradesh and Telangana, in Telugu and English.')}</p><small>© ${new Date().getFullYear()} MAVY TECH SOLUTIONS PVT LTD</small></div>
+  <div><span class="logo-plate"><img src="/site/logo.png?v=1" alt="MAVY NEWS" width="138" height="60"></span><p>${T(ctx, 'ఆంధ్రప్రదేశ్, తెలంగాణ అంతటా స్థానిక వార్తలు — తెలుగులో, ఇంగ్లీష్‌లో.', 'Local news from all of Andhra Pradesh and Telangana, in Telugu and English.')}</p><small>© ${new Date().getFullYear()} MAVY TECH SOLUTIONS PVT LTD</small></div>
   <ul><li><a href="/contact">${T(ctx, 'మమ్మల్ని సంప్రదించండి', 'Contact us')}</a></li><li><a href="/delete-account">${T(ctx, 'ఖాతా తొలగింపు', 'Delete account')}</a></li><li><a href="/about">${T(ctx, 'మా గురించి', 'About us')}</a></li><li><a href="/grievance">${T(ctx, 'ఫిర్యాదులు (గ్రీవెన్స్)', 'Grievances')}</a></li><li><a href="/privacy">${T(ctx, 'గోప్యతా విధానం', 'Privacy policy')}</a></li></ul>
   <ul>${config.appDownloadUrl ? `<li><a href="${esc(config.appDownloadUrl)}">${T(ctx, 'యాప్ డౌన్‌లోడ్ (Android)', 'Download the Android app')}</a></li>` : ''}<li><a href="/c/breaking">${T(ctx, 'బ్రేకింగ్ న్యూస్', 'Breaking news')}</a></li><li><a href="/d/dist-anantapur">${T(ctx, 'అనంతపురం వార్తలు', 'Anantapur news')}</a></li><li><a href="/d/dist-sri-sathya-sai">${T(ctx, 'శ్రీ సత్యసాయి వార్తలు', 'Sri Sathya Sai news')}</a></li></ul>
 </div></footer>
@@ -226,8 +226,13 @@ function meta(ctx: Ctx, a: Card) {
 }
 const catName = (ctx: Ctx, a: Card) => (ctx.lang === 'te' ? a.category.nameTe : a.category.nameEn);
 
+/** a photo-only post on the website lists: just its picture, whole (no auto title or text) */
+function photoOnly(ctx: Ctx, a: Card, img: string) {
+  return `<li class="item photo-only ${catCls(a.category.slug)}"><a href="/n/${esc(a.slug)}"><img src="${esc(img)}" alt="${esc(catName(ctx, a))}" loading="lazy">${meta(ctx, a)}</a></li>`;
+}
 function lead(ctx: Ctx, a: Card) {
   const img = media(a.heroImageUrl);
+  if ((a as any).imageOnly && img) return `<ul class="list">${photoOnly(ctx, a, img)}</ul>`;
   const top = img
     ? `<img class="photo" src="${esc(img)}" alt="" width="1280" height="720" fetchpriority="high">`
     : `<div class="slate"><span class="cat">${esc(catName(ctx, a))}</span><h2>${esc(a.headline)}</h2></div>`;
@@ -237,6 +242,7 @@ ${img ? `<span class="cat">${esc(catName(ctx, a))}</span><h2>${esc(a.headline)}<
 function list(ctx: Ctx, items: Card[]) {
   return `<ul class="list">${items.map((a) => {
     const img = media(a.heroImageUrl);
+    if ((a as any).imageOnly && img) return photoOnly(ctx, a, img);
     return `<li class="item ${catCls(a.category.slug)}"><a href="/n/${esc(a.slug)}"><div><span class="cat">${esc(catName(ctx, a))}</span><h3>${esc(a.headline)}</h3><p>${esc(a.summary)}</p>${meta(ctx, a)}</div>${img ? `<img class="thumb" src="${esc(img)}" alt="" loading="lazy" width="108" height="80">` : '<span></span>'}</a></li>`;
   }).join('')}</ul>`;
 }

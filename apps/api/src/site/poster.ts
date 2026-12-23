@@ -23,6 +23,19 @@ export interface PosterStory {
   reporter?: string | null; reporterPhoto?: string | null; placeLine?: string;
 }
 
+const LOGO = [path.resolve(__dirname, '..', '..', 'assets', 'brand', 'logo.png'), path.resolve(process.cwd(), 'assets', 'brand', 'logo.png')].find((f) => existsSync(f));
+
+/** The MAVY NEWS logo on a small white plate (the logo has a white background), height h. */
+async function logoPlate(h: number): Promise<{ img: Buffer; w: number; h: number } | null> {
+  if (!LOGO) return null;
+  const inner = h - 8;
+  const logo = await sharp(LOGO).resize({ height: inner }).png().toBuffer({ resolveWithObject: true });
+  const w = logo.info.width + 12;
+  const img = await sharp({ create: { width: w, height: h, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
+    .composite([{ input: rect(w, h, '#FFFFFF', 7), top: 0, left: 0 }, { input: logo.data, top: 4, left: 6 }]).png().toBuffer();
+  return { img, w, h };
+}
+
 const xml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** One block of wrapped text as a transparent picture. */
@@ -89,7 +102,7 @@ export async function renderPoster(a: PosterStory): Promise<Buffer> {
   layers.push({ input: rect(PW, stripH, NAVY), top: y, left: 0 });
   const tag = await text(te ? 'మీ ఊరి వార్తలు. యాప్ డౌన్‌లోడ్ చేయండి' : 'Your local news. Download the app', { size: 22, color: '#FFFFFF', width: 360 });
   layers.push({ input: tag.img, top: y + Math.round((stripH - tag.h) / 2), left: P });
-  const logo = await text('MAVY <span foreground="#22C55E">NEWS</span>', { size: 32, bold: true, color: '#FFFFFF', width: 240, markup: true });
+  const logo = (await logoPlate(stripH - 12)) ?? (await text('MAVY <span foreground="#22C55E">NEWS</span>', { size: 32, bold: true, color: '#FFFFFF', width: 240, markup: true }));
   layers.push({ input: logo.img, top: y + Math.round((stripH - logo.h) / 2), left: PW - P - logo.w });
   y += stripH;
 
@@ -152,10 +165,8 @@ export async function renderVideoPoster(a: PosterStory): Promise<Buffer> {
   const play = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${pb}" height="${pb}"><circle cx="${pb / 2}" cy="${pb / 2}" r="${pb / 2 - 2}" fill="rgba(0,0,0,0.55)"/><circle cx="${pb / 2}" cy="${pb / 2}" r="${pb / 2 - 26}" fill="rgba(0,0,0,0.35)"/><path d="M${pb * 0.4} ${pb * 0.3} L${pb * 0.4} ${pb * 0.7} L${pb * 0.72} ${pb * 0.5} Z" fill="#fff"/></svg>`);
   layers.push({ input: play, top: bandH + Math.round((vh - pb) / 2), left: Math.round((VW - pb) / 2) });
   // MAVY NEWS mark
-  const mark = await text('MAVY <span foreground="#22C55E">NEWS</span>', { size: 24, bold: true, color: '#FFFFFF', width: 220, markup: true });
-  const mw = mark.w + 24, mh = mark.h + 14;
-  layers.push({ input: rect(mw, mh, 'rgba(11,31,58,0.85)', 8), top: bandH + vh - mh - 16, left: VW - mw - 16 });
-  layers.push({ input: mark.img, top: bandH + vh - mh - 16 + 7, left: VW - mw - 16 + 12 });
+  const plate = await logoPlate(52);
+  if (plate) layers.push({ input: plate.img, top: bandH + vh - plate.h - 16, left: VW - plate.w - 16 });
   return sharp({ create: { width: VW, height: bandH + vh, channels: 3, background: '#000000' } })
     .composite(layers).jpeg({ quality: 80, mozjpeg: true }).toBuffer();
 }

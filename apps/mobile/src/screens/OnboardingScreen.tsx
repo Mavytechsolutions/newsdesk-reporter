@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Logo } from '../components/Logo';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { T } from '../components/ui';
@@ -28,7 +29,7 @@ export function OnboardingScreen() {
   };
   return (
     <View style={[styles.wrap, { backgroundColor: th.navy, paddingTop: insets.top + 60 }]}>
-      <T bold size={38} color="#fff" style={{ letterSpacing: 2 }}>MAVY <T bold size={38} color={th.green}>NEWS</T></T>
+      <Logo height={78} />
       <T color="rgba(255,255,255,0.8)" size={16} style={{ marginTop: 6 }}>మీ ఊరి వార్తలు · Your local news</T>
       <View style={{ flex: 1 }} />
       <T color="#fff" size={16} style={{ marginBottom: 14 }}>మీ భాషను ఎంచుకోండి / Choose your language</T>

@@ -4,6 +4,7 @@
  * Nothing is posted to the news feed. The last logo, place and source line are remembered on this phone.
  */
 import React, { useRef, useState } from 'react';
+import { LOGO_FULL } from '../components/Logo';
 import { Alert, Image as RNImage, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { Image } from 'expo-image';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -129,7 +130,7 @@ export function PaperClipScreen() {
               <RNImage source={{ uri: prefs.logo }} resizeMode="contain" style={{ width: '62%', aspectRatio: logoRatio }}
                 onLoad={(e: any) => { const s = e?.nativeEvent?.source; if (s?.width && s?.height) setLogoRatio(s.width / s.height); }} />
             ) : (
-              <T bold size={26} color="#0B1F3A">MAVY <T bold size={26} color="#16A34A">NEWS</T></T>
+              <RNImage source={LOGO_FULL} resizeMode="contain" style={{ width: '62%', aspectRatio: 800 / 401 }} />
             )}
           </View>
           <View style={styles.box}>

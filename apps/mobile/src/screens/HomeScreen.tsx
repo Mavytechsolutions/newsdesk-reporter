@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { Logo } from '../components/Logo';
 import { Animated, FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useIsFocused } from '@react-navigation/native';
@@ -54,7 +55,7 @@ export function HomeScreen({ navigation }: any) {
     <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)} style={[styles.header, { paddingTop: insets.top + 6, backgroundColor: th.header }]}>
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <T bold size={20} color="#fff" style={{ letterSpacing: 1 }}>MAVY <T bold size={20} color={th.green}>NEWS</T></T>
+          <Logo height={26} style={{ marginBottom: 4 }} />
           <Pressable onPress={() => navigation.navigate('Places')} style={styles.row} accessibilityRole="button" accessibilityLabel={t.myPlaces}>
             <Ionicons name="location" size={13} color={th.green} />
             <T size={12} color="rgba(255,255,255,0.85)" numberOfLines={1} style={{ marginLeft: 3, maxWidth: 200 }}>{placeLabel}</T>

@@ -4,6 +4,7 @@
  * If anything fails (no WhatsApp, web preview, old phone), we fall back to sharing text.
  */
 import React, { useEffect, useRef, useState } from 'react';
+import { Logo } from '../components/Logo';
 import { Platform, Share as RNShare, StyleSheet, View, Linking } from 'react-native';
 import { Image } from 'expo-image';
 import { create } from 'zustand';
@@ -89,7 +90,7 @@ export function ShareCardHost() {
     <View style={styles.offscreen} pointerEvents="none">
       <View ref={ref} collapsable={false} style={styles.card}>
         {a.imageOnly && photo ? null : <View style={styles.top}>
-          <T bold size={18} color="#fff" style={{ letterSpacing: 1 }}>MAVY <T bold size={18} color="#16A34A">NEWS</T></T>
+          <Logo height={30} />
           <T size={11} color="rgba(255,255,255,0.85)" style={{ fontFamily: 'NotoSansTelugu_400Regular' }}>మీ ఊరి వార్తలు · హైపర్ లోకల్</T>
         </View>}
         {a.imageOnly && photo ? (
@@ -127,7 +128,7 @@ export function ShareCardHost() {
           <T size={11} color="#fff" style={{ flex: 1, fontFamily: 'NotoSansTelugu_400Regular' }}>
             {te ? 'పూర్తి వార్త MAVY NEWS యాప్‌లో' : 'Full story on the MAVY NEWS app'}
           </T>
-          <View style={styles.badge}><T bold size={11} color="#0B1F3A">MAVY NEWS</T></View>
+          <Logo height={22} />
         </View>
       </View>
     </View>

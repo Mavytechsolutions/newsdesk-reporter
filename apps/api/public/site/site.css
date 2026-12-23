@@ -203,3 +203,12 @@ figure.video iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .video-gate .play{position:absolute;left:50%;top:50%;width:76px;height:76px;margin:-38px 0 0 -38px;border-radius:50%;background:rgba(0,0,0,.6)}
 .video-gate .play::after{content:"";position:absolute;left:30px;top:22px;border-style:solid;border-width:16px 0 16px 26px;border-color:transparent transparent transparent #fff}
 .app-gate .gate-btn + .gate-note{margin-top:10px}
+
+/* MAVY NEWS logo on a white plate (the logo has a white background) */
+.logo-plate{display:inline-flex;background:#fff;border-radius:8px;padding:3px 7px;align-self:flex-start}
+.logo-plate img{display:block;height:44px;width:auto}
+.brand small{margin-top:4px}
+footer .logo-plate img{height:52px}
+@media (max-width:520px){.logo-plate img{height:36px}}
+.list .item.photo-only a{display:block}
+.list .item.photo-only img{width:100%;height:auto;border-radius:10px;display:block;margin-bottom:6px}
