@@ -241,6 +241,33 @@ adminMids();
   });
   S.imported.import2 = Date.now(); save(); console.log('NTR committee: added', added);
 })();
+(function importSathyaSai() { // Sri Sathya Sai district list (Dec 2026): add new people, move existing ones to this district
+  S.imported = S.imported || {};
+  if (S.imported.import3 || !process.env.SEED_KEY) return;
+  let rows = [];
+  try {
+    const b = Buffer.from(fs.readFileSync(path.join(__dirname, 'import3.enc'), 'utf8'), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.SEED_KEY, 'hex'), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));
+    rows = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+  } catch (e) { console.error('sathya sai read failed', e.message); return; }
+  let added = 0, moved = 0, posts = [];
+  rows.forEach(r => {
+    const m = r.p && S.members.find(x => x.phone === r.p && x.status !== 'removed');
+    if (m) {
+      if (m.admin) return;
+      if (m.district !== r.d) {
+        if (isPres(m)) return; // never move a district President automatically
+        if (m.post !== 'Member') { posts.push(m.name + ' (' + m.post + ')'); m.post = 'Member'; m.no = 0; }
+        m.district = r.d; moved++;
+      }
+      if (r.a) m.area = r.a; if (!m.note && r.note) m.note = r.note;
+      return;
+    }
+    S.members.push(blank({ id: 'm' + (S.seq++), phone: r.p, name: r.n, org: r.c, media: r.media, district: r.d, area: r.a, address: r.ad, note: r.note || '', status: 'approved', mid: nextMid(), approvedAt: Date.now(), approvedBy: 'import' }));
+    added++;
+  });
+  S.imported.import3 = Date.now(); save(); console.log('Sathya Sai: added', added, 'moved', moved, posts.length ? 'posts cleared: ' + posts.join(', ') : '');
+})();
 adminMids();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
