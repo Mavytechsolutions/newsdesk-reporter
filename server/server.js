@@ -268,6 +268,19 @@ adminMids();
   });
   S.imported.import3 = Date.now(); save(); console.log('Sathya Sai: added', added, 'moved', moved, posts.length ? 'posts cleared: ' + posts.join(', ') : '');
 })();
+(function removePrint() { // print-media people taken off the list (Surya newspaper, Sri Sathya Sai)
+  S.imported = S.imported || {};
+  if (S.imported.remove2 || !process.env.SEED_KEY) return;
+  let rows = [];
+  try {
+    const b = Buffer.from(fs.readFileSync(path.join(__dirname, 'remove2.enc'), 'utf8'), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.SEED_KEY, 'hex'), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));
+    rows = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+  } catch (e) { console.error('remove2 read failed', e.message); return; }
+  let n = 0;
+  rows.forEach(r => { const m = S.members.find(x => x.phone === r.p && !x.admin && x.status !== 'removed'); if (m && !isLead(m)) { m.status = 'removed'; m.post = 'Member'; m.no = 0; m.removed = { by: 'admin', approvedBy: 'admin', at: Date.now(), reason: 'Print media, not broadcast' }; n++; } });
+  S.imported.remove2 = Date.now(); save(); console.log('removed', n, 'print-media members');
+})();
 adminMids();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
