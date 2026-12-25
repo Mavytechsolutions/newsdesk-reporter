@@ -294,6 +294,34 @@ nav.tabs .badge{top:2px;left:58%;box-shadow:0 0 0 2px var(--card)}
   .login-hero img{animation:float 4s ease-in-out infinite}@keyframes float{50%{transform:translateY(-6px)}}
   .act.alert .ic{animation:pulse 2.4s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,255,255,.12)}}
 }
+
+/* ================= v3: calm, simple, easy to find ================= */
+:root{--grad:var(--red)}
+.hero,.hpills{display:none}
+.hhead{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:12px;padding:14px 16px;background:var(--red);color:#fff;border-radius:0 0 20px 20px}
+.hhead h1{margin:1px 0;font-size:19px;line-height:1.2;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hhead small{display:block;font-size:12.5px;opacity:.9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hhead .av{box-shadow:0 0 0 3px rgba(255,255,255,.35);background:#fff;color:var(--red)}
+main.home{padding-top:16px}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:4px 0 8px}
+.tile{all:unset;box-sizing:border-box;cursor:pointer;background:var(--card);border-radius:18px;padding:14px 6px 12px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;box-shadow:var(--sh1);min-height:118px;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.tile:active{transform:scale(.96)}
+.tile:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.ti{position:relative;width:52px;height:52px;border-radius:16px;background:var(--redsoft);color:var(--red);display:grid;place-items:center}
+.ti svg{width:26px;height:26px}.ti>b{font:800 24px/1 var(--F)}
+.ti .badge{position:absolute;top:-6px;right:-8px}
+.tl{font-weight:700;font-size:14px;line-height:1.2;color:var(--ink)}
+.ts{font-size:11.5px;line-height:1.25;color:var(--mut)}
+.alertb{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:flex;align-items:center;gap:12px;background:var(--red);color:#fff;border-radius:16px;padding:12px 14px;margin:0 0 10px}
+.alertb>b{flex:none;width:40px;height:40px;border-radius:12px;background:rgba(255,255,255,.2);display:grid;place-items:center;font:800 18px/1 var(--F)}
+.alertb span{flex:1;font-size:13px;opacity:.95}.alertb strong{display:block;font-size:15px;opacity:1}
+.alertb i{font-style:normal;font-size:22px;opacity:.8}
+.sec2{display:flex;justify-content:space-between;align-items:baseline;margin:22px 2px 10px}
+.sec2 h2{font-size:17px;margin:0}.sec2 a{color:var(--red);font-weight:700;text-decoration:none;font-size:14px}
+.mh{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:14px 10px 4px}
+header.bar{background:var(--red)}header.bar::before{display:none}
+.btn{background:var(--red)}.act.alert{background:var(--red)}
+@media(max-width:350px){.tiles{grid-template-columns:repeat(2,1fr)}}
 </style>
 </head>
 <body>
@@ -424,12 +452,12 @@ function givePost(m,key){
 }
 
 /* ---------- icons ---------- */
-const IC={menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',playf:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',plus:'<path d="M12 5v14M5 12h14"/>',news:'<path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',wa:'<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1z"/><path d="M9 8.6c.2-.4.5-.5.8-.5h.5l.9 2-.6.8c.5 1 1.3 1.8 2.3 2.3l.8-.6 2 .9v.5c0 .3-.1.6-.5.8-.5.3-1.4.4-2.6-.2a8 8 0 01-3.4-3.4c-.6-1.2-.5-2.1-.2-2.6z"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',inbox:'<path d="M4 5h16v14H4zM4 13h5l1 2h4l1-2h5"/>',send:'<path d="M3 11l18-8-8 18-2-8z"/>',team:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3.5-6 7-6s7 2 7 6M15 14c3 0 6 1.5 6 5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>',map:'<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
+const IC={pay:'<path d="M7 5h10M7 9h10M7 5c5 0 6 2 6 4s-2 4-6 4l6 6"/>',useradd:'<circle cx="10" cy="8" r="4"/><path d="M3 20c0-4 3-6 7-6s7 2 7 6M19 8v6M16 11h6"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>',menu:'<path d="M4 7h16M4 12h16M4 17h16"/>',out:'<path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/>',playf:'<path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none"/>',plus:'<path d="M12 5v14M5 12h14"/>',news:'<path d="M4 5h13v14H6a2 2 0 01-2-2zM17 9h3v8a2 2 0 01-2 2"/><path d="M7.5 9h6M7.5 12.5h6M7.5 16h4"/>',phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A16 16 0 013 6a2 2 0 012-2"/>',wa:'<path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1112 20.5a8.4 8.4 0 01-4.1-1.1z"/><path d="M9 8.6c.2-.4.5-.5.8-.5h.5l.9 2-.6.8c.5 1 1.3 1.8 2.3 2.3l.8-.6 2 .9v.5c0 .3-.1.6-.5.8-.5.3-1.4.4-2.6-.2a8 8 0 01-3.4-3.4c-.6-1.2-.5-2.1-.2-2.6z"/>',dl:'<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>',trash:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/>',inbox:'<path d="M4 5h16v14H4zM4 13h5l1 2h4l1-2h5"/>',send:'<path d="M3 11l18-8-8 18-2-8z"/>',team:'<circle cx="9" cy="8" r="3.5"/><circle cx="17" cy="9" r="2.5"/><path d="M2 20c0-4 3.5-6 7-6s7 2 7 6M15 14c3 0 6 1.5 6 5"/>',me:'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.5 3.5-7 8-7s8 2.5 8 7"/>',card:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.4 3-2.4s2.4.8 3 2.4M14 10h4M14 13h3"/>',check:'<circle cx="12" cy="12" r="9"/><path d="M7.5 12.5l3 3 6-6.5"/>',map:'<path d="M9 4l-6 2v14l6-2 6 2 6-2V4l-6 2z M9 4v14M15 6v14"/>',star:'<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',msg:'<path d="M4 5h16v11H9l-5 4z"/>'};
 const ic=k=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${IC[k]}</svg>`;
 const bar=(t,s,back=true)=>`<header class="bar">${back?'<button class="back" data-act="back" aria-label="Back">‹</button>':`<img class="logo" src="${LOGO}" alt="">`}<div class="grow"><h1>${esc(t)}</h1>${s?`<small>${esc(s)}</small>`:''}</div>${!back&&V.me&&me()&&me().status==='approved'?`<button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button>`:''}</header>`;
 function tabs(){
   const v=me(),u=unread(v),pc=pendingFor(v).length,L=isLeader(v);
-  const T=L?[['home','Home','home'],['inbox','Inbox','inbox'],['send','Send','send'],['members',v.admin||v.head?'Districts':'My team','team'],['me','Me','me']]:[['home','Home','home'],['inbox','Inbox','inbox'],['committees','Committee','team'],['idcard','Card','card'],['me','Me','me']];
+  const T=L?[['home','Home','home'],['inbox','Inbox','inbox'],['members',v.admin||v.head?'Districts':'My team','team'],['me','Me','me']]:[['home','Home','home'],['inbox','Messages','inbox'],['idcard','My card','card'],['me','Me','me']];
   return `<nav class="tabs">${T.map(([k,l,i])=>`<button data-act="tab" data-v="${k}" class="${V.view===k||(k==='members'&&['district'].includes(V.view))?'on':''}">${ic(i)}${l}${k==='inbox'&&u?`<span class="badge">${u}</span>`:''}${k==='members'&&pc?`<span class="badge">${pc}</span>`:''}</button>`).join('')}</nav>`;
 }
 const person=(m,extra='',act='member')=>`<button class="it" data-act="${act}" data-id="${m.id}">${av(m,'sm')}<span class="tx"><b>${esc(m.name||'(name not added)')}</b><span class="mut">${esc(role(m))}${m.org?' · '+esc(m.org):''}</span>${extra}</span><span class="chev">›</span></button>`;
@@ -503,25 +531,51 @@ function waiting(){
   ${idCard(m)}<button class="btn ghost" data-act="logout">Log out</button></main>`;
 }
 function home(){
-  const v=me(),L=isLeader(v),pend=pendingFor(v),ns=myNotices(v),sc=scope(v);
-  const members=approved().filter(m=>sc.includes(m.district)&&m.id!==v.id);
-  const sent=S.msgs.filter(x=>x.kind==='notice'&&x.from===v.id).length;
-  const lead=leaders(v);
-  return `<div class="hero"><div class="row"><label class="photo-pick" style="margin:0;position:relative" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av lg ph" style="width:64px;height:64px;border-radius:50%;border:3px solid #fff">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span><span style="position:absolute;right:-2px;bottom:-2px;width:24px;height:24px;border-radius:50%;background:#fff;color:#d6001c;display:grid;place-items:center">${ic('camera').replace('<svg','<svg width="14" height="14"')}</span></label><div class="grow"><p>Namaskaram</p><h2>${esc(v.name)}</h2><p>${esc(role(v))}</p></div><button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button></div><div class="hpills">${v.mid&&!v.admin||v.mid&&/^2027/.test(v.mid)?`<span>APBJA${esc(v.mid)}</span>`:''}${v.district?`<span>📍 ${esc(v.district)}</span>`:'<span>📍 Andhra Pradesh</span>'}<span>${new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'})}</span></div></div>
-  <main style="padding-top:0"><div class="lift">${L?`<div class="stats"><button class="stat" data-act="tab" data-v="members"><b>${members.length}</b><span>${v.admin?'All members':'Members'}</span></button><button class="stat ${pend.length?'hot':''}" data-act="tab" data-v="members"><b>${pend.length}</b><span>To approve</span></button><button class="stat" data-act="tab" data-v="inbox"><b>${unread(v)}</b><span>Unread</span></button></div>`
-  :needsFee(v)?`<button class="idmini" data-act="tab" data-v="idcard" style="border:2px solid var(--red)"><span class="av" style="background:var(--redsoft);color:var(--red)">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut" style="display:block">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:`<button class="idmini" data-act="tab" data-v="idcard">${av(v)}<span class="grow"><b>My membership card</b><span class="mut" style="display:block">APBJA${esc(v.mid)} · tap to open</span></span><span class="ver" style="margin:0"><i>✓</i>Verified</span></button>`}</div>
-  <div style="margin-top:16px">
-  ${L&&needsFee(v)?`<button class="act alert" data-act="tab" data-v="idcard"><span class="ic">₹</span><span class="grow"><b>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</b><span class="mut">₹${FEE} a year · get your membership card</span></span><span class="chev">›</span></button>`:''}
-  ${myDues(v).map(d=>`<button class="act alert" data-act="opendue" data-id="${d.id}"><span class="ic">₹</span><span class="grow"><b>Pay ₹${d.amount.toLocaleString('en-IN')}: ${esc(d.title)}</b><span class="mut">${d.due?'Last date '+dDate(d.due)+' · ':''}tap to pay</span></span><span class="chev">›</span></button>`).join('')}
-  ${removalsFor(v).length?`<button class="act alert" data-act="open" data-v="removals" style="background:#15171c"><span class="ic">${ic('trash')}</span><span class="grow"><b>${removalsFor(v).length} removal ${removalsFor(v).length===1?'request':'requests'}</b><span class="mut">A President wants to remove a member. Tap to decide.</span></span><span class="chev">›</span></button>`:''}
-  ${!v.photo?`<label class="act photo-pick" style="cursor:pointer"><input type="file" accept="image/*" data-photo="me"><span class="ic">${ic('camera')}</span><span class="grow"><b>Add your profile photo</b><span class="mut">It appears on your membership card</span></span><span class="ph" style="display:none"></span><span class="chev">›</span></label>`:''}
-  ${pend.length?`<button class="act alert" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><span class="ic">${ic('check')}</span><span class="grow"><b>${pend.length} new ${pend.length===1?'member is':'members are'} waiting</b><span class="mut">Tap to approve</span></span><span class="chev">›</span></button>`:''}
-  ${S.posts.length||v.admin?`<div class="sec" style="display:flex;justify-content:space-between;align-items:center">LATEST NEWS ${S.posts.length?`<a href="#" data-act="open" data-v="news" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>
-  ${v.admin?`<button class="btn ghost" data-act="compose" style="margin:0 0 12px">${ic('plus')} Post news</button>`:''}
-  ${S.posts.slice(0,1).map(x=>newsItem(x)).join('')}${S.posts.slice(1,4).map(x=>newsItem(x,true)).join('')}`:''}
-  </div>
-  ${lead.length?`<div class="sec">MY LEADERS</div><div class="card list" style="padding:2px 12px">${lead.map(x=>`<div class="it" style="cursor:default">${av(x,'sm')}<span class="tx"><b>${esc(x.name||'+91 '+ph5(x.phone))}</b><span class="mut">${esc(role(x))}</span>${x.phone?`<span class="mut">${pt(x.phone)}</span>`:''}</span><span class="row" style="gap:6px;flex:none">${contactBtns(x,v,false)}</span></div>`).join('')}</div>`:''}
-  <div class="sec" style="display:flex;justify-content:space-between">LATEST NOTICES ${ns.length?`<a href="#" data-act="tab" data-v="inbox" style="color:var(--red);letter-spacing:0">See all</a>`:''}</div>${ns.length?ns.slice(0,3).map(noticeCard).join(''):'<p class="mut">No notices yet.</p>'}
+  const v=me(),L=isLeader(v),pend=pendingFor(v),ns=myNotices(v),u=unread(v),rm=removalsFor(v).length,dues=myDues(v);
+  const T=(act,view,icon,label,sub,badge,extra='')=>`<button class="tile" data-act="${act}" data-v="${view}" ${extra}><span class="ti">${IC[icon]?ic(icon):`<b>${icon}</b>`}${badge?`<span class="badge">${badge}</span>`:''}</span><span class="tl">${label}</span>${sub?`<span class="ts">${sub}</span>`:''}</button>`;
+  let tiles=[];
+  if(v.admin) tiles=[
+    T('open','approvals','check','Approvals',pend.length?pend.length+' waiting':'All done',pend.length),
+    T('tab','members','team','Districts','Members & teams'),
+    T('tab','send','send','Send message','Notice to members'),
+    T('compose','','news','Post news','Shows on Home'),
+    T('tab','inbox','inbox','Inbox','',u),
+    T('open','payments','₹','Payments','Fee collected'),
+    T('open','dues','pay','Payment requests','Insurance etc.'),
+    T('open','statecom','star','State committee',''),
+    T('open','convcom','star','Convening committee',''),
+    T('open','alldata','dl','Download data','Excel / PDF'),
+    T('open','heads','check','In-charges','Heads & regions'),
+    T('menu','','gear','More','All options')];
+  else if(L) tiles=[
+    T(isLead(v)?'tab':'tab','members','check','Approvals',pend.length?pend.length+' waiting':'All done',pend.length),
+    T('tab','members','team',v.head?'My districts':'My team','Members & posts'),
+    ...(isLead(v)?[T('open','addm','useradd','Add member','For others')]:[]),
+    T('tab','send','send','Send message','To your team'),
+    T('tab','inbox','inbox','Inbox','',u),
+    T('tab','idcard','card','My card',needsFee(v)?'Pay fee':'Membership'),
+    T('open','news','news','News',''),
+    T('open','committees','star','Committees',''),
+    T('tab','me','me','My profile','')];
+  else tiles=[
+    T('tab','idcard','card','My card',needsFee(v)?'Pay ₹'+FEE+' to unlock':'Membership card'),
+    T('tab','inbox','inbox','Messages','Notices & chat',u),
+    T('open','news','news','News','From APBJA'),
+    T('tab','committees','team','My committee','Leaders & contacts'),
+    T('tab','me','me','My profile','Edit details'),
+    T('open','kyc','card','ID & nominee',kycDone(v)?'Filled':'Add details')];
+  const alerts=[
+    ...(needsFee(v)&&!v.admin?[`<button class="alertb" data-act="tab" data-v="idcard"><b>₹</b><span><strong>${v.paid?'Renew membership for '+yearNow():'Pay ₹'+FEE+' membership fee'}</strong>To get your membership card</span><i>›</i></button>`]:[]),
+    ...dues.map(d=>`<button class="alertb" data-act="opendue" data-id="${d.id}"><b>₹</b><span><strong>Pay ₹${d.amount.toLocaleString('en-IN')} · ${esc(d.title)}</strong>${d.due?'Last date '+dDate(d.due):'Tap to pay'}</span><i>›</i></button>`),
+    ...(pend.length?[`<button class="alertb" data-act="${v.admin?'open':'tab'}" data-v="${v.admin?'approvals':'members'}"><b>${pend.length}</b><span><strong>New ${pend.length===1?'member':'members'} waiting</strong>Tap to approve</span><i>›</i></button>`]:[]),
+    ...(rm?[`<button class="alertb" data-act="open" data-v="removals"><b>${rm}</b><span><strong>Removal ${rm===1?'request':'requests'}</strong>Tap to decide</span><i>›</i></button>`]:[])];
+  return `<header class="hhead"><label class="photo-pick" style="margin:0" aria-label="Change profile photo"><input type="file" accept="image/*" data-photo="me"><span class="av ph" style="width:52px;height:52px">${v.photo?`<img src="${v.photo}" alt="">`:ini(v.name)}</span></label>
+  <div class="grow"><small>Namaskaram</small><h1>${esc(v.name)}</h1><small>${esc(role(v))}</small></div><button class="menub" data-act="menu" aria-label="Open menu">${ic('menu')}</button></header>
+  <main class="home">
+  ${alerts.join('')}
+  <div class="tiles">${tiles.join('')}</div>
+  ${S.posts.length?`<div class="sec2"><h2>Latest news</h2><a href="#" data-act="open" data-v="news">See all ›</a></div>${S.posts.slice(0,1).map(x=>newsItem(x)).join('')}${S.posts.slice(1,3).map(x=>newsItem(x,true)).join('')}`:''}
+  ${ns.length?`<div class="sec2"><h2>Latest notices</h2><a href="#" data-act="tab" data-v="inbox">See all ›</a></div>${ns.slice(0,2).map(noticeCard).join('')}`:''}
   </main>`+tabs();
 }
 function noticeCard(x){
@@ -962,12 +1016,13 @@ function drawer(){
   const it=(act,view,icon,label,badge)=>`<button class="mi ${V.view===view?'on':''}" data-act="mgo" data-a="${act}" data-v="${view}">${ic(icon)}<span>${label}</span>${badge?`<span class="badge">${badge}</span>`:''}</button>`;
   return `<div class="scrim" data-act="menu-close"></div><aside class="drawer" role="dialog" aria-label="Menu"><div class="dh"><img src="${LOGO}" alt=""><div class="grow"><b>${esc(v.name)}</b><span>${esc(role(v))}</span></div><button class="menub" data-act="menu-close" aria-label="Close menu" style="font-size:26px">×</button></div><nav>
   ${it('tab','home','home','Home')}${it('open','news','news','News')}${it('tab','inbox','inbox','Inbox',u)}
-  <div class="msep"></div>
+  <div class="mh">${L?'Work':'Association'}</div>
   ${L?it('tab','send','send','Send message'):''}
   ${v.admin?it('open','approvals','check','Approvals',pc):isLead(v)?it('tab','members','check','Approvals',pc):''}
   ${L?it('tab','members','team',v.admin||v.head?'Districts':'My team'):''}
   ${v.admin?it('open','payments','card','Payments'):''}
   ${v.admin?it('open','dues','card','Payment requests'):myDues(v).length?it('opendue','due','card','Payment due',myDues(v).length):''}
+  ${v.admin?'<div class="mh">Admin settings</div>':''}
   ${v.admin?it('open','alldata','dl','Download all data'):''}
   ${v.admin?it('open','chlist','news','Channel list'):''}
   ${v.admin?it('open','desig','team','Designations'):''}
@@ -976,7 +1031,7 @@ function drawer(){
   ${v.admin?it('open','heads','check','Heads and In-charges'):''}
   ${it(L?'open':'tab','committees','team',v.admin||v.head?'Committees':'My committee')}
   ${removalsFor(v).length?it('open','removals','trash','Removal requests',removalsFor(v).length):''}
-  <div class="msep"></div>
+  <div class="mh">Me</div>
   ${it('tab','idcard','card','My membership card')}${it('tab','me','me','My profile')}${v.admin?'':it('open','kyc','me','ID & nominee details')}
   <button class="mi" data-act="logout">${ic('out')}<span>Log out</span></button></nav></aside>`;
 }
