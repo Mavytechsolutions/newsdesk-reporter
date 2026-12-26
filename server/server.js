@@ -281,6 +281,40 @@ adminMids();
   rows.forEach(r => { const m = S.members.find(x => x.phone === r.p && !x.admin && x.status !== 'removed'); if (m && !isLead(m)) { m.status = 'removed'; m.post = 'Member'; m.no = 0; m.removed = { by: 'admin', approvedBy: 'admin', at: Date.now(), reason: 'Print media, not broadcast' }; n++; } });
   S.imported.remove2 = Date.now(); save(); console.log('removed', n, 'print-media members');
 })();
+(function importVizag() { // Visakhapatnam district: committee + member list (Dec 2026)
+  S.imported = S.imported || {};
+  if (S.imported.import4 || !process.env.SEED_KEY) return;
+  let rows = [];
+  try {
+    const b = Buffer.from(fs.readFileSync(path.join(__dirname, 'import4.enc'), 'utf8'), 'base64');
+    const d = crypto.createDecipheriv('aes-256-gcm', Buffer.from(process.env.SEED_KEY, 'hex'), b.subarray(0, 12)); d.setAuthTag(b.subarray(12, 28));
+    rows = JSON.parse(zlib.gunzipSync(Buffer.concat([d.update(b.subarray(28)), d.final()])).toString());
+  } catch (e) { console.error('vizag read failed', e.message); return; }
+  let added = 0, moved = 0, existing = 0, posts = 0; const skipped = [];
+  S.extraD = S.extraD || [];
+  ['Deputy Secretary', 'Organising Secretary'].forEach(p => { if (!dPosts().some(q => q[0] === p)) S.extraD.push(p); });
+  rows.forEach(r => {
+    const same = [r.p, r.alt].filter(Boolean).map(p => S.members.find(x => x.phone === p)).filter(Boolean);
+    let m = same.find(x => x.status !== 'removed') || same[0];
+    if (m) {
+      if (m.admin || (m.district !== r.d && isPres(m))) { skipped.push(r.n); return; } // never change an admin or move another district's President
+      if (m.status === 'removed' && !(m.removed && m.removed.by === 'import')) { skipped.push(r.n); return; } // removed by a person: leave it
+      if (m.district !== r.d) { m.district = r.d; m.area = ''; m.post = 'Member'; m.no = 0; moved++; } else existing++;
+      if (m.status !== 'approved') { m.status = 'approved'; delete m.removed; m.approvedAt = Date.now(); m.approvedBy = 'import'; if (!m.mid) m.mid = nextMid(); }
+      if (!m.name) m.name = r.n; if (!m.org) { m.org = r.c; m.media = r.media; } if (!m.note && r.note) m.note = r.note;
+    } else {
+      m = blank({ id: 'm' + (S.seq++), phone: r.p, name: r.n, org: r.c, media: r.media, district: r.d, area: '', address: r.ad, note: r.note || '', status: 'approved', mid: nextMid(), approvedAt: Date.now(), approvedBy: 'import' });
+      S.members.push(m); added++;
+    }
+    if (!r.post || m.post !== 'Member') return; // keep a designation already given in the app
+    const def = dPosts().find(q => q[0] === r.post); if (!def) return;
+    const holders = S.members.filter(x => x !== m && x.district === r.d && x.post === r.post && x.status === 'approved');
+    if (def[1] === 1) { if (holders.length) { skipped.push(r.n + ' as ' + r.post); return; } m.post = r.post; m.no = 0; }
+    else { m.post = r.post; m.no = 1 + Math.max(0, ...holders.map(x => x.no || 0)); }
+    posts++;
+  });
+  S.imported.import4 = Date.now(); save(); console.log('Vizag: added', added, 'moved', moved, 'already there', existing, 'designations', posts, 'skipped', skipped.length ? skipped.join(', ') : 0);
+})();
 adminMids();
 function setPresident(d, m) { const old = presOf(d); if (old && old.id !== m.id) { old.post = 'Member'; old.no = 0; } m.district = d; m.post = 'President'; m.no = 0; m.status = 'approved'; if (!m.mid) m.mid = nextMid(); if (!m.approvedAt) m.approvedAt = Date.now(); }
 function givePost(m, key) {
