@@ -128,6 +128,10 @@ const CATEGORIES: [string, string, string, boolean][] = [
   ['weather', 'Weather', 'వాతావరణం', false],
   ['jobs', 'Jobs', 'ఉద్యోగాలు', false],
   ['general', 'General', 'సాధారణ వార్తలు', false],
+  ['government', 'Government', 'ప్రభుత్వం', false],
+  ['devotional', 'Devotional', 'భక్తి', false],
+  ['cinema', 'Cinema', 'సినిమా', false],
+  ['district', 'District News', 'జిల్లా వార్తలు', false],
   ['local', 'Local News', 'స్థానిక వార్తలు', true],
 ];
 

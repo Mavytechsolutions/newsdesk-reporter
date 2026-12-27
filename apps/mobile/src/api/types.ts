@@ -52,6 +52,12 @@ export interface ArticleCard {
   shareCount: number;
   heroImageUrl: string | null;
   heroImageCredit: string | null;
+  /** share poster: BREAKING | EXCLUSIVE | DEVELOPING | OFFICIAL */
+  newsStatus?: string | null;
+  /** when the incident happened */
+  incidentAt?: string | null;
+  /** poster place strip in both languages: "Village, Mandal, District" */
+  posterPlace?: { te: string; en: string } | null;
   /** YouTube video id when the story has a video */
   youtubeId?: string | null;
   publishedAt: string;

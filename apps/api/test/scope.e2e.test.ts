@@ -59,4 +59,22 @@ describe('News area (scope)', () => {
     expect(items.find((x: any) => x.headline === 'India wins the cricket series')).toMatchObject({ scope: 'NATIONAL', placeLine: 'India', locations: [] });
     expect((await h.get(api('/feed?tab=sports&lang=en')).expect(200)).body.items.find((x: any) => x.headline === 'Local cricket match held').placeLine).toBe('Anantapur, Andhra Pradesh');
   });
+
+  it('keeps the share-poster details (status, incident time, place in both languages, new topics)', async () => {
+    const as = { Authorization: `Bearer ${admin}` };
+    const cats = (await h.get(api('/categories')).expect(200)).body;
+    for (const slug of ['government', 'devotional', 'cinema', 'district']) expect(cats.map((c: any) => c.slug)).toContain(slug);
+    const crime = cats.find((c: any) => c.slug === 'crime');
+    const ap = (await h.get(api('/locations')).expect(200)).body.find((l: any) => l.slug === 'andhra-pradesh');
+    const atp = (await h.get(api(`/locations?parentId=${ap.id}`)).expect(200)).body.find((l: any) => l.nameEn === 'Anantapur');
+    const body = (t: string) => [{ language: 'en', headline: t, summary: `${t} — summary of the news today.`, body: `${t}. The full story of the news today, with details.` }];
+    await h.post(api('/newsroom/articles')).set(as).send({ categoryId: crime.id, locationIds: [atp.id], newsStatus: 'WRONG', translations: body('Tipper catches fire on road') }).expect(400);
+    const a = (await h.post(api('/newsroom/articles')).set(as).send({ categoryId: crime.id, locationIds: [atp.id], newsStatus: 'DEVELOPING', incidentAt: '2026-12-26T17:00:00.000Z', heroImageUrl: 'https://example.com/x.jpg', heroImageCredit: 'N. Rafiq', translations: body('Tipper catches fire on road') }).expect(201)).body;
+    for (const s of ['submit', 'start_review', 'approve', 'publish']) await h.post(api(`/newsroom/articles/${a.id}/transition`)).set(as).send({ action: s });
+    const card = (await h.get(api('/feed?tab=crime&lang=en')).expect(200)).body.items.find((x: any) => x.headline === 'Tipper catches fire on road');
+    expect(card).toMatchObject({ newsStatus: 'DEVELOPING', heroImageCredit: 'N. Rafiq', posterPlace: { en: 'Anantapur District', te: expect.stringContaining('జిల్లా') } });
+    expect(new Date(card.incidentAt).toISOString()).toBe('2026-12-26T17:00:00.000Z');
+    await h.patch(api(`/newsroom/articles/${a.id}`)).set(as).send({ newsStatus: 'OFFICIAL', correctionNote: 'status' }).expect(200);
+    expect((await h.get(api('/feed?tab=crime&lang=en')).expect(200)).body.items.find((x: any) => x.id === a.id).newsStatus).toBe('OFFICIAL');
+  });
 });

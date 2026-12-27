@@ -138,6 +138,8 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         heroImageCredit: dto.heroImageCredit,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
+        newsStatus: dto.newsStatus ?? null,
+        incidentAt: dto.incidentAt ? new Date(dto.incidentAt) : null,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values(dto.translations.map((t) => ({ ...t, articleId: a.id })));
       if (locs.length) await tx.insert(articleLocations).values([...new Set(locs.map((l) => l.id))].map((locationId) => ({ articleId: a.id, locationId })));
@@ -164,13 +166,14 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     if (newLocs) await this.assertInScope(actor, newLocs.map((l) => l.path));
 
     await this.db.transaction(async (tx) => {
-      const { translations, locationIds, tags, correctionNote, scheduledAt, videoUrl, scope: _askedScope, ...fields } = dto;
+      const { translations, locationIds, tags, correctionNote, scheduledAt, videoUrl, scope: _askedScope, incidentAt, ...fields } = dto;
       const video = cleanVideo(videoUrl);
       await tx.update(articles).set({
         ...fields,
         ...(video !== undefined ? { youtubeId: video } : {}),
         ...(scope ? { scope } : {}),
         ...(scheduledAt !== undefined ? { scheduledAt: scheduledAt ? new Date(scheduledAt) : null } : {}),
+        ...(incidentAt !== undefined ? { incidentAt: incidentAt ? new Date(incidentAt) : null } : {}),
         updatedAt: new Date(),
       }).where(eq(articles.id, id));
       if (translations) {
@@ -286,12 +289,12 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
 
   // ---------- Public reading ----------
   /** id → names of every place (small table, reloaded every 30 minutes) — builds "Mandal, District, State" lines. */
-  private placeNames = new Map<string, { nameEn: string; nameTe: string }>();
+  private placeNames = new Map<string, { nameEn: string; nameTe: string; type?: string }>();
   private placeNamesAt = 0;
   private async loadPlaceNames() {
     if (this.placeNames.size && Date.now() - this.placeNamesAt < 30 * 60_000) return;
-    const rows = await this.db.select({ id: locations.id, nameEn: locations.nameEn, nameTe: locations.nameTe }).from(locations);
-    this.placeNames = new Map(rows.map((r) => [r.id, { nameEn: r.nameEn, nameTe: r.nameTe }]));
+    const rows = await this.db.select({ id: locations.id, nameEn: locations.nameEn, nameTe: locations.nameTe, type: locations.type }).from(locations);
+    this.placeNames = new Map(rows.map((r) => [r.id, { nameEn: r.nameEn, nameTe: r.nameTe, type: r.type }]));
     this.placeNamesAt = Date.now();
   }
 
@@ -304,6 +307,24 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     const ids = deepest.path.split('/').filter(Boolean).reverse();
     const names = ids.map((id) => this.placeNames.get(id) ?? (id === deepest.id ? deepest : undefined)).filter(Boolean) as { nameEn: string; nameTe: string }[];
     return names.map((n) => (lang === 'te' ? n.nameTe || n.nameEn : n.nameEn)).join(', ');
+  }
+
+  /** Poster place strip, both languages: "Village, Mandal, District" (no state; "జిల్లా"/"District" after the district). */
+  posterPlace(a: FullArticle): { te: string; en: string } | null {
+    if (a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL') return { te: SCOPE_PLACE[a.scope].te, en: SCOPE_PLACE[a.scope].en };
+    const locs = a.locations.map((l) => l.location).filter(Boolean);
+    if (!locs.length) return null;
+    const deepest = locs.reduce((x, y) => (y.path.length > x.path.length ? y : x));
+    const chain = deepest.path.split('/').filter(Boolean).reverse()
+      .map((id) => this.placeNames.get(id) ?? (id === deepest.id ? deepest : undefined))
+      .filter(Boolean) as { nameEn: string; nameTe: string; type?: string }[];
+    const keep = chain.filter((n) => n.type !== 'STATE' && n.type !== 'PARLIAMENTARY_CONSTITUENCY' && n.type !== 'ASSEMBLY_CONSTITUENCY');
+    const use = keep.length ? keep : chain; // a state-level story keeps the state name
+    const word = (n: { type?: string }, te: boolean) => (n.type === 'DISTRICT' ? (te ? ' జిల్లా' : ' District') : n.type === 'MANDAL' ? (te ? ' మండలం' : ' Mandal') : '');
+    return {
+      te: use.map((n) => (n.nameTe || n.nameEn) + word(n, true)).join(', '),
+      en: use.map((n) => n.nameEn + word(n, false)).join(', '),
+    };
   }
 
   async hydrate(ids: string[]) {
@@ -342,6 +363,10 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       imageOnly: a.imageOnly,
       /** "Mandal, District, State" of the story ("India" / "World" for national / international news) */
       placeLine: this.placeLine(a, t?.language ?? lang),
+      /** share poster: place in Telugu and English, status label, incident time */
+      posterPlace: this.posterPlace(a),
+      newsStatus: (a as { newsStatus?: string | null }).newsStatus ?? null,
+      incidentAt: (a as { incidentAt?: Date | null }).incidentAt ?? null,
       /** set for citizen journalists: JUNIOR | JOURNALIST | SENIOR (senior shows a badge) */
       reporterLevel: a.sourceType === 'CITIZEN' ? a.author?.contributorLevel ?? null : null,
       sourceType: a.sourceType,

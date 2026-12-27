@@ -141,6 +141,13 @@
       "when": 1797643157698,
       "tag": "0019_image_only",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798337922900,
+      "tag": "0020_poster_fields",
+      "breakpoints": true
     }
   ]
 }

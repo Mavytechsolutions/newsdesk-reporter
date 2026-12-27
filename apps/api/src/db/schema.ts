@@ -155,6 +155,10 @@ export const articles = pgTable('articles', {
   scope: text('scope').notNull().default('LOCAL'),
   /** a picture-only post: readers see just the image (its headline/story are short auto texts for search & links) */
   imageOnly: boolean('image_only').notNull().default(false),
+  /** shown on the share poster: BREAKING | EXCLUSIVE | DEVELOPING | OFFICIAL (reporter picks, desk can change) */
+  newsStatus: text('news_status'),
+  /** when the incident happened (reporter fills; defaults to the time of writing) */
+  incidentAt: ts('incident_at'),
   authorId: uuid('author_id').notNull().references(() => users.id),
   categoryId: uuid('category_id').notNull().references(() => categories.id),
   scheduledAt: ts('scheduled_at'),

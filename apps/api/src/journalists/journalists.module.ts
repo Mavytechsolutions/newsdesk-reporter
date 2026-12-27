@@ -28,7 +28,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { Transform, Type } from 'class-transformer';
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsISO8601, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 import { and, desc, eq, gte, inArray, isNotNull, or, sql, SQL } from 'drizzle-orm';
 import { randomBytes } from 'crypto';
 import { existsSync, mkdirSync, promises as fs } from 'fs';
@@ -49,6 +49,7 @@ import { MAX_BYTES, processPhoto, savePublicPhoto } from '../media/media.module'
 import { UNSCOPED_ROLES } from '../articles/workflow';
 import { LEVELS, nextLevel } from './points';
 import { SCOPES, Scope, scopeFor } from '../articles/scope';
+import { NEWS_STATUSES, NewsStatus } from '../articles/articles.dto';
 
 const PRIVATE_DIR = () => path.join(config.mediaDir, 'private');
 const PRIVATE_RE = /^[a-f0-9]{32}\.jpg$/;
@@ -74,6 +75,10 @@ class PostDto {
   @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
   /** a picture-only post (the app fills short automatic headline/story texts) */
   @IsOptional() @IsBoolean() imageOnly?: boolean;
+  /** share-poster details: BREAKING | EXCLUSIVE | DEVELOPING | OFFICIAL, when it happened, who took the photo */
+  @IsOptional() @IsIn([...NEWS_STATUSES, null]) newsStatus?: NewsStatus | null;
+  @IsOptional() @IsISO8601() incidentAt?: string | null;
+  @IsOptional() @IsString() @MaxLength(80) photoCredit?: string | null;
 }
 class ListDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
@@ -198,8 +203,9 @@ export class JournalistsService {
     const id = await this.db.transaction(async (tx) => {
       const [a] = await tx.insert(articles).values({
         slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly,
-        heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (u.name ?? 'MAVY NEWS') : null,
+        heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (dto.photoCredit?.trim() || u.name || 'MAVY NEWS') : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
+        newsStatus: dto.newsStatus ?? null, incidentAt: dto.incidentAt ? new Date(dto.incidentAt) : new Date(),
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values({ articleId: a.id, language: dto.language, headline: dto.headline.trim(), summary: summaryOf(dto.body), body: dto.body.trim() });
       if (where.locationId) await tx.insert(articleLocations).values({ articleId: a.id, locationId: where.locationId });
@@ -233,8 +239,9 @@ export class JournalistsService {
     await this.db.transaction(async (tx) => {
       const res = await tx.update(articles).set({
         status: 'SUBMITTED', categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly, updatedAt: new Date(),
-        heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? a.heroImageCredit ?? 'MAVY NEWS' : null,
+        heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (dto.photoCredit?.trim() || a.heroImageCredit || 'MAVY NEWS') : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
+        newsStatus: dto.newsStatus ?? null, ...(dto.incidentAt ? { incidentAt: new Date(dto.incidentAt) } : {}),
       }).where(and(eq(articles.id, id), eq(articles.status, 'CHANGES_REQUESTED'))).returning({ id: articles.id });
       if (!res.length) throw new BadRequestException('This story was just changed. Please refresh.');
       await tx.delete(articleTranslations).where(eq(articleTranslations.articleId, id));
@@ -266,7 +273,7 @@ export class JournalistsService {
         id: a.id, slug: a.slug, status: a.status, language: t?.language, headline: t?.headline, body: t?.body,
         category: { id: a.category.id, slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
         scope: a.scope,
-        imageOnly: a.imageOnly,
+        imageOnly: a.imageOnly, newsStatus: a.newsStatus, incidentAt: a.incidentAt, photoCredit: a.heroImageCredit,
         location: a.locations[0] ? { id: a.locations[0].location.id, nameEn: a.locations[0].location.nameEn, nameTe: a.locations[0].location.nameTe } : null,
         heroImageUrl: a.heroImageUrl,
         youtubeId: a.youtubeId ?? null,

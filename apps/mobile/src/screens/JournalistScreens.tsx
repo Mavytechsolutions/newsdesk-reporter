@@ -403,6 +403,26 @@ function PostRow({ p, lang, onFix }: { p: MyPost; lang: 'te' | 'en'; onFix: () =
   );
 }
 
+// ---------- share-poster details ----------
+export const NEWS_STATUS_LIST = [
+  { k: 'BREAKING', te: '🔴 బ్రేకింగ్ న్యూస్', en: '🔴 Breaking news' },
+  { k: 'EXCLUSIVE', te: '⭐ ఎక్స్‌క్లూజివ్', en: '⭐ Exclusive' },
+  { k: 'DEVELOPING', te: '⏳ డెవలపింగ్ స్టోరీ', en: '⏳ Developing story' },
+  { k: 'OFFICIAL', te: '🏛 అధికారిక సమాచారం', en: '🏛 Official update' },
+];
+/** "10:30" in 12-hour form */
+function hhmm(d: Date) { const h = d.getHours() % 12 || 12; return `${h}:${String(d.getMinutes()).padStart(2, '0')}`; }
+/** day + "10:30" + AM/PM → Date (null when the time is not valid) */
+function incidentDate(day: Date, time: string, pm: boolean): Date | null {
+  const m = /^(\d{1,2})[:.]?(\d{2})?$/.exec(time.trim());
+  if (!m) return null;
+  let h = Number(m[1]); const min = Number(m[2] ?? 0);
+  if (h < 1 || h > 12 || min > 59) return null;
+  if (h === 12) h = 0;
+  const d = new Date(day); d.setHours(h + (pm ? 12 : 0), min, 0, 0);
+  return d;
+}
+
 // ---------- Write a story (new, or fix one the editor sent back) ----------
 export function WriteStoryScreen({ navigation, route }: any) {
   const th = useTheme();
@@ -439,6 +459,13 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [video, setVideo] = useState(editing?.youtubeId ? `https://youtu.be/${editing.youtubeId}` : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // share-poster details: news status, when it happened, who took the photo
+  const [newsStatus, setNewsStatus] = useState<string | null>((editing as any)?.newsStatus ?? null);
+  const startInc = (editing as any)?.incidentAt ? new Date((editing as any).incidentAt) : new Date();
+  const [incDay, setIncDay] = useState<Date>(new Date(startInc.getFullYear(), startInc.getMonth(), startInc.getDate()));
+  const [incTime, setIncTime] = useState(hhmm(startInc));
+  const [incPm, setIncPm] = useState(startInc.getHours() >= 12);
+  const [photoCredit, setPhotoCredit] = useState<string>((editing as any)?.photoCredit ?? '');
   useEffect(() => { if (startCat) setCategoryId(startCat); }, [startCat]);
 
   // admin editing an existing story (from Review stories): load it into the same form
@@ -454,6 +481,9 @@ export function WriteStoryScreen({ navigation, route }: any) {
         setLoaded(a);
         setLang(t.language); setHeadline(t.headline); setBody(t.body || t.summary); setImageOnly(!!a.imageOnly);
         setKeepPhoto(a.heroImageUrl ?? null);
+        setNewsStatus(a.newsStatus ?? null);
+        setPhotoCredit(a.heroImageCredit && a.heroImageCredit !== 'MAVY NEWS' ? a.heroImageCredit : '');
+        if (a.incidentAt) { const d = new Date(a.incidentAt); setIncDay(new Date(d.getFullYear(), d.getMonth(), d.getDate())); setIncTime(hhmm(d)); setIncPm(d.getHours() >= 12); }
         setVideo(a.youtubeId ? `https://youtu.be/${a.youtubeId}` : '');
         const area: Scope = a.scope ?? 'LOCAL';
         setScope(area);
@@ -494,6 +524,10 @@ export function WriteStoryScreen({ navigation, route }: any) {
       if (!stateId) return setError(L('రాష్ట్రం ఎంచుకోండి', 'Choose the state'));
       locationId = stateId;
     }
+    const incidentAt = incidentDate(incDay, incTime, incPm);
+    if (!incidentAt) return setError(L('సమయం ఇలా రాయండి: 10:30', 'Write the time like 10:30'));
+    if (incidentAt.getTime() > Date.now() + 10 * 60_000) return setError(L('ఘటన సమయం భవిష్యత్తులో ఉండకూడదు', 'The incident time cannot be in the future'));
+    const poster = { newsStatus, incidentAt: incidentAt.toISOString() };
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
@@ -509,7 +543,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
           await api(`/newsroom/articles/${editId}`, { method: 'PATCH', body: {
             translations: [{ language: lang, headline: hl, summary, body: txt }, ...(imageOnly ? [] : others)],
             categoryId, scope, imageOnly, locationIds: locationId ? [locationId] : [],
-            ...(heroImageUrl ? { heroImageUrl, heroImageCredit: loaded.heroImageCredit || 'MAVY NEWS' } : { heroImageUrl: null }),
+            ...(heroImageUrl ? { heroImageUrl, heroImageCredit: photoCredit.trim() || loaded.heroImageCredit || 'MAVY NEWS' } : { heroImageUrl: null }),
+            ...poster,
             videoUrl: video.trim() || null,
             ...(loaded.status === 'PUBLISHED' ? { correctionNote: 'Edited from the admin app' } : {}),
           } });
@@ -521,7 +556,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
         const a = await api<{ id: string }>('/newsroom/articles', { method: 'POST', body: {
           translations: [{ language: lang, headline: hl, summary, body: txt }],
           categoryId, scope, imageOnly, locationIds: locationId ? [locationId] : [],
-          ...(heroImageUrl ? { heroImageUrl, heroImageCredit: 'MAVY NEWS' } : {}),
+          ...(heroImageUrl ? { heroImageUrl, heroImageCredit: photoCredit.trim() || 'MAVY NEWS' } : {}),
+          ...poster,
           videoUrl: video.trim() || null,
         } });
         for (const action of ['submit', 'start_review', 'approve', 'publish'])
@@ -531,7 +567,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
         done(L('✔ వార్త ప్రచురించబడింది — ఇప్పుడు యాప్‌లో, వెబ్‌సైట్‌లో కనిపిస్తుంది.', '✔ News published — it is live in the app and on the website now.'), w.ok, () => navigation.goBack());
         return;
       }
-      const payload = { language: lang, headline: hl, body: txt, categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null, imageOnly };
+      const payload = { language: lang, headline: hl, body: txt, categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null, imageOnly, ...poster, photoCredit: photoCredit.trim() || null };
       if (editing) await api(`/journalist/posts/${editing.id}`, { method: 'PATCH', body: payload });
       else await api('/journalist/posts', { method: 'POST', body: payload });
       await qc.invalidateQueries({ queryKey: ['journalist'] });
@@ -610,6 +646,28 @@ export function WriteStoryScreen({ navigation, route }: any) {
         </T>
       )}
 
+      <T bold style={styles.label}>{L('ఘటన జరిగిన తేదీ & సమయం *', 'Incident date & time *')}</T>
+      <View style={[styles.row, { flexWrap: 'wrap' }]}>
+        {[0, 1, 2].map((n) => {
+          const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n);
+          const label = n === 0 ? L('ఈ రోజు', 'Today') : n === 1 ? L('నిన్న', 'Yesterday') : L('మొన్న', '2 days ago');
+          return <Chip key={n} label={`${label} · ${d.getDate()}/${d.getMonth() + 1}`} active={incDay.getTime() === d.getTime()} onPress={() => setIncDay(d)} />;
+        })}
+      </View>
+      <View style={[styles.row, { marginTop: 8 }]}>
+        <TextInput value={incTime} onChangeText={(v) => setIncTime(v.replace(/[^0-9:.]/g, '').slice(0, 5))} placeholder="10:30" placeholderTextColor={th.muted}
+          keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={L('సమయం', 'Time')}
+          style={[styles.input, { color: th.text, borderColor: incidentDate(incDay, incTime, incPm) ? th.border : th.red, backgroundColor: th.card, width: 96, textAlign: 'center', marginRight: 8 }]} />
+        <Chip label="AM" active={!incPm} onPress={() => setIncPm(false)} />
+        <Chip label="PM" active={incPm} onPress={() => setIncPm(true)} />
+      </View>
+
+      <T bold style={styles.label}>{L('వార్త స్థితి (ఐచ్ఛికం)', 'News status (optional)')}</T>
+      <View style={[styles.row, { flexWrap: 'wrap' }]}>
+        <Chip label={L('ఏదీ కాదు', 'None')} active={!newsStatus} onPress={() => setNewsStatus(null)} />
+        {NEWS_STATUS_LIST.map((st) => <Chip key={st.k} label={L(st.te, st.en)} active={newsStatus === st.k} onPress={() => setNewsStatus(st.k)} />)}
+      </View>
+
       <T bold style={styles.label}>{w.photo}{imageOnly ? ' *' : ''}</T>
       <T size={13} color={th.muted}>{w.photoHint}</T>
       {keepPhoto && !photo ? (
@@ -618,6 +676,13 @@ export function WriteStoryScreen({ navigation, route }: any) {
           <Pressable onPress={() => setKeepPhoto(null)}><T color={th.red} size={13} style={{ marginTop: 6 }}>✕ {w.change}</T></Pressable>
         </View>
       ) : <PhotoField photo={photo} setPhoto={setPhoto} />}
+
+      {photo || keepPhoto ? (<>
+        <T bold style={styles.label}>📷 {L('ఫోటో తీసినవారు', 'Photo by')}</T>
+        <TextInput value={photoCredit} onChangeText={setPhotoCredit} maxLength={80} placeholderTextColor={th.muted}
+          placeholder={asAdmin ? 'MAVY NEWS' : L('మీ పేరు (వేరే వారు తీస్తే వారి పేరు)', 'Your name (or who took the photo)')}
+          style={[styles.input, { color: th.text, borderColor: th.border, backgroundColor: th.card }]} accessibilityLabel={L('ఫోటో తీసినవారు', 'Photo by')} />
+      </>) : null}
 
       <T bold style={styles.label}>{w.video}</T>
       <T size={12.5} color={th.muted} style={{ marginBottom: 6 }}>{w.videoHint}</T>

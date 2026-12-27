@@ -7,6 +7,9 @@ import {
 } from 'class-validator';
 import { WORKFLOW, WorkflowAction } from './workflow';
 
+export const NEWS_STATUSES = ['BREAKING', 'EXCLUSIVE', 'DEVELOPING', 'OFFICIAL'] as const;
+export type NewsStatus = (typeof NEWS_STATUSES)[number];
+
 export class TranslationDto {
   @IsIn(['te', 'en']) language: 'te' | 'en';
   @IsString() @MinLength(5) @MaxLength(160) headline: string;
@@ -33,6 +36,10 @@ export class CreateArticleDto {
   /** YouTube link (or id) — the video plays inside the story */
   @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
   @IsOptional() @IsISO8601() scheduledAt?: string;
+  /** poster label: BREAKING | EXCLUSIVE | DEVELOPING | OFFICIAL */
+  @IsOptional() @IsIn([...NEWS_STATUSES, null]) newsStatus?: NewsStatus | null;
+  /** when the incident happened */
+  @IsOptional() @IsISO8601() incidentAt?: string | null;
 }
 
 export class UpdateArticleDto {
@@ -50,6 +57,8 @@ export class UpdateArticleDto {
   @IsOptional() @IsString() @MaxLength(120) heroImageCredit?: string;
   @IsOptional() @IsString() @MaxLength(300) videoUrl?: string | null;
   @IsOptional() @IsISO8601() scheduledAt?: string | null;
+  @IsOptional() @IsIn([...NEWS_STATUSES, null]) newsStatus?: NewsStatus | null;
+  @IsOptional() @IsISO8601() incidentAt?: string | null;
   /** Required when editing an already-published story — shown to readers as a correction note. */
   @IsOptional() @IsString() @MaxLength(500) correctionNote?: string;
 }
