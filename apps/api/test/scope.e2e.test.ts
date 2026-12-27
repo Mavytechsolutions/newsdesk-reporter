@@ -74,6 +74,7 @@ describe('News area (scope)', () => {
     const card = (await h.get(api('/feed?tab=crime&lang=en')).expect(200)).body.items.find((x: any) => x.headline === 'Tipper catches fire on road');
     expect(card).toMatchObject({ newsStatus: 'DEVELOPING', heroImageCredit: 'N. Rafiq', posterPlace: { en: 'Anantapur District', te: expect.stringContaining('జిల్లా') } });
     expect(new Date(card.incidentAt).toISOString()).toBe('2026-12-26T17:00:00.000Z');
+    expect(card.incidentTimeKnown).toBe(false); // no time typed: the poster shows only the date
     await h.patch(api(`/newsroom/articles/${a.id}`)).set(as).send({ newsStatus: 'OFFICIAL', correctionNote: 'status' }).expect(200);
     expect((await h.get(api('/feed?tab=crime&lang=en')).expect(200)).body.items.find((x: any) => x.id === a.id).newsStatus).toBe('OFFICIAL');
   });

@@ -167,9 +167,11 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
               <View style={styles.vline} />
               <Ionicons name="calendar-outline" size={14} color="#fff" style={{ marginRight: 3 }} />
               <T bold size={11} color={YELLOW} style={[{ flex: 1 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]} numberOfLines={2}>{dateText(when, te)}</T>
-              <View style={styles.vline} />
-              <Ionicons name="time-outline" size={14} color="#fff" style={{ marginRight: 3 }} />
-              <T bold size={11} color={YELLOW} style={[{ flex: 1 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]} numberOfLines={2}>{timeText(when, te)}</T>
+              {a.incidentTimeKnown ? (<>
+                <View style={styles.vline} />
+                <Ionicons name="time-outline" size={14} color="#fff" style={{ marginRight: 3 }} />
+                <T bold size={11} color={YELLOW} style={[{ flex: 1 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]} numberOfLines={2}>{timeText(when, te)}</T>
+              </>) : null}
             </View>
             <View style={{ paddingHorizontal: 16, paddingTop: 10, flex: 1, paddingBottom: BAR }}>
               {/* category and status */}

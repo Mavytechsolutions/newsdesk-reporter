@@ -40,6 +40,7 @@ export class CreateArticleDto {
   @IsOptional() @IsIn([...NEWS_STATUSES, null]) newsStatus?: NewsStatus | null;
   /** when the incident happened */
   @IsOptional() @IsISO8601() incidentAt?: string | null;
+  @IsOptional() @IsBoolean() incidentTimeKnown?: boolean;
 }
 
 export class UpdateArticleDto {
@@ -59,6 +60,7 @@ export class UpdateArticleDto {
   @IsOptional() @IsISO8601() scheduledAt?: string | null;
   @IsOptional() @IsIn([...NEWS_STATUSES, null]) newsStatus?: NewsStatus | null;
   @IsOptional() @IsISO8601() incidentAt?: string | null;
+  @IsOptional() @IsBoolean() incidentTimeKnown?: boolean;
   /** Required when editing an already-published story — shown to readers as a correction note. */
   @IsOptional() @IsString() @MaxLength(500) correctionNote?: string;
 }

@@ -79,7 +79,7 @@ export function Strap({ text, size = 14, te }: { text: string; size?: number; te
 export function NewsPoster({ a, photo, onPhoto, onFace }: { a: ArticleCard; photo: string | null; onPhoto: () => void; onFace: () => void }) {
   const te = a.language === 'te';
   const fTe = (bold?: boolean) => (te ? { fontFamily: bold ? 'NotoSansTelugu_700Bold' : 'NotoSansTelugu_400Regular' } : null);
-  const when = new Date(a.incidentAt ?? a.publishedAt);
+  const when = new Date(a.incidentAt ?? a.publishedAt); // date of the news; its time only if the reporter gave one
   const posted = new Date(a.publishedAt);
   const breaking = a.newsStatus === 'BREAKING' || a.isBreaking;
   const status = a.newsStatus && STATUS[a.newsStatus];
@@ -125,9 +125,11 @@ export function NewsPoster({ a, photo, onPhoto, onFace }: { a: ArticleCard; phot
         <View style={styles.vline} />
         <Ionicons name="calendar-outline" size={16} color="#fff" style={{ marginRight: 4 }} />
         <T bold size={te ? 11.5 : 11.5} color={YELLOW} style={[fTe(true), { flex: 1 }]} numberOfLines={2}>{dateText(when, te)}</T>
-        <View style={styles.vline} />
-        <Ionicons name="time-outline" size={16} color="#fff" style={{ marginRight: 4 }} />
-        <T bold size={te ? 11 : 11.5} color={YELLOW} style={[fTe(true), { flex: 1 }]} numberOfLines={2}>{timeText(when, te)}</T>
+        {a.incidentTimeKnown ? (<>
+          <View style={styles.vline} />
+          <Ionicons name="time-outline" size={16} color="#fff" style={{ marginRight: 4 }} />
+          <T bold size={te ? 11 : 11.5} color={YELLOW} style={[fTe(true), { flex: 1 }]} numberOfLines={2}>{timeText(when, te)}</T>
+        </>) : null}
       </View>
 
       <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>

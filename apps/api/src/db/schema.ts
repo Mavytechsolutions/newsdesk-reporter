@@ -159,6 +159,8 @@ export const articles = pgTable('articles', {
   newsStatus: text('news_status'),
   /** when the incident happened (reporter fills; defaults to the time of writing) */
   incidentAt: ts('incident_at'),
+  /** false = the reporter did not give a time (show only the date, never the time the form was opened) */
+  incidentTimeKnown: boolean('incident_time_known').notNull().default(false),
   authorId: uuid('author_id').notNull().references(() => users.id),
   categoryId: uuid('category_id').notNull().references(() => categories.id),
   scheduledAt: ts('scheduled_at'),

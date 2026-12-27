@@ -143,6 +143,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
         scheduledAt: dto.scheduledAt ? new Date(dto.scheduledAt) : null,
         newsStatus: dto.newsStatus ?? null,
         incidentAt: dto.incidentAt ? new Date(dto.incidentAt) : null,
+        incidentTimeKnown: !!dto.incidentTimeKnown,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values(dto.translations.map((t) => ({ ...t, articleId: a.id })));
       if (locs.length) await tx.insert(articleLocations).values([...new Set(locs.map((l) => l.id))].map((locationId) => ({ articleId: a.id, locationId })));
@@ -408,6 +409,8 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       posterPlace: this.posterPlace(a),
       newsStatus: (a as { newsStatus?: string | null }).newsStatus ?? null,
       incidentAt: (a as { incidentAt?: Date | null }).incidentAt ?? null,
+      /** show the time on the poster only when the reporter gave it */
+      incidentTimeKnown: !!(a as { incidentTimeKnown?: boolean }).incidentTimeKnown,
       /** set for citizen journalists: JUNIOR | JOURNALIST | SENIOR (senior shows a badge) */
       reporterLevel: a.sourceType === 'CITIZEN' ? a.author?.contributorLevel ?? null : null,
       sourceType: a.sourceType,

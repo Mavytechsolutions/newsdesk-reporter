@@ -472,7 +472,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [breaking, setBreaking] = useState<boolean>(!!(editing as any)?.isBreaking || (editing as any)?.newsStatus === 'BREAKING');
   const startInc = (editing as any)?.incidentAt ? new Date((editing as any).incidentAt) : new Date();
   const [incDay, setIncDay] = useState<Date>(new Date(startInc.getFullYear(), startInc.getMonth(), startInc.getDate()));
-  const [incTime, setIncTime] = useState(hhmm(startInc));
+  // the time box starts EMPTY: a time is shown on the poster only when the reporter types one
+  const [incTime, setIncTime] = useState((editing as any)?.incidentTimeKnown ? hhmm(startInc) : '');
   const [incPm, setIncPm] = useState(startInc.getHours() >= 12);
   const [photoCredit, setPhotoCredit] = useState<string>((editing as any)?.photoCredit ?? '');
   useEffect(() => { if (startCat) setCategoryId(startCat); }, [startCat]);
@@ -493,7 +494,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
         setNewsStatus(a.newsStatus === 'BREAKING' ? null : a.newsStatus ?? null);
         setBreaking(!!a.isBreaking || a.newsStatus === 'BREAKING');
         setPhotoCredit(a.heroImageCredit && a.heroImageCredit !== 'MAVY NEWS' ? a.heroImageCredit : '');
-        if (a.incidentAt) { const d = new Date(a.incidentAt); setIncDay(new Date(d.getFullYear(), d.getMonth(), d.getDate())); setIncTime(hhmm(d)); setIncPm(d.getHours() >= 12); }
+        if (a.incidentAt) { const d = new Date(a.incidentAt); setIncDay(new Date(d.getFullYear(), d.getMonth(), d.getDate())); setIncTime(a.incidentTimeKnown ? hhmm(d) : ''); setIncPm(d.getHours() >= 12); }
         setVideo(a.youtubeId ? `https://youtu.be/${a.youtubeId}` : '');
         const area: Scope = a.scope ?? 'LOCAL';
         setScope(area);
@@ -534,10 +535,12 @@ export function WriteStoryScreen({ navigation, route }: any) {
       if (!stateId) return setError(L('రాష్ట్రం ఎంచుకోండి', 'Choose the state'));
       locationId = stateId;
     }
-    const incidentAt = incidentDate(incDay, incTime, incPm);
-    if (!incidentAt) return setError(L('సమయం ఇలా రాయండి: 10:30', 'Write the time like 10:30'));
-    if (incidentAt.getTime() > Date.now() + 10 * 60_000) return setError(L('ఘటన సమయం భవిష్యత్తులో ఉండకూడదు', 'The incident time cannot be in the future'));
-    const poster = { newsStatus, incidentAt: incidentAt.toISOString(), isBreaking: breaking };
+    const timeGiven = incTime.trim() !== '';
+    const noon = new Date(incDay); noon.setHours(12, 0, 0, 0);
+    const incidentAt = timeGiven ? incidentDate(incDay, incTime, incPm) : noon;
+    if (!incidentAt) return setError(L('సమయం ఇలా రాయండి: 10:30 (తెలియకపోతే ఖాళీగా వదిలేయండి)', 'Write the time like 10:30 (leave it empty if not known)'));
+    if (timeGiven && incidentAt.getTime() > Date.now() + 10 * 60_000) return setError(L('ఘటన సమయం భవిష్యత్తులో ఉండకూడదు', 'The incident time cannot be in the future'));
+    const poster = { newsStatus, incidentAt: incidentAt.toISOString(), incidentTimeKnown: timeGiven, isBreaking: breaking };
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
@@ -670,7 +673,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
         </T>
       )}
 
-      <T bold style={styles.label}>{L('ఘటన జరిగిన తేదీ & సమయం *', 'Incident date & time *')}</T>
+      <T bold style={styles.label}>{L('ఘటన జరిగిన తేదీ *', 'Incident date *')}</T>
       <View style={[styles.row, { flexWrap: 'wrap' }]}>
         {[0, 1, 2].map((n) => {
           const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n);
@@ -678,12 +681,18 @@ export function WriteStoryScreen({ navigation, route }: any) {
           return <Chip key={n} label={`${label} · ${d.getDate()}/${d.getMonth() + 1}`} active={incDay.getTime() === d.getTime()} onPress={() => setIncDay(d)} />;
         })}
       </View>
-      <View style={[styles.row, { marginTop: 8 }]}>
+      <T bold style={styles.label}>{L('ఘటన జరిగిన సమయం (తెలిస్తేనే)', 'Incident time (only if known)')}</T>
+      <T size={12} color={th.muted} style={{ marginBottom: 6 }}>
+        {L('ప్రమాదం, ఘటన జరిగిన సమయం మాత్రమే రాయండి. ప్రకటనలు, కార్యక్రమాల వార్తలకు ఖాళీగా వదిలేయండి — పోస్టర్‌లో తేదీ మాత్రమే వస్తుంది.',
+          'Only for an accident or incident. Leave empty for announcements and events — the poster then shows only the date.')}
+      </T>
+      <View style={styles.row}>
         <TextInput value={incTime} onChangeText={(v) => setIncTime(v.replace(/[^0-9:.]/g, '').slice(0, 5))} placeholder="10:30" placeholderTextColor={th.muted}
           keyboardType="numbers-and-punctuation" maxLength={5} accessibilityLabel={L('సమయం', 'Time')}
-          style={[styles.input, { color: th.text, borderColor: incidentDate(incDay, incTime, incPm) ? th.border : th.red, backgroundColor: th.card, width: 96, textAlign: 'center', marginRight: 8 }]} />
+          style={[styles.input, { color: th.text, borderColor: !incTime.trim() || incidentDate(incDay, incTime, incPm) ? th.border : th.red, backgroundColor: th.card, width: 96, textAlign: 'center', marginRight: 8 }]} />
         <Chip label="AM" active={!incPm} onPress={() => setIncPm(false)} />
         <Chip label="PM" active={incPm} onPress={() => setIncPm(true)} />
+        {incTime ? <Chip label={L('✕ తీసివేయి', '✕ Clear')} active={false} onPress={() => setIncTime('')} /> : null}
       </View>
 
       <T bold style={styles.label}>{L('వార్త స్థితి (ఐచ్ఛికం)', 'News status (optional)')}</T>

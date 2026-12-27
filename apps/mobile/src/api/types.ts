@@ -58,6 +58,8 @@ export interface ArticleCard {
   newsStatus?: string | null;
   /** when the incident happened */
   incidentAt?: string | null;
+  /** false: no time given — show only the date */
+  incidentTimeKnown?: boolean;
   /** poster place strip in both languages: "Village, Mandal, District" */
   posterPlace?: { te: string; en: string } | null;
   /** YouTube video id when the story has a video */
