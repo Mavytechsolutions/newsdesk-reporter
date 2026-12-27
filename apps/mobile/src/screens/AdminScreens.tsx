@@ -19,7 +19,7 @@ import type { JournalistLevel, Place } from '../api/types';
 import { Button, Chip, EmptyState, ErrorState, T } from '../components/ui';
 import { useFont, useTheme } from '../theme';
 import { useSettings } from '../store/settings';
-import { LevelBadge, PlaceSelect } from './JournalistScreens';
+import { LevelBadge, PlaceSelect, alertNote } from './JournalistScreens';
 
 export const ADMIN_ROLES = ['SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR'];
 export function useIsAdmin() {
@@ -313,8 +313,17 @@ export function AdminReviewScreen({ navigation }: any) {
     setBusyId(a.id);
     try {
       const plan = ({ SUBMITTED: ['start_review', 'approve', 'publish'], IN_REVIEW: ['approve', 'publish'], APPROVED: ['publish'] } as Record<string, string[]>)[a.status] ?? [];
-      for (const action of plan) await move(a.id, action);
-      tell(L('✔ ప్రచురించబడింది. జర్నలిస్ట్‌కు పాయింట్లు జమ అయ్యాయి.', '✔ Published. Points added for the journalist.'));
+      let last: any;
+      for (const action of plan) last = await move(a.id, action);
+      tell(L('✔ ప్రచురించబడింది. జర్నలిస్ట్‌కు పాయింట్లు జమ అయ్యాయి.', '✔ Published. Points added for the journalist.') + alertNote(last?.alert, lang));
+      refresh();
+    } catch (e) { tell(errText(e)); } finally { setBusyId(null); }
+  };
+  /** switch a waiting story between breaking and normal news before approving it */
+  const toggleBreaking = async (a: AdminArticle) => {
+    setBusyId(a.id);
+    try {
+      await api(`/newsroom/articles/${a.id}`, { method: 'PATCH', body: { isBreaking: !a.isBreaking, ...(a.isBreaking ? { newsStatus: null } : {}) } });
       refresh();
     } catch (e) { tell(errText(e)); } finally { setBusyId(null); }
   };
@@ -383,6 +392,21 @@ export function AdminReviewScreen({ navigation }: any) {
                     {a.category ? (lang === 'te' ? a.category.nameTe : a.category.nameEn) : ''}{places ? ` · 📍 ${places}` : ''}
                   </T>
                 </View>
+                {['SUBMITTED', 'IN_REVIEW', 'APPROVED'].includes(a.status) ? (
+                  <View style={[styles.newsKind, { backgroundColor: a.isBreaking ? '#FDECEC' : th.chip, borderColor: a.isBreaking ? '#D7262E' : th.border }]}>
+                    <View style={{ flex: 1 }}>
+                      <T bold size={13.5} color={a.isBreaking ? '#D7262E' : th.text}>
+                        {a.isBreaking ? L('🔴 బ్రేకింగ్ న్యూస్', '🔴 BREAKING NEWS') : L('📰 సాధారణ వార్త', '📰 Normal news')}
+                      </T>
+                      <T size={11.5} color={th.muted}>
+                        {a.isBreaking ? L('ఆమోదిస్తే అందరికీ నోటిఫికేషన్ వెళ్తుంది', 'Approving sends a notification to every reader') : L('నోటిఫికేషన్ లేకుండా ప్రచురించబడుతుంది', 'Published without a notification')}
+                      </T>
+                    </View>
+                    <Pressable onPress={() => toggleBreaking(a)} hitSlop={8} accessibilityRole="button" style={[styles.kindBtn, { borderColor: th.border, backgroundColor: th.card }]}>
+                      <T bold size={12} color={th.text}>{a.isBreaking ? L('సాధారణ వార్తగా మార్చు', 'Make normal') : L('బ్రేకింగ్‌గా మార్చు', 'Make breaking')}</T>
+                    </Pressable>
+                  </View>
+                ) : null}
                 <T bold size={17} style={{ marginTop: 8, lineHeight: 26 }}>{a.isBreaking ? '🔴 ' : ''}{t?.headline}</T>
                 {a.heroImageUrl ? <Image source={{ uri: a.heroImageUrl }} style={styles.hero} resizeMode="cover" /> : null}
                 <T size={15} style={{ marginTop: 8, lineHeight: 25 }}>{t?.body || t?.summary}</T>
@@ -654,6 +678,8 @@ export function AdminSubAdminsScreen() {
 }
 
 const styles = StyleSheet.create({
+  newsKind: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 10, padding: 10, marginTop: 10 },
+  kindBtn: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6, marginLeft: 8 },
   card: { borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1.5 },
   row: { flexDirection: 'row', alignItems: 'center' },
   iconCircle: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },

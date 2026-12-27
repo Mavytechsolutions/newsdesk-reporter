@@ -79,6 +79,8 @@ class PostDto {
   @IsOptional() @IsIn([...NEWS_STATUSES, null]) newsStatus?: NewsStatus | null;
   @IsOptional() @IsISO8601() incidentAt?: string | null;
   @IsOptional() @IsString() @MaxLength(80) photoCredit?: string | null;
+  /** the reporter ticks "breaking news": the office sees it in Review; when approved, every reader gets a notification */
+  @IsOptional() @IsBoolean() isBreaking?: boolean;
 }
 class ListDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) limit?: number;
@@ -205,7 +207,7 @@ export class JournalistsService {
         slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly,
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (dto.photoCredit?.trim() || u.name || 'MAVY NEWS') : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
-        newsStatus: dto.newsStatus ?? null, incidentAt: dto.incidentAt ? new Date(dto.incidentAt) : new Date(),
+        newsStatus: dto.newsStatus ?? null, incidentAt: dto.incidentAt ? new Date(dto.incidentAt) : new Date(), isBreaking: !!dto.isBreaking,
       }).returning({ id: articles.id });
       await tx.insert(articleTranslations).values({ articleId: a.id, language: dto.language, headline: dto.headline.trim(), summary: summaryOf(dto.body), body: dto.body.trim() });
       if (where.locationId) await tx.insert(articleLocations).values({ articleId: a.id, locationId: where.locationId });
@@ -221,7 +223,7 @@ export class JournalistsService {
   private async tellOffice(reporter: string | null, dto: PostDto, locationId: string | null, again: boolean) {
     try {
       const [loc] = locationId ? await this.db.select({ path: locations.path, nameTe: locations.nameTe, nameEn: locations.nameEn }).from(locations).where(eq(locations.id, locationId)) : [];
-      const what = dto.imageOnly ? '📷 ఫోటో వార్త' : dto.headline.trim().slice(0, 90);
+      const what = `${dto.isBreaking ? '🔴 BREAKING · ' : ''}${dto.imageOnly ? '📷 ఫోటో వార్త' : dto.headline.trim().slice(0, 90)}`;
       await this.push.toStaff({
         title: again ? '✏ మళ్లీ పంపిన వార్త — ఆమోదం కోసం / Story resent for approval' : '📝 కొత్త వార్త — ఆమోదం కోసం / New story for approval',
         body: `${what} — ✍ ${reporter ?? 'Journalist'}${loc ? ` · ${loc.nameTe || loc.nameEn}` : ''}`,
@@ -241,7 +243,7 @@ export class JournalistsService {
         status: 'SUBMITTED', categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly, updatedAt: new Date(),
         heroImageUrl: dto.heroImageUrl ?? null, heroImageCredit: dto.heroImageUrl ? (dto.photoCredit?.trim() || a.heroImageCredit || 'MAVY NEWS') : null,
         youtubeId: cleanVideo(dto.videoUrl) ?? null,
-        newsStatus: dto.newsStatus ?? null, ...(dto.incidentAt ? { incidentAt: new Date(dto.incidentAt) } : {}),
+        newsStatus: dto.newsStatus ?? null, isBreaking: !!dto.isBreaking, ...(dto.incidentAt ? { incidentAt: new Date(dto.incidentAt) } : {}),
       }).where(and(eq(articles.id, id), eq(articles.status, 'CHANGES_REQUESTED'))).returning({ id: articles.id });
       if (!res.length) throw new BadRequestException('This story was just changed. Please refresh.');
       await tx.delete(articleTranslations).where(eq(articleTranslations.articleId, id));
@@ -273,7 +275,7 @@ export class JournalistsService {
         id: a.id, slug: a.slug, status: a.status, language: t?.language, headline: t?.headline, body: t?.body,
         category: { id: a.category.id, slug: a.category.slug, nameEn: a.category.nameEn, nameTe: a.category.nameTe },
         scope: a.scope,
-        imageOnly: a.imageOnly, newsStatus: a.newsStatus, incidentAt: a.incidentAt, photoCredit: a.heroImageCredit,
+        imageOnly: a.imageOnly, isBreaking: a.isBreaking, newsStatus: a.newsStatus, incidentAt: a.incidentAt, photoCredit: a.heroImageCredit,
         location: a.locations[0] ? { id: a.locations[0].location.id, nameEn: a.locations[0].location.nameEn, nameTe: a.locations[0].location.nameTe } : null,
         heroImageUrl: a.heroImageUrl,
         youtubeId: a.youtubeId ?? null,

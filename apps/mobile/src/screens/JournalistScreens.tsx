@@ -403,9 +403,16 @@ function PostRow({ p, lang, onFix }: { p: MyPost; lang: 'te' | 'en'; onFix: () =
   );
 }
 
+/** After publishing a breaking story: how many phones the alert reached (or why it was not sent). */
+export function alertNote(alert: any, lang: string) {
+  if (!alert) return '';
+  const te = lang === 'te';
+  if (alert.error) return te ? `\n\n⚠ బ్రేకింగ్ నోటిఫికేషన్ వెళ్లలేదు: ${alert.error}` : `\n\n⚠ Breaking alert not sent: ${alert.error}`;
+  return te ? `\n\n🔔 బ్రేకింగ్ నోటిఫికేషన్ ${alert.sent} ఫోన్లకు వెళ్లింది.` : `\n\n🔔 Breaking alert sent to ${alert.sent} phones.`;
+}
+
 // ---------- share-poster details ----------
 export const NEWS_STATUS_LIST = [
-  { k: 'BREAKING', te: '🔴 బ్రేకింగ్ న్యూస్', en: '🔴 Breaking news' },
   { k: 'EXCLUSIVE', te: '⭐ ఎక్స్‌క్లూజివ్', en: '⭐ Exclusive' },
   { k: 'DEVELOPING', te: '⏳ డెవలపింగ్ స్టోరీ', en: '⏳ Developing story' },
   { k: 'OFFICIAL', te: '🏛 అధికారిక సమాచారం', en: '🏛 Official update' },
@@ -460,7 +467,9 @@ export function WriteStoryScreen({ navigation, route }: any) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // share-poster details: news status, when it happened, who took the photo
-  const [newsStatus, setNewsStatus] = useState<string | null>((editing as any)?.newsStatus ?? null);
+  const [newsStatus, setNewsStatus] = useState<string | null>((editing as any)?.newsStatus === 'BREAKING' ? null : (editing as any)?.newsStatus ?? null);
+  /** "this is breaking news": the office sees it in Review; when approved every reader gets a notification */
+  const [breaking, setBreaking] = useState<boolean>(!!(editing as any)?.isBreaking || (editing as any)?.newsStatus === 'BREAKING');
   const startInc = (editing as any)?.incidentAt ? new Date((editing as any).incidentAt) : new Date();
   const [incDay, setIncDay] = useState<Date>(new Date(startInc.getFullYear(), startInc.getMonth(), startInc.getDate()));
   const [incTime, setIncTime] = useState(hhmm(startInc));
@@ -481,7 +490,8 @@ export function WriteStoryScreen({ navigation, route }: any) {
         setLoaded(a);
         setLang(t.language); setHeadline(t.headline); setBody(t.body || t.summary); setImageOnly(!!a.imageOnly);
         setKeepPhoto(a.heroImageUrl ?? null);
-        setNewsStatus(a.newsStatus ?? null);
+        setNewsStatus(a.newsStatus === 'BREAKING' ? null : a.newsStatus ?? null);
+        setBreaking(!!a.isBreaking || a.newsStatus === 'BREAKING');
         setPhotoCredit(a.heroImageCredit && a.heroImageCredit !== 'MAVY NEWS' ? a.heroImageCredit : '');
         if (a.incidentAt) { const d = new Date(a.incidentAt); setIncDay(new Date(d.getFullYear(), d.getMonth(), d.getDate())); setIncTime(hhmm(d)); setIncPm(d.getHours() >= 12); }
         setVideo(a.youtubeId ? `https://youtu.be/${a.youtubeId}` : '');
@@ -527,7 +537,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
     const incidentAt = incidentDate(incDay, incTime, incPm);
     if (!incidentAt) return setError(L('సమయం ఇలా రాయండి: 10:30', 'Write the time like 10:30'));
     if (incidentAt.getTime() > Date.now() + 10 * 60_000) return setError(L('ఘటన సమయం భవిష్యత్తులో ఉండకూడదు', 'The incident time cannot be in the future'));
-    const poster = { newsStatus, incidentAt: incidentAt.toISOString() };
+    const poster = { newsStatus, incidentAt: incidentAt.toISOString(), isBreaking: breaking };
     setBusy(true);
     try {
       let heroImageUrl = keepPhoto;
@@ -560,11 +570,12 @@ export function WriteStoryScreen({ navigation, route }: any) {
           ...poster,
           videoUrl: video.trim() || null,
         } });
+        let last: any;
         for (const action of ['submit', 'start_review', 'approve', 'publish'])
-          await api(`/newsroom/articles/${a.id}/transition`, { method: 'POST', body: { action } });
+          last = await api(`/newsroom/articles/${a.id}/transition`, { method: 'POST', body: { action } });
         await qc.invalidateQueries({ queryKey: ['feed'] });
         await qc.invalidateQueries({ queryKey: ['admin'] });
-        done(L('✔ వార్త ప్రచురించబడింది — ఇప్పుడు యాప్‌లో, వెబ్‌సైట్‌లో కనిపిస్తుంది.', '✔ News published — it is live in the app and on the website now.'), w.ok, () => navigation.goBack());
+        done(L('✔ వార్త ప్రచురించబడింది — ఇప్పుడు యాప్‌లో, వెబ్‌సైట్‌లో కనిపిస్తుంది.', '✔ News published — it is live in the app and on the website now.') + alertNote(last?.alert, appLang), w.ok, () => navigation.goBack());
         return;
       }
       const payload = { language: lang, headline: hl, body: txt, categoryId, scope, locationId, heroImageUrl, videoUrl: video.trim() || null, imageOnly, ...poster, photoCredit: photoCredit.trim() || null };
@@ -591,6 +602,19 @@ export function WriteStoryScreen({ navigation, route }: any) {
         <Chip label="తెలుగు" active={lang === 'te'} onPress={() => setLang('te')} />
         <Chip label="English" active={lang === 'en'} onPress={() => setLang('en')} />
       </View>
+
+      <Pressable onPress={() => setBreaking(!breaking)} accessibilityRole="checkbox" accessibilityState={{ checked: breaking }}
+        style={[styles.breakTick, { borderColor: breaking ? '#D7262E' : th.border, backgroundColor: breaking ? '#FDECEC' : th.card }]}>
+        <Ionicons name={breaking ? 'checkbox' : 'square-outline'} size={26} color={breaking ? '#D7262E' : th.muted} />
+        <View style={{ flex: 1, marginLeft: 10 }}>
+          <T bold size={15} color={breaking ? '#D7262E' : th.text}>🔴 {L('ఇది బ్రేకింగ్ న్యూస్', 'This is breaking news')}</T>
+          <T size={12} color={th.muted} style={{ marginTop: 2 }}>
+            {asAdmin
+              ? L('ప్రచురించగానే అందరు పాఠకులకు నోటిఫికేషన్ వెళ్తుంది', 'Every reader gets a notification when it is published')
+              : L('ఆఫీస్ ఆమోదించగానే అందరు పాఠకులకు నోటిఫికేషన్ వెళ్తుంది. సాధారణ వార్తకు టిక్ చేయవద్దు.', 'When the office approves it, every reader gets a notification. Do not tick for normal news.')}
+          </T>
+        </View>
+      </Pressable>
 
       <T bold style={styles.label}>{L('పోస్ట్ రకం', 'Type of post')}</T>
       <View style={styles.row}>
@@ -698,6 +722,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
+  breakTick: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 12, padding: 12, marginTop: 16 },
   card: { borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1.5 },
   row: { flexDirection: 'row', alignItems: 'center' },
   iconCircle: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

@@ -1,4 +1,5 @@
 import { cleanVideo } from '../common/youtube';
+import { PushService } from '../push/push.module';
 import {
   BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException, OnModuleDestroy, OnModuleInit,
 } from '@nestjs/common';
@@ -42,6 +43,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     @InjectDb() private readonly db: Db,
     private readonly locationsSvc: LocationsService,
     private readonly audit: AuditService,
+    private readonly push: PushService,
   ) {}
 
   // ---------- Scheduler: publish SCHEDULED stories when their time arrives ----------
@@ -212,6 +214,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       if (!a.translations.length) throw new BadRequestException('Story has no text');
       if (a.scheduledAt && a.scheduledAt > new Date()) to = 'SCHEDULED';
       else patch.publishedAt = new Date();
+      if (a.newsStatus === 'BREAKING') patch.isBreaking = true;
     }
     patch.status = to;
 
@@ -225,7 +228,31 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       const revoked = dto.action === 'archive' ? await revokeForTakedown(tx as unknown as Db, id) : null;
       await this.audit.log({ actorId: actor.id, action: `article.${dto.action}`, entity: 'article', entityId: id, ip, metadata: { from: a.status, to, note: dto.note, award, revokedPoints: revoked?.points } }, tx as unknown as Db);
     });
-    return this.require(id);
+    const breaking = to === 'PUBLISHED' && (a.isBreaking || a.newsStatus === 'BREAKING');
+    const alert = breaking ? await this.breakingAlert(a, actor, ip) : undefined;
+    return alert ? { ...(await this.require(id)), alert } : this.require(id);
+  }
+
+  /**
+   * A breaking story has just gone live: notify every reader (a district sub-admin's alert goes to their story's area).
+   * Never stops the publish — returns how many phones were reached, or why it was not sent.
+   */
+  private async breakingAlert(a: FullArticle, actor: AuthUser, ip: string): Promise<{ sent: number; phones: number } | { error: string }> {
+    try {
+      const t = a.translations.find((x) => x.language === 'te') ?? a.translations[0];
+      const te = t.language === 'te';
+      const loc = actor.role === 'DISTRICT_EDITOR' ? a.locations[0]?.location.id : undefined;
+      const body = (t.summary || t.body || '').replace(/\s+/g, ' ').trim();
+      const r = await this.push.broadcast(actor, {
+        title: `🔴 ${te ? 'బ్రేకింగ్ న్యూస్' : 'Breaking news'}: ${a.imageOnly ? (te ? 'చిత్ర వార్త' : 'Photo news') : t.headline}`.slice(0, 150),
+        body: (body.length > 140 ? body.slice(0, 140) + '…' : body) || 'MAVY NEWS',
+        articleId: a.id, ...(loc ? { locationId: loc } : {}),
+      }, ip);
+      return { sent: r.sent, phones: r.phones };
+    } catch (e) {
+      this.log.warn(`breaking alert not sent: ${(e as Error).message}`);
+      return { error: (e as Error).message };
+    }
   }
 
   /**

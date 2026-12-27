@@ -210,5 +210,32 @@ describe('Office notifications', () => {
     expect(story).toMatchObject({ data: { screen: 'AdminReview' } });
     expect(story.notification.body).toMatch(/Gooty school wins/);
     expect(story.notification.body).toMatch(/Gopal Rao/);
+
+    // a normal story: approving it sends no alert to readers
+    const reader1 = await reader('9676767676');
+    await h.put(api('/me/push-token')).set(as(reader1)).send({ token: 'phone-reader-b', platform: 'android' }).expect(200);
+    const [normal] = (await h.get(api('/newsroom/articles?statuses=SUBMITTED')).set(as(admin)).expect(200)).body.items;
+    const pub = async (id: string) => { let r: any; for (const action of ['start_review', 'approve', 'publish']) r = (await h.post(api(`/newsroom/articles/${id}/transition`)).set(as(admin)).send({ action })).body; return r; };
+    sent.length = 0;
+    expect((await pub(normal.id)).alert).toBeUndefined();
+    await new Promise((r) => setTimeout(r, 200));
+    expect(sent.some((m) => m.token === 'phone-reader-b')).toBe(false);
+
+    // the reporter ticks "breaking news": the office sees it, and approving it alerts every reader
+    sent.length = 0;
+    await h.post(api('/journalist/posts')).set(as(rep)).send({
+      language: 'en', headline: 'Fire breaks out at Gooty market yard', body: 'A fire broke out at the Gooty market yard on Sunday night. Fire engines reached the spot quickly.',
+      categoryId: cat.id, locationId: dist.id, isBreaking: true,
+    }).expect(201);
+    await until(() => sent.some((m) => m.token === 'phone-admin-1'));
+    expect(sent.find((m) => m.token === 'phone-admin-1').notification.body).toMatch(/BREAKING/);
+    const [brk] = (await h.get(api('/newsroom/articles?statuses=SUBMITTED')).set(as(admin)).expect(200)).body.items;
+    expect(brk.isBreaking).toBe(true);
+    sent.length = 0;
+    const done = await pub(brk.id);
+    expect(done.alert.sent).toBeGreaterThan(0);
+    const alert = sent.find((m) => m.token === 'phone-reader-b');
+    expect(alert.notification.title).toMatch(/Breaking news: Fire breaks out/);
+    expect(alert.data).toMatchObject({ type: 'story', slug: brk.slug });
   });
 });
