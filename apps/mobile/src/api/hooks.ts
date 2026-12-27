@@ -96,10 +96,15 @@ export function markRead(id: string) {
   if (useAuth.getState().loggedIn) api(`/articles/${id}/read`, { method: 'POST' }).catch(() => undefined);
 }
 
+/** The reader's latest reactions in this session, by story. Feed lists are cached, so when a story card is shown again
+ *  (after scrolling away and back) it must use the reaction just given, not the one in the old list. */
+const myReactions = new Map<string, { mine: string | null; top: string[]; likeCount: number }>();
+useAuth.subscribe((now, before) => { if (now.loggedIn !== before.loggedIn) myReactions.clear(); }); // signed out / another account
+
 /** Facebook-style reactions with instant feedback; asks guests to log in. */
 export function useReaction(a: ArticleCard, onNeedLogin: () => void) {
   const qc = useQueryClient();
-  const from = (x: ArticleCard) => ({ mine: x.myReaction ?? (x.liked ? 'like' : null), top: x.topReactions ?? [], likeCount: x.likeCount });
+  const from = (x: ArticleCard) => myReactions.get(x.id) ?? ({ mine: x.myReaction ?? (x.liked ? 'like' : null), top: x.topReactions ?? [], likeCount: x.likeCount });
   const [state, setState] = useState(from(a));
   useEffect(() => { setState(from(a)); }, [a.id, a.myReaction, a.liked, a.likeCount, (a.topReactions ?? []).join()]);
   const react = async (kind: string) => {
@@ -107,16 +112,18 @@ export function useReaction(a: ArticleCard, onNeedLogin: () => void) {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => undefined);
     const prev = state;
     const next = kind === 'none' ? null : kind;
-    setState({
+    const show = (v: typeof state) => { myReactions.set(a.id, v); setState(v); };
+    show({
       mine: next,
       top: next && !prev.top.includes(next) ? [next, ...prev.top].slice(0, 3) : prev.top,
       likeCount: prev.likeCount + (next ? 1 : 0) - (prev.mine ? 1 : 0),
     });
     try {
       const r = await api<{ myReaction: string | null; topReactions: string[]; likeCount: number }>(`/articles/${a.id}/reaction`, { method: 'POST', body: { reaction: kind } });
-      setState({ mine: r.myReaction, top: r.topReactions ?? [], likeCount: r.likeCount });
+      show({ mine: r.myReaction, top: r.topReactions ?? [], likeCount: r.likeCount });
       qc.invalidateQueries({ queryKey: ['article'] });
     } catch (e: any) {
+      myReactions.delete(a.id);
       setState(prev);
       Alert.alert('MAVY NEWS', e?.message ?? 'Could not save');
     }
