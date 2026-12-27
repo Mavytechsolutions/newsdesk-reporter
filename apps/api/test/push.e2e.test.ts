@@ -181,3 +181,34 @@ describe('Journalist approval notification', () => {
   });
 });
 
+
+describe('Office notifications', () => {
+  it('the admin\'s phone is told about a new journalist request and every story waiting for approval', async () => {
+    await h.put(api('/me/push-token')).set(as(admin)).send({ token: 'phone-admin-1', platform: 'android' }).expect(200);
+    const rep = await login('9555555555');
+    const ap = (await h.get(api('/locations')).expect(200)).body.find((l: any) => l.slug === 'andhra-pradesh');
+    const dist = (await h.get(api(`/locations?parentId=${ap.id}`)).expect(200)).body.find((d: any) => /anantapur/i.test(d.nameEn));
+    const jpeg = await sharp({ create: { width: 400, height: 300, channels: 3, background: '#33aa66' } }).jpeg().toBuffer();
+    sent.length = 0;
+    await h.post(api('/journalist/apply')).set(as(rep)).field('name', 'Gopal Rao').field('locationId', dist.id)
+      .field('consent', 'true').attach('file', jpeg, 'a.jpg').expect(201);
+    await until(() => sent.some((m) => m.token === 'phone-admin-1'));
+    const req = sent.find((m) => m.token === 'phone-admin-1');
+    expect(req).toMatchObject({ data: { screen: 'AdminRequests' } });
+    expect(req.notification.body).toMatch(/Gopal Rao/);
+
+    const [app1] = (await h.get(api('/admin/journalist-applications')).set(as(admin)).expect(200)).body.filter((a: any) => a.name === 'Gopal Rao');
+    await h.post(api(`/admin/journalist-applications/${app1.id}/decision`)).set(as(admin)).send({ decision: 'approve' }).expect(201);
+    const cat = (await h.get(api('/categories')).expect(200)).body.find((c: any) => c.slug === 'sports');
+    sent.length = 0;
+    await h.post(api('/journalist/posts')).set(as(rep)).send({
+      language: 'en', headline: 'Gooty school wins the district cricket cup', body: 'The Gooty government school team won the district cricket cup final on Sunday at the stadium.',
+      categoryId: cat.id, locationId: dist.id,
+    }).expect(201);
+    await until(() => sent.some((m) => m.token === 'phone-admin-1'));
+    const story = sent.find((m) => m.token === 'phone-admin-1');
+    expect(story).toMatchObject({ data: { screen: 'AdminReview' } });
+    expect(story.notification.body).toMatch(/Gooty school wins/);
+    expect(story.notification.body).toMatch(/Gopal Rao/);
+  });
+});

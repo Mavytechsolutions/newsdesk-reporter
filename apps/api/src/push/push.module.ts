@@ -186,6 +186,30 @@ export class PushService {
       order by b.created_at desc limit ${limit}`)).rows;
   }
 
+  /**
+   * Tell the office: every Super Admin and Managing Editor, plus the district sub-admins whose area holds the place
+   * (locationPath like "/state/district/mandal/"). Used for new stories waiting for approval and new journalist requests.
+   * Never throws.
+   */
+  async toStaff(msg: PushMessage, locationPath?: string | null) {
+    try {
+      const ids = (await this.db.execute(sql`
+        select distinct u.id from users u
+        left join staff_assignments sa on sa.staff_id = u.id
+        left join locations l on l.id = sa.location_id
+        where u.status = 'ACTIVE' and (
+          u.role in ('SUPER_ADMIN', 'MANAGING_EDITOR')
+          or (u.role = 'DISTRICT_EDITOR' and ${locationPath ?? null}::text is not null and ${locationPath ?? ''} like l.path || '%')
+        )`)).rows as { id: string }[];
+      let sent = 0;
+      for (const { id } of ids) sent += await this.toUser(id, msg);
+      return sent;
+    } catch (e: any) {
+      this.log.warn(`office notification failed: ${e.message}`);
+      return 0;
+    }
+  }
+
   /** Send to every phone of one person. Never throws: a failed notification must not undo an approval. */
   async toUser(userId: string, msg: PushMessage) {
     try {

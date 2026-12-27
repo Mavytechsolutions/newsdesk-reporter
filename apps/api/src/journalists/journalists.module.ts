@@ -151,6 +151,11 @@ export class JournalistsService {
       userId: user.id, name: dto.name.trim(), phone: u.phone, locationId: loc.id, aadhaarFile: fileName,
     }).returning({ id: journalistApplications.id });
     await this.audit.log({ actorId: user.id, action: 'journalist.apply', entity: 'journalist_application', entityId: row.id, ip });
+    void this.push.toStaff({
+      title: '🆕 కొత్త జర్నలిస్ట్ దరఖాస్తు / New journalist request',
+      body: `${dto.name.trim()} · ${loc.nameTe || loc.nameEn}`,
+      data: { screen: 'AdminRequests' },
+    }, loc.path);
     return this.me(user.id);
   }
 
@@ -202,7 +207,21 @@ export class JournalistsService {
       await this.audit.log({ actorId: user.id, action: 'journalist.post', entity: 'article', entityId: a.id, ip }, tx as unknown as Db);
       return a.id;
     });
+    void this.tellOffice(u.name, dto, where.locationId, false);
     return (await this.myPosts(user.id, 1, id))[0];
+  }
+
+  /** A story is waiting for approval: notify the admins (and the sub-admin of that district). */
+  private async tellOffice(reporter: string | null, dto: PostDto, locationId: string | null, again: boolean) {
+    try {
+      const [loc] = locationId ? await this.db.select({ path: locations.path, nameTe: locations.nameTe, nameEn: locations.nameEn }).from(locations).where(eq(locations.id, locationId)) : [];
+      const what = dto.imageOnly ? '📷 ఫోటో వార్త' : dto.headline.trim().slice(0, 90);
+      await this.push.toStaff({
+        title: again ? '✏ మళ్లీ పంపిన వార్త — ఆమోదం కోసం / Story resent for approval' : '📝 కొత్త వార్త — ఆమోదం కోసం / New story for approval',
+        body: `${what} — ✍ ${reporter ?? 'Journalist'}${loc ? ` · ${loc.nameTe || loc.nameEn}` : ''}`,
+        data: { screen: 'AdminReview' },
+      }, loc?.path ?? null);
+    } catch { /* a notification must never stop a story */ }
   }
 
   async updatePost(user: AuthUser, id: string, dto: PostDto, ip: string) {
@@ -225,6 +244,8 @@ export class JournalistsService {
       await tx.insert(articleStatusHistory).values({ articleId: id, fromStatus: 'CHANGES_REQUESTED', toStatus: 'SUBMITTED', actorId: user.id, note: 'Corrected and resent from the app' });
       await this.audit.log({ actorId: user.id, action: 'journalist.resubmit', entity: 'article', entityId: id, ip }, tx as unknown as Db);
     });
+    const [me] = await this.db.select({ name: users.name }).from(users).where(eq(users.id, user.id));
+    void this.tellOffice(me?.name ?? null, dto, where.locationId, true);
     return (await this.myPosts(user.id, 1, id))[0];
   }
 

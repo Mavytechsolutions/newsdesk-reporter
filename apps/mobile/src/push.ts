@@ -25,11 +25,23 @@ async function register() {
 }
 
 /** Call once inside the navigation container. `open` moves to a screen by name (with params). */
+/** Who is signed in (the account id inside the login token), so the phone is re-linked when the account changes —
+ *  for example when the owner signs in to the Admin panel, office notifications must come to this phone. */
+function accountOf(token: string | null): string {
+  try {
+    const part = (token ?? '').split('.')[1];
+    if (!part) return '';
+    const json = typeof atob === 'function' ? atob(part.replace(/-/g, '+').replace(/_/g, '/')) : '';
+    return String(JSON.parse(json).sub ?? '');
+  } catch { return ''; }
+}
+
 export function usePushNotifications(enabled: boolean, open: (screen: string, params?: Record<string, string>) => void) {
   const loggedIn = useAuth((s) => s.loggedIn);
+  const account = useAuth((s) => accountOf(s.access));
   useEffect(() => {
     if (enabled) register().catch(() => undefined); // no Firebase / no permission: the app works as before
-  }, [enabled, loggedIn]);
+  }, [enabled, loggedIn, account]);
   useEffect(() => {
     const go = (r: Notifications.NotificationResponse | null) => {
       const data = r?.notification.request.content.data as Record<string, unknown> | undefined;
