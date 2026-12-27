@@ -58,9 +58,31 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
   const imageH = hasPhoto ? Math.round(height * 0.42) : 0; // no photo → no empty box, the words start at the top
   const place = a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL' ? a.placeLine ?? '' : a.locations[0] ? name(a.locations[0]) : '';
   const BAR = 64;
-  const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - (hasPhoto ? 130 : 190 + topSpace)) / 28));
+  const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - (hasPhoto ? 185 : 245 + topSpace)) / 28));
   const who = a.reporter || 'MAVY NEWS';
-  const meta = [place, timeAgo(a.publishedAt, t), a.sourceType === 'CITIZEN' ? `${who} · ${t.citizen}` : who].filter(Boolean).join('  ·  ');
+  const te = lang === 'te';
+  // who posted → where it happened → when: three clear lines under the story
+  const role = a.sourceType === 'CITIZEN'
+    ? ({ JUNIOR: te ? 'జూనియర్ జర్నలిస్ట్' : 'Junior Journalist', JOURNALIST: te ? 'జర్నలిస్ట్' : 'Journalist', SENIOR: te ? 'సీనియర్ జర్నలిస్ట్' : 'Senior Journalist' } as Record<string, string>)[a.reporterLevel ?? ''] ?? t.citizen
+    : te ? 'కార్యాలయం' : 'Office';
+  const when = `${new Date(a.publishedAt).toLocaleString(te ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}  (${timeAgo(a.publishedAt, t)})`;
+
+  const byline = (
+    <View style={{ paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.border }}>
+              <View style={styles.row}>
+                {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 30, height: 30, borderRadius: 15, marginRight: 8, backgroundColor: th.border }} contentFit="cover" /> : null}
+                <View style={{ flexShrink: 1 }}>
+                  <View style={styles.row}>
+                    <T bold size={14} numberOfLines={1} style={{ flexShrink: 1 }}>✍ {who}</T>
+                    <LevelBadge level={a.reporterLevel} />
+                  </View>
+                  <T size={11.5} color={th.muted} numberOfLines={1}>{te ? 'వార్త అందించినవారు' : 'Posted by'} · {role}</T>
+                </View>
+              </View>
+              {place ? <T size={13} color={th.muted} numberOfLines={1} style={{ marginTop: 6 }}>📍 {te ? 'ఘటన జరిగిన ప్రాంతం' : 'Place'}: <T size={13} bold color={th.text}>{place}</T></T> : null}
+              <T size={13} color={th.muted} numberOfLines={1} style={{ marginTop: 3 }}>🗓 {te ? 'తేదీ' : 'Date'}: {when}</T>
+    </View>
+  );
 
   return (
     <View style={{ height, backgroundColor: th.card }}>
@@ -73,10 +95,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
                 <Image source={{ uri: a.heroImageUrl }} style={{ flex: 1 }} contentFit="contain" cachePolicy="memory-disk" priority="high" accessibilityLabel={a.headline} />
                 <Logo height={20} style={styles.brand} />
               </View>
-              <View style={[styles.row, { paddingHorizontal: 18, paddingVertical: 10 }]}>
-                {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 6, backgroundColor: th.border }} contentFit="cover" /> : null}
-                <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
-              </View>
+              <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}>{byline}</View>
             </View>
           ) : hasPhoto ? (
             <View>
@@ -101,11 +120,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
                 <T bold size={15} color={th.green}>{t.readMore} ›</T>
               </Pressable>
             ) : null}
-            <View style={[styles.row, { marginTop: 12 }]}>
-              {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 6, backgroundColor: th.border }} contentFit="cover" /> : null}
-              <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
-              <LevelBadge level={a.reporterLevel} />
-            </View>
+            <View style={{ marginTop: 12 }}>{byline}</View>
           </View>}
         </Pressable>
       </Animated.View>
