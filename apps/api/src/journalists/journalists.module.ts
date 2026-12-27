@@ -47,7 +47,7 @@ import { slugify } from '../common/text';
 import { config } from '../config';
 import { MAX_BYTES, processPhoto, savePublicPhoto } from '../media/media.module';
 import { UNSCOPED_ROLES } from '../articles/workflow';
-import { LEVELS, nextLevel } from './points';
+import { LEVELS, earnFor, getRules, nextLevel, paiseFor } from './points';
 import { SCOPES, Scope, scopeFor } from '../articles/scope';
 import { NEWS_STATUSES, NewsStatus } from '../articles/articles.dto';
 
@@ -128,6 +128,7 @@ export class JournalistsService {
     const recent = await this.db.select({ points: pointEvents.points, createdAt: pointEvents.createdAt, articleId: pointEvents.articleId })
       .from(pointEvents).where(eq(pointEvents.userId, userId)).orderBy(desc(pointEvents.createdAt)).limit(10);
     const state = u.level ? (u.suspendedAt ? 'SUSPENDED' : 'APPROVED') : app?.status ?? 'NONE';
+    const rules = await getRules(this.db);
     return {
       state, // NONE | PENDING | REJECTED | APPROVED | SUSPENDED
       application: app ?? null,
@@ -137,8 +138,12 @@ export class JournalistsService {
       approvedPosts: u.approvedPosts,
       since: u.since,
       next: u.level ? nextLevel(u.approvedPosts) : null,
-      pointsPerPost: u.level ? LEVELS.find((l) => l.level === u.level)!.points : null,
-      levels: LEVELS,
+      pointsPerPost: u.level ? earnFor(rules, u.level) : null,
+      levels: LEVELS.map((l) => ({ ...l, points: earnFor(rules, l.level) })),
+      /** money: what the points are worth now, and the wallet */
+      pointsValuePaise: paiseFor(rules, Math.max(0, u.points)),
+      pointsPerRupee: rules.pointsPerRupee,
+      doublePoints: rules.multiplier > 1 ? rules.multiplier : null,
       recentPoints: recent,
     };
   }

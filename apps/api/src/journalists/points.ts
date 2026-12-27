@@ -7,7 +7,38 @@
  */
 import { eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/db.module';
-import { pointEvents, users, ContributorLevel } from '../db/schema';
+import { appSettings, pointEvents, users, ContributorLevel } from '../db/schema';
+
+/** What the office can change any time (Admin → Points & wallet). */
+export interface PointRules {
+  /** points for one approved story, by level */
+  perPost: Record<ContributorLevel, number>;
+  /** 2 = double points for every approved story (an offer), 1 = normal */
+  multiplier: number;
+  /** how many points make ₹1 (2 → 2 points = ₹1) */
+  pointsPerRupee: number;
+  /** smallest withdrawal, in rupees */
+  minWithdrawRupees: number;
+}
+export const DEFAULT_RULES: PointRules = { perPost: { JUNIOR: 5, JOURNALIST: 10, SENIOR: 20 }, multiplier: 1, pointsPerRupee: 2, minWithdrawRupees: 100 };
+const RULES_KEY = 'point_rules';
+
+export async function getRules(db: Db): Promise<PointRules> {
+  const [r] = await db.select({ value: appSettings.value }).from(appSettings).where(eq(appSettings.key, RULES_KEY));
+  if (!r) return DEFAULT_RULES;
+  try {
+    const v = JSON.parse(r.value);
+    return { ...DEFAULT_RULES, ...v, perPost: { ...DEFAULT_RULES.perPost, ...(v.perPost ?? {}) } };
+  } catch { return DEFAULT_RULES; }
+}
+export async function saveRules(db: Db, rules: PointRules) {
+  const value = JSON.stringify(rules);
+  await db.insert(appSettings).values({ key: RULES_KEY, value }).onConflictDoUpdate({ target: appSettings.key, set: { value, updatedAt: new Date() } });
+}
+/** points one approved story earns right now */
+export const earnFor = (r: PointRules, level: ContributorLevel) => r.perPost[level] * r.multiplier;
+/** points → paise at the current rate (rounded down to the paisa) */
+export const paiseFor = (r: PointRules, points: number) => Math.floor((points * 100) / r.pointsPerRupee);
 
 export const LEVELS: { level: ContributorLevel; from: number; points: number; te: string; en: string }[] = [
   { level: 'JUNIOR', from: 0, points: 5, te: 'జూనియర్ జర్నలిస్ట్', en: 'Junior Journalist' },
@@ -31,7 +62,7 @@ export async function awardForPublish(tx: Db, articleId: string, authorId: strin
   const [u] = await tx.select({ level: users.contributorLevel, n: users.approvedPosts }).from(users).where(eq(users.id, authorId)).for('update');
   if (!u?.level) return null;
   const level = u.level;
-  const points = pointsFor(level);
+  const points = earnFor(await getRules(tx), level);
   const ins = await tx.insert(pointEvents).values({ articleId, userId: authorId, points, level }).onConflictDoNothing().returning();
   if (!ins.length) return null;
   const n = u.n + 1;

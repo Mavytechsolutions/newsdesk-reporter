@@ -248,5 +248,42 @@ describe('Office notifications', () => {
     expect(mine).toEqual(['Fire breaks out at Gooty market yard', 'Gooty school wins the district cricket cup']);
     const adminId = (await h.get(api('/me')).set(as(admin)).expect(200)).body.id;
     await h.get(api(`/reporters/${adminId}`)).expect(404); // office accounts have no reporter page
+
+    // ---- points → wallet → withdrawal to UPI ----
+    let w = (await h.get(api('/journalist/wallet')).set(as(rep)).expect(200)).body;
+    expect(w).toMatchObject({ points: 10, pointsValuePaise: 500, walletPaise: 0, pointsPerRupee: 2, minWithdrawPaise: 10000 });
+    // the office changes the rules: double points, ₹2 minimum
+    await h.put(api('/admin/wallet/rules')).set(as(rep)).send({}).expect(403);
+    await h.put(api('/admin/wallet/rules')).set(as(admin)).send({ perPost: { JUNIOR: 5, JOURNALIST: 10, SENIOR: 20 }, multiplier: 2, pointsPerRupee: 2, minWithdrawRupees: 2 }).expect(200);
+    expect((await h.get(api('/journalist/me')).set(as(rep)).expect(200)).body).toMatchObject({ pointsPerPost: 10, doublePoints: 2, pointsValuePaise: 500 });
+    expect((await h.post(api('/journalist/wallet/claim')).set(as(rep)).send({}).expect(201)).body).toMatchObject({ moved: 10, addedPaise: 500, walletPaise: 500 });
+    await h.post(api('/journalist/wallet/claim')).set(as(rep)).send({}).expect(400); // nothing left
+    const upi = { upiId: 'gopal@okhdfc', upiName: 'Gopal Rao' };
+    await h.post(api('/journalist/wallet/withdraw')).set(as(rep)).send({ ...upi, amountRupees: 1 }).expect(400); // below ₹2
+    await h.post(api('/journalist/wallet/withdraw')).set(as(rep)).send({ ...upi, amountRupees: 9 }).expect(400); // only ₹5
+    await h.post(api('/journalist/wallet/withdraw')).set(as(rep)).send({ upiId: 'not a upi', upiName: 'Gopal', amountRupees: 3 }).expect(400);
+    sent.length = 0;
+    const req1 = (await h.post(api('/journalist/wallet/withdraw')).set(as(rep)).send({ ...upi, amountRupees: 3 }).expect(201)).body;
+    await until(() => sent.some((m) => m.token === 'phone-admin-1'));
+    expect(sent.find((m) => m.token === 'phone-admin-1').notification.body).toMatch(/Gopal Rao · ₹3 · UPI gopal@okhdfc/);
+    await h.post(api('/journalist/wallet/withdraw')).set(as(rep)).send({ ...upi, amountRupees: 2 }).expect(409); // one at a time
+    const list = (await h.get(api('/admin/wallet/withdrawals?status=PENDING')).set(as(admin)).expect(200)).body;
+    expect(list).toMatchObject({ pendingCount: 1, pendingPaise: 300, items: [{ id: req1.id, name: 'Gopal Rao', upiId: 'gopal@okhdfc', amountPaise: 300 }] });
+    await h.get(api('/admin/wallet/withdrawals')).set(as(rep)).expect(403);
+    // rejected → money back in the wallet
+    await h.post(api(`/admin/wallet/withdrawals/${req1.id}/reject`)).set(as(admin)).send({ reason: 'UPI name does not match' }).expect(201);
+    expect((await h.get(api('/journalist/wallet')).set(as(rep)).expect(200)).body.walletPaise).toBe(500);
+    // asked again → paid with the UPI reference
+    const req2 = (await h.post(api('/journalist/wallet/withdraw')).set(as(rep)).send({ ...upi, amountRupees: 5 }).expect(201)).body;
+    sent.length = 0;
+    const paid = (await h.post(api(`/admin/wallet/withdrawals/${req2.id}/paid`)).set(as(admin)).send({ utr: '412345678901' }).expect(201)).body;
+    expect(paid).toMatchObject({ status: 'PAID', utr: '412345678901' });
+    await h.post(api(`/admin/wallet/withdrawals/${req2.id}/reject`)).set(as(admin)).send({ reason: 'twice' }).expect(409);
+    await until(() => sent.some((m) => /Paid/.test(m.notification.title)));
+    expect(sent.find((m) => /Paid/.test(m.notification.title)).notification.title).toMatch(/₹5/);
+    w = (await h.get(api('/journalist/wallet')).set(as(rep)).expect(200)).body;
+    expect(w.walletPaise).toBe(0);
+    expect(w.history.map((x: any) => [x.type, x.amountPaise])).toEqual([['WITHDRAW', -500], ['REFUND', 300], ['WITHDRAW', -300], ['CLAIM', 500]]);
+    expect(w.lastUpi).toEqual(upi);
   });
 });

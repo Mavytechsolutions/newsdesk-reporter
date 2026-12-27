@@ -328,10 +328,11 @@ export function BecomeJournalistScreen({ navigation }: any) {
   );
 }
 
-function LevelsTable({ lang }: { lang: 'te' | 'en' }) {
+function LevelsTable({ lang, levels }: { lang: 'te' | 'en'; levels?: { level: JournalistLevel; from: number; points: number }[] }) {
   const th = useTheme();
   const w = useW();
-  const rows: [JournalistLevel, number, number][] = [['JUNIOR', 0, 5], ['JOURNALIST', 100, 10], ['SENIOR', 500, 20]];
+  // points per story come from the office's current rules (they can change, or be doubled)
+  const rows: [JournalistLevel, number, number][] = levels?.length ? levels.map((l) => [l.level, l.from, l.points]) : [['JUNIOR', 0, 5], ['JOURNALIST', 100, 10], ['SENIOR', 500, 20]];
   return (
     <View style={[styles.card, { backgroundColor: th.card, borderColor: th.border, marginTop: 14 }]}>
       <T bold size={15} style={{ marginBottom: 6 }}>{w.levels}</T>
@@ -365,12 +366,23 @@ export function JournalistDeskScreen({ navigation }: any) {
             <Stat value={d.approvedPosts} label={w.stories} />
           </View>
           {d.pointsPerPost ? <T size={13} color={th.muted} style={{ marginTop: 6 }}>{w.perPost(d.pointsPerPost)}</T> : null}
+          {(d as any).doublePoints ? <T bold size={13} color="#D7262E" style={{ marginTop: 4 }}>🎉 {lang === 'te' ? `ఇప్పుడు ${(d as any).doublePoints} రెట్లు పాయింట్లు!` : `${(d as any).doublePoints}× points offer now!`}</T> : null}
+          {d.level ? (
+            <Pressable onPress={() => navigation.navigate('Wallet')} accessibilityRole="button" style={[styles.walletBtn, { borderColor: '#0B1F3A' }]}>
+              <Ionicons name="wallet-outline" size={22} color="#0B1F3A" />
+              <View style={{ flex: 1, marginLeft: 10 }}>
+                <T bold size={15} color="#0B1F3A">{lang === 'te' ? 'నా వాలెట్ — పాయింట్లు డబ్బుగా' : 'My wallet — points to money'}</T>
+                <T size={12.5} color={th.muted}>{lang === 'te' ? `${d.points} పాయింట్లు = ₹${(((d as any).pointsValuePaise ?? 0) / 100).toFixed(2).replace(/\.00$/, '')}` : `${d.points} points = ₹${(((d as any).pointsValuePaise ?? 0) / 100).toFixed(2).replace(/\.00$/, '')}`}</T>
+              </View>
+              <Ionicons name="chevron-forward" size={18} color={th.muted} />
+            </Pressable>
+          ) : null}
           {d.level ? <Progress approved={d.approvedPosts} next={d.next} lang={lang} /> : null}
           {d.state === 'APPROVED' ? <Button title={w.write} icon="create-outline" style={{ marginTop: 14 }} onPress={() => navigation.navigate('WriteStory')} /> : null}
           {d.state === 'SUSPENDED' ? <T color={th.red} bold style={{ marginTop: 10 }}>{w.suspended}</T> : null}
         </View>
       )}
-      <LevelsTable lang={lang} />
+      <LevelsTable lang={lang} levels={(d as any)?.levels} />
       <T bold size={18} style={{ marginTop: 8, marginBottom: 8 }}>{w.myStories}</T>
       {posts.isPending ? <ActivityIndicator color={th.green} /> : posts.isError ? <ErrorState error={posts.error} onRetry={() => posts.refetch()} />
         : !posts.data?.length ? <T color={th.muted}>{w.noStories}</T>
@@ -731,6 +743,7 @@ export function WriteStoryScreen({ navigation, route }: any) {
 }
 
 const styles = StyleSheet.create({
+  walletBtn: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 12, padding: 12, marginTop: 12 },
   breakTick: { flexDirection: 'row', alignItems: 'center', borderWidth: 1.5, borderRadius: 12, padding: 12, marginTop: 16 },
   card: { borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1.5 },
   row: { flexDirection: 'row', alignItems: 'center' },

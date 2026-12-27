@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { AdminPointRulesScreen, AdminWithdrawalsScreen, WalletScreen } from './src/screens/WalletScreens';
 import { ActivityIndicator, AppState, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationContainer, DefaultTheme, DarkTheme, LinkingOptions, createNavigationContainerRef } from '@react-navigation/native';
@@ -133,6 +134,9 @@ function Root() {
           <Stack.Screen name="AdminReview" component={AdminReviewScreen} options={{ title: language === 'te' ? 'వార్తల సమీక్ష' : 'Review stories' }} />
           <Stack.Screen name="AdminRequests" component={AdminRequestsScreen} options={{ title: language === 'te' ? 'జర్నలిస్ట్ దరఖాస్తులు' : 'Journalist requests' }} />
           <Stack.Screen name="AdminJournalists" component={AdminJournalistsScreen} options={{ title: language === 'te' ? 'జర్నలిస్టులు' : 'Journalists' }} />
+          <Stack.Screen name="Wallet" component={WalletScreen} options={{ title: language === 'te' ? 'నా వాలెట్' : 'My wallet' }} />
+          <Stack.Screen name="AdminWithdrawals" component={AdminWithdrawalsScreen} options={{ title: language === 'te' ? 'విత్‌డ్రా అభ్యర్థనలు' : 'Withdrawal requests' }} />
+          <Stack.Screen name="AdminPointRules" component={AdminPointRulesScreen} options={{ title: language === 'te' ? 'పాయింట్ల నియమాలు' : 'Points rules' }} />
           <Stack.Screen name="AdminSubAdmins" component={AdminSubAdminsScreen} options={{ title: language === 'te' ? 'సబ్-అడ్మిన్లు' : 'Sub-admins' }} />
         </Stack.Navigator>
       )}

@@ -1,4 +1,5 @@
 import { JournalistsModule } from './journalists/journalists.module';
+import { WalletModule } from './wallet/wallet.module';
 import { AutoNewsModule } from './auto-news/auto-news.module';
 import { ActivityModule } from './activity/activity.module';
 import { PushModule } from './push/push.module';
@@ -47,7 +48,7 @@ class HealthController {
 @Module({
   imports: [
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
-    DbModule, AuditModule, ActivityModule, PushModule, SmsModule, AdsModule, AppVersionModule, UpdatesModule, AuthModule, LocationsModule, CategoriesModule, UsersModule, StaffModule, JournalistsModule, ArticlesModule, FeedModule, CommunityModule, SiteModule, MediaModule, AutoNewsModule,
+    DbModule, AuditModule, ActivityModule, PushModule, SmsModule, AdsModule, AppVersionModule, UpdatesModule, AuthModule, LocationsModule, CategoriesModule, UsersModule, StaffModule, JournalistsModule, WalletModule, ArticlesModule, FeedModule, CommunityModule, SiteModule, MediaModule, AutoNewsModule,
   ],
   controllers: [HealthController],
   providers: [

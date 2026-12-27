@@ -58,6 +58,8 @@ export const users = pgTable('users', {
   contributorSuspendedAt: ts('contributor_suspended_at'),
   points: integer('points').notNull().default(0),
   approvedPosts: integer('approved_posts').notNull().default(0),
+  /** journalist wallet in paise (points moved to the wallet; money held for a withdrawal is already taken out) */
+  walletPaise: integer('wallet_paise').notNull().default(0),
   createdAt: ts('created_at').notNull().defaultNow(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
   deletedAt: ts('deleted_at'),
@@ -542,3 +544,37 @@ export const appSettings = pgTable('app_settings', {
   value: text('value').notNull(),
   updatedAt: ts('updated_at').notNull().defaultNow(),
 });
+
+/** Journalist wallet: every movement of money (points moved in, withdrawal, refund of a rejected withdrawal). */
+export const walletTxnTypeEnum = pgEnum('wallet_txn_type', ['CLAIM', 'WITHDRAW', 'REFUND']);
+export const walletTxns = pgTable('wallet_txns', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  type: walletTxnTypeEnum('type').notNull(),
+  /** points moved to the wallet (CLAIM only) */
+  points: integer('points'),
+  /** + into the wallet, − out of it */
+  amountPaise: integer('amount_paise').notNull(),
+  balancePaise: integer('balance_paise').notNull(),
+  /** for CLAIM: how many points made ₹1 at the time */
+  pointsPerRupee: integer('points_per_rupee'),
+  withdrawalId: uuid('withdrawal_id'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => ({ userIdx: index('wt_user_idx').on(t.userId, t.createdAt) }));
+
+/** A journalist asked for wallet money to be paid to their UPI. The office pays from its own UPI app, then marks it paid. */
+export const withdrawalStatusEnum = pgEnum('withdrawal_status', ['PENDING', 'PAID', 'REJECTED']);
+export const withdrawals = pgTable('withdrawals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: uuid('user_id').notNull().references(() => users.id, { onDelete: 'cascade' }),
+  amountPaise: integer('amount_paise').notNull(),
+  upiId: text('upi_id').notNull(),
+  upiName: text('upi_name').notNull(),
+  status: withdrawalStatusEnum('status').notNull().default('PENDING'),
+  /** UPI reference (UTR) of the payment */
+  utr: text('utr'),
+  note: text('note'),
+  decidedBy: uuid('decided_by').references(() => users.id, { onDelete: 'set null' }),
+  decidedAt: ts('decided_at'),
+  createdAt: ts('created_at').notNull().defaultNow(),
+}, (t) => ({ statusIdx: index('wd_status_idx').on(t.status, t.createdAt), userIdx: index('wd_user_idx').on(t.userId, t.createdAt) }));

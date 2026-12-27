@@ -214,12 +214,13 @@ export function AdminHomeScreen({ navigation }: any) {
     queryKey: ['admin', 'counts'],
     enabled: isAdmin,
     queryFn: async () => {
-      const [w, a, j] = await Promise.all([
+      const [w, a, j, m] = await Promise.all([
         api<{ total: number }>('/newsroom/articles?limit=1&source=journalist&statuses=SUBMITTED,IN_REVIEW'),
         api<unknown[]>('/admin/journalist-applications?status=PENDING'),
         api<unknown[]>('/admin/journalists'),
+        role === 'SUPER_ADMIN' || role === 'MANAGING_EDITOR' ? api<{ pendingCount: number }>('/admin/wallet/withdrawals?status=PENDING').catch(() => null) : Promise.resolve(null),
       ]);
-      return { waiting: w.total, requests: a.length, journalists: j.length };
+      return { waiting: w.total, requests: a.length, journalists: j.length, withdrawals: m?.pendingCount ?? 0 };
     },
   });
   if (me.isPending) return <ActivityIndicator color={th.green} style={{ margin: 40 }} />;
@@ -256,6 +257,7 @@ export function AdminHomeScreen({ navigation }: any) {
       {item('newspaper-outline', L('వార్తల సమీక్ష', 'Review stories'), L('ఆమోదించి ప్రచురించండి, మార్పులు కోరండి', 'Approve & publish, send back, reject'), 'AdminReview', c?.waiting)}
       {item('id-card-outline', L('జర్నలిస్ట్ దరఖాస్తులు', 'Journalist requests'), L('ఆధార్ చూసి ఆమోదించండి', 'Check Aadhaar and approve'), 'AdminRequests', c?.requests)}
       {item('ribbon-outline', L('జర్నలిస్టులు & పాయింట్లు', 'Journalists & points'), L('స్థాయిలు, పాయింట్లు, నిలిపివేత', 'Levels, points, suspend'), 'AdminJournalists')}
+      {role === 'SUPER_ADMIN' || role === 'MANAGING_EDITOR' ? item('wallet-outline', L('💰 విత్‌డ్రా అభ్యర్థనలు', '💰 Withdrawal requests'), L('జర్నలిస్టులకు UPI చెల్లింపులు, పాయింట్ల రేటు', 'Pay journalists by UPI, points rate'), 'AdminWithdrawals', c?.withdrawals) : null}
       {role === 'SUPER_ADMIN' ? item('people-outline', L('సబ్-అడ్మిన్లు', 'Sub-admins'), L('జిల్లా / మండలానికి సబ్-అడ్మిన్', 'For a district or a mandal'), 'AdminSubAdmins') : null}
       <Button kind="outline" icon="key-outline" title={L('పాస్‌వర్డ్ మార్చండి (OTP)', 'Change password (OTP)')} style={{ marginTop: 16 }}
         onPress={() => navigation.navigate('AdminPassword', { login: (me.data as any)?.username || me.data?.email })} />
