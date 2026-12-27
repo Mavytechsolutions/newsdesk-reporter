@@ -6,6 +6,7 @@
  *  - one action bar, five equal slots: like · comments · big round WhatsApp (centre) · share · more (save, listen, report, full story)
  * Tap the story to show/hide the top bar; swipe left to open the full story.
  */
+import { LevelBadge } from './LevelBadge';
 import React, { useMemo, useRef, useState } from 'react';
 import { Logo } from './Logo';
 import { Animated, Modal, PanResponder, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -103,7 +104,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
             <View style={[styles.row, { marginTop: 12 }]}>
               {a.reporterPhoto ? <Image source={{ uri: a.reporterPhoto }} style={{ width: 24, height: 24, borderRadius: 12, marginRight: 6, backgroundColor: th.border }} contentFit="cover" /> : null}
               <T size={13} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{meta}</T>
-              {a.reporterLevel === 'SENIOR' ? <Ionicons name="ribbon" size={14} color="#D4A017" style={{ marginLeft: 4 }} accessibilityLabel="Senior Journalist" /> : null}
+              <LevelBadge level={a.reporterLevel} />
             </View>
           </View>}
         </Pressable>

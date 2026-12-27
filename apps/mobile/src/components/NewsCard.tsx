@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { LevelBadge } from './LevelBadge';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
@@ -87,7 +88,10 @@ export function NewsCard({ a, onPress }: { a: ArticleCard; onPress: () => void }
         <View style={{ paddingHorizontal: 14, paddingVertical: 10 }}>
           <Meta a={a} />
           <View style={styles.footer}>
-            <T size={12} color={th.muted} numberOfLines={1} style={{ flex: 1 }}>{a.reporter ? `✍ ${a.reporter}` : a.sourceLabel}</T>
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+            <T size={12} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{a.reporter ? `✍ ${a.reporter}` : a.sourceLabel}</T>
+            {a.reporter ? <LevelBadge level={a.reporterLevel} size={14} /> : null}
+          </View>
             <CardActions a={a} />
           </View>
         </View>
@@ -102,7 +106,10 @@ export function NewsCard({ a, onPress }: { a: ArticleCard; onPress: () => void }
         <T bold size={18} style={{ marginTop: 6 }}>{a.headline}</T>
         <T color={th.muted} size={14} numberOfLines={3} style={{ marginTop: 6 }}>{a.summary}</T>
         <View style={styles.footer}>
-          <T size={12} color={th.muted} numberOfLines={1} style={{ flex: 1 }}>{a.reporter ? `✍ ${a.reporter}` : a.sourceLabel}</T>
+          <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center' }}>
+            <T size={12} color={th.muted} numberOfLines={1} style={{ flexShrink: 1 }}>{a.reporter ? `✍ ${a.reporter}` : a.sourceLabel}</T>
+            {a.reporter ? <LevelBadge level={a.reporterLevel} size={14} /> : null}
+          </View>
           <CardActions a={a} />
         </View>
       </View>

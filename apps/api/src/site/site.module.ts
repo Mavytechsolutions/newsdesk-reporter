@@ -166,7 +166,7 @@ ${o.linkPreview ? '' : `<meta name="description" content="${esc(o.description)}"
 <meta name="theme-color" content="#0B1F3A">
 <link rel="icon" href="/site/favicon.png" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <link rel="preload" href="/site/anek-telugu.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/site/site.css?v=9">
+<link rel="stylesheet" href="/site/site.css?v=10">
 <meta property="og:site_name" content="MAVY NEWS"><meta property="og:type" content="${o.og ?? 'website'}">
 <meta property="og:title" content="${esc(o.ogTitle ?? o.title)}">${o.ogDescription === '' ? '' : `<meta property="og:description" content="${esc(o.ogDescription ?? o.description)}">`}<meta property="og:url" content="${esc(o.canonical)}">
 <meta property="og:locale" content="${ctx.lang === 'te' ? 'te_IN' : 'en_IN'}">
@@ -218,7 +218,10 @@ function places(ctx: Ctx, a: Card) {
 function byline(ctx: Ctx, a: Card) {
   if (!a.reporter) return '';
   const lvl = a.reporterLevel ? ` <span class="lvl ${a.reporterLevel}">${esc(LEVEL[a.reporterLevel][ctx.lang === 'te' ? 0 : 1])}</span>` : '';
-  return `<span class="by">✍ ${esc(a.reporter)}${lvl}</span>`;
+  const tick = a.reporterLevel === 'JOURNALIST' || a.reporterLevel === 'SENIOR'
+    ? `<svg class="badge ${a.reporterLevel}" viewBox="0 0 24 24" aria-label="${a.reporterLevel === 'SENIOR' ? 'Senior Journalist' : 'Journalist'}"><path d="M23 12l-2.44-2.79.34-3.69-3.61-.82-1.89-3.2L12 2.96 8.6 1.5 6.71 4.69 3.1 5.5l.34 3.7L1 12l2.44 2.79-.34 3.7 3.61.82L8.6 22.5l3.4-1.47 3.4 1.46 1.89-3.19 3.61-.82-.34-3.69L23 12zm-12.91 4.72l-3.8-3.81 1.48-1.48 2.32 2.33 5.85-5.87 1.48 1.48-7.33 7.35z"/></svg>`
+    : '';
+  return `<span class="by">✍ ${esc(a.reporter)}${tick}${lvl}</span>`;
 }
 function meta(ctx: Ctx, a: Card) {
   const p = places(ctx, a);

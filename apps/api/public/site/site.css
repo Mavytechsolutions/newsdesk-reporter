@@ -212,3 +212,5 @@ footer .logo-plate img{height:52px}
 @media (max-width:520px){.logo-plate img{height:36px}}
 .list .item.photo-only a{display:block}
 .list .item.photo-only img{width:100%;height:auto;border-radius:10px;display:block;margin-bottom:6px}
+
+.badge{width:15px;height:15px;vertical-align:-2px;margin:0 3px}.badge.JOURNALIST{fill:#9AA4B2}.badge.SENIOR{fill:#D4A017}

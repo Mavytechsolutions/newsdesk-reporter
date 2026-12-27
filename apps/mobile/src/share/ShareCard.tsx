@@ -3,6 +3,7 @@
  * take a picture of it, and send picture + headline + link to WhatsApp (or any app).
  * If anything fails (no WhatsApp, web preview, old phone), we fall back to sharing text.
  */
+import { LevelBadge } from '../components/LevelBadge';
 import React, { useEffect, useRef, useState } from 'react';
 import { Logo } from '../components/Logo';
 import { Platform, Share as RNShare, StyleSheet, View, Linking } from 'react-native';
@@ -117,7 +118,8 @@ export function ShareCardHost() {
           ) : null}
           <View style={{ flex: 1 }}>
             <T bold size={13} color="#0B1F3A" style={{ fontFamily: te ? 'NotoSansTelugu_700Bold' : undefined }} numberOfLines={1}>
-              ✍ {te ? 'వార్త అందించినవారు' : 'Reported by'}: {reporter}
+              ✍ {te ? 'వార్త అందించినవారు' : 'Reported by'}: {reporter}{' '}
+              {a.reporter ? <LevelBadge level={a.reporterLevel} size={14} /> : null}
             </T>
             {place ? (
               <T size={11.5} color="#4B5563" style={{ marginTop: 1, fontFamily: te ? 'NotoSansTelugu_400Regular' : undefined }} numberOfLines={1}>📍 {place}</T>
