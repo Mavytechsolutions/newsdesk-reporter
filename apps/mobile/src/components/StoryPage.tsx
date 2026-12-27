@@ -23,6 +23,7 @@ import { timeAgo, useName, useT } from '../i18n';
 import { useSettings } from '../store/settings';
 import { reportArticle, shareArticle, useReaction, useToggleSave } from '../api/hooks';
 import { ReactionButton } from './Reactions';
+import { NAVY, RED, YELLOW, STATUS, LEVEL, Strap, category as posterCategory, dateText, timeText, headSize } from '../share/NewsPoster';
 
 const initials = (name?: string | null) =>
   (name || 'MAVY').split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
@@ -34,6 +35,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
   const lang = useSettings((s) => s.language);
   const nav = useNavigation<any>();
   const [menu, setMenu] = useState(false);
+  const [bodyH, setBodyH] = useState(0); // room left for the news text (measured), so it ends on a full line
   const r = useReaction(a, () => nav.navigate('Login'));
   const open = () => nav.navigate('Article', { slug: a.slug });
   const accent = categoryColor(a.category.slug);
@@ -55,7 +57,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
     [a.slug],
   );
   const hasPhoto = !!(a.heroImageUrl || a.youtubeId); // a video shows its YouTube picture with a play mark
-  const imageH = hasPhoto ? Math.round(height * 0.42) : 0; // no photo → no empty box, the words start at the top
+  const imageH = hasPhoto ? Math.round(height * 0.34) : 0; // no photo → no empty box, the words start at the top
   const place = a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL' ? a.placeLine ?? '' : a.locations[0] ? name(a.locations[0]) : '';
   const BAR = 64;
   const summaryLines = Math.max(4, Math.floor((height - imageH - BAR - (hasPhoto ? 185 : 245 + topSpace)) / 28));
@@ -65,8 +67,46 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
   const role = a.sourceType === 'CITIZEN'
     ? ({ JUNIOR: te ? 'జూనియర్ జర్నలిస్ట్' : 'Junior Journalist', JOURNALIST: te ? 'జర్నలిస్ట్' : 'Journalist', SENIOR: te ? 'సీనియర్ జర్నలిస్ట్' : 'Senior Journalist' } as Record<string, string>)[a.reporterLevel ?? ''] ?? t.citizen
     : te ? 'కార్యాలయం' : 'Office';
-  const when = `${new Date(a.publishedAt).toLocaleString(te ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}  (${timeAgo(a.publishedAt, t)})`;
+  const whenText = `${new Date(a.publishedAt).toLocaleString(te ? 'te-IN' : 'en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })}  (${timeAgo(a.publishedAt, t)})`;
 
+  const breaking = a.isBreaking || a.newsStatus === 'BREAKING';
+  const status = a.newsStatus ? STATUS[a.newsStatus] : undefined;
+  const cat = posterCategory(a);
+  const when = new Date(a.incidentAt ?? a.publishedAt);
+  const pp = a.posterPlace;
+  const placeMain = pp ? (te ? pp.te : pp.en) : place;
+  const placeSub = pp && te && pp.en !== pp.te ? pp.en : '';
+  const hs = Math.min(hasPhoto ? 24 : 28, headSize(a.headline.length, te));
+  const LH = 27;
+  const desk = !a.reporter || a.reporter === 'MAVY NEWS';
+  const lvl = a.reporterLevel ? LEVEL[a.reporterLevel] : null;
+  // small reporter footer, like the poster: photo · "Reported by" · name + tick · designation | Posted on
+  const footer = (
+    <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: th.border, paddingVertical: 8, marginTop: 6 }]}>
+      <View style={[styles.row, { flex: 1.6 }]}>
+        {a.reporterPhoto && !desk
+          ? <Image source={{ uri: a.reporterPhoto }} style={styles.face} contentFit="cover" />
+          : <View style={[styles.face, { alignItems: 'center', justifyContent: 'center', backgroundColor: th.chip }]}><Ionicons name={desk ? 'newspaper' : 'person'} size={16} color={th.text} /></View>}
+        <View style={{ flexShrink: 1 }}>
+          <View style={styles.reported}><T bold size={9} color="#fff">Reported by</T></View>
+          <View style={styles.row}>
+            <T bold size={13} numberOfLines={1} style={{ flexShrink: 1 }}>{desk ? 'MAVY NEWS' : a.reporter}</T>
+            {!desk ? <LevelBadge level={a.reporterLevel} size={14} /> : null}
+          </View>
+          {lvl && !desk ? <View style={styles.role}><T bold size={9} color={NAVY}>{lvl.en}</T></View> : null}
+        </View>
+      </View>
+      <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: th.border, marginHorizontal: 8 }} />
+      <View style={[styles.row, { flex: 1 }]}>
+        <Ionicons name="calendar-outline" size={15} color={th.text} style={{ marginRight: 5 }} />
+        <View>
+          <T size={9.5} color={th.muted}>Posted on</T>
+          <T bold size={10.5}>{dateText(new Date(a.publishedAt), false)}</T>
+          <T bold size={10.5}>{timeText(new Date(a.publishedAt), false)}</T>
+        </View>
+      </View>
+    </View>
+  );
   const byline = (
     <View style={{ paddingTop: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: th.border }}>
               <View style={styles.row}>
@@ -80,7 +120,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
                 </View>
               </View>
               {place ? <T size={13} color={th.muted} numberOfLines={1} style={{ marginTop: 6 }}>📍 {te ? 'ఘటన జరిగిన ప్రాంతం' : 'Place'}: <T size={13} bold color={th.text}>{place}</T></T> : null}
-              <T size={13} color={th.muted} numberOfLines={1} style={{ marginTop: 3 }}>🗓 {te ? 'తేదీ' : 'Date'}: {when}</T>
+              <T size={13} color={th.muted} numberOfLines={1} style={{ marginTop: 3 }}>🗓 {te ? 'తేదీ' : 'Date'}: {whenText}</T>
     </View>
   );
 
@@ -97,31 +137,65 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
               </View>
               <View style={{ paddingHorizontal: 18, paddingBottom: 10 }}>{byline}</View>
             </View>
-          ) : hasPhoto ? (
-            <View>
-              <HeroImage a={a} height={imageH} instant />
-              {a.isBreaking ? <View style={[styles.breaking, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
-              <Logo height={20} style={styles.brand} />
-              {a.heroImageCredit ? <T size={9} color="rgba(255,255,255,0.85)" style={styles.credit}>📷 {a.heroImageCredit}</T> : null}
+          ) : (<>
+            {/* same look as the shared MAVY NEWS poster */}
+            {hasPhoto ? (
+              <View>
+                <HeroImage a={a} height={imageH} instant />
+                <View style={[styles.overTop, { top: topSpace }]}>
+                  <Logo height={26} />
+                  {breaking ? <Strap text="BREAKING NEWS" size={12} /> : null}
+                </View>
+                {a.heroImageCredit ? (
+                  <View style={styles.creditChip}><Ionicons name="camera-outline" size={11} color="#fff" /><T size={10} color="#fff" style={{ marginLeft: 3 }} numberOfLines={1}>Photo: {a.heroImageCredit}</T></View>
+                ) : null}
+              </View>
+            ) : (
+              <View style={[styles.overTop, { position: 'relative', backgroundColor: NAVY, paddingTop: 10 + topSpace, paddingBottom: 8 }]}>
+                <Logo height={26} />
+                {breaking ? <Strap text="BREAKING NEWS" size={12} /> : null}
+              </View>
+            )}
+            {/* place · incident date · time */}
+            <View style={styles.strip}>
+              <Ionicons name="location" size={18} color={RED} style={{ marginRight: 4 }} />
+              <View style={{ flex: 1.5 }}>
+                <T bold size={11.5} color="#fff" numberOfLines={2} style={te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null}>{placeMain || 'MAVY NEWS'}</T>
+                {placeSub ? <T size={9.5} color="rgba(255,255,255,0.8)" numberOfLines={1}>{placeSub}</T> : null}
+              </View>
+              <View style={styles.vline} />
+              <Ionicons name="calendar-outline" size={14} color="#fff" style={{ marginRight: 3 }} />
+              <T bold size={11} color={YELLOW} style={[{ flex: 1 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]} numberOfLines={2}>{dateText(when, te)}</T>
+              <View style={styles.vline} />
+              <Ionicons name="time-outline" size={14} color="#fff" style={{ marginRight: 3 }} />
+              <T bold size={11} color={YELLOW} style={[{ flex: 1 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]} numberOfLines={2}>{timeText(when, te)}</T>
             </View>
-          ) : (
-            <View style={[styles.row, { paddingHorizontal: 18, paddingTop: 18 + topSpace }]}>
-              {a.isBreaking ? <View style={[styles.tag, { backgroundColor: th.red }]}><T bold size={12} color="#fff">● {t.breaking}</T></View> : null}
-              <View style={[styles.tag, { backgroundColor: accent }]}><T bold size={12} color="#fff">{name(a.category)}</T></View>
-              <View style={{ flex: 1 }} />
-              <Logo height={22} />
+            <View style={{ paddingHorizontal: 16, paddingTop: 10, flex: 1, paddingBottom: BAR }}>
+              {/* category and status */}
+              <View style={[styles.row, { justifyContent: 'space-between' }]}>
+                <View style={[styles.row, { flexShrink: 1 }]}>
+                  <View style={styles.catTag}><View style={{ transform: [{ skewX: '14deg' }] }}>
+                    <T bold size={12} color="#fff" numberOfLines={1} style={te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null}>{te ? cat.te : cat.en}</T>
+                  </View></View>
+                  {te ? <T bold size={11} color={th.muted} style={{ marginLeft: 6 }} numberOfLines={1}>/ {cat.en}</T> : null}
+                </View>
+                {status ? <Strap text={te ? status.te : status.en} size={11} te={te} /> : null}
+              </View>
+              <T bold size={hs} color={RED} numberOfLines={3} style={[{ marginTop: 8, lineHeight: Math.round(hs * (te ? 1.45 : 1.22)) }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]}>{a.headline}</T>
+              <View style={[styles.row, { marginTop: 2 }]}>
+                <View style={{ height: 3, width: 90, backgroundColor: RED, borderRadius: 2 }} />
+                <View style={{ height: 3, width: 50, backgroundColor: RED, opacity: 0.35, borderRadius: 2 }} />
+              </View>
+              {/* the news fills the room that is left, ending on a whole line */}
+              <View style={{ flex: 1, marginTop: 8, overflow: 'hidden' }} onLayout={(e) => setBodyH(e.nativeEvent.layout.height)}>
+                <T size={16} color={th.text} style={{ lineHeight: LH, opacity: 0.92 }} numberOfLines={Math.max(2, Math.floor((bodyH - 26) / LH))}>{a.summary}</T>
+                <Pressable onPress={() => nav.navigate('Article', { slug: a.slug })} hitSlop={10} accessibilityRole="link" style={{ marginTop: 4, alignSelf: 'flex-start' }}>
+                  <T bold size={14} color={th.green}>{t.readMore} ›</T>
+                </Pressable>
+              </View>
+              {footer}
             </View>
-          )}
-          {a.imageOnly && a.heroImageUrl ? null : <View style={{ paddingHorizontal: 18, paddingTop: hasPhoto ? 14 : 12, flex: 1 }}>
-            <T bold size={hasPhoto ? 21 : 24} style={{ lineHeight: hasPhoto ? 31 : 35 }} numberOfLines={hasPhoto ? 3 : 4}>{a.headline}</T>
-            <T size={16.5} color={th.text} style={{ marginTop: 8, lineHeight: 28, opacity: 0.9 }} numberOfLines={a.hasMore || a.summary.length > 260 ? summaryLines - 1 : summaryLines}>{a.summary}</T>
-            {a.hasMore || a.summary.length > 260 ? (
-              <Pressable onPress={() => nav.navigate('Article', { slug: a.slug })} hitSlop={10} accessibilityRole="link" style={{ marginTop: 6, alignSelf: 'flex-start' }}>
-                <T bold size={15} color={th.green}>{t.readMore} ›</T>
-              </Pressable>
-            ) : null}
-            <View style={{ marginTop: 12 }}>{byline}</View>
-          </View>}
+          </>)}
         </Pressable>
       </Animated.View>
 
@@ -247,6 +321,14 @@ function ReportForm({ a, onDone }: { a: ArticleCard; onDone: () => void }) {
 }
 
 const styles = StyleSheet.create({
+  overTop: { position: 'absolute', left: 0, right: 0, paddingHorizontal: 10, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
+  creditChip: { position: 'absolute', right: 8, bottom: 6, maxWidth: 220, flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.55)', borderRadius: 5, paddingHorizontal: 6, paddingVertical: 2 },
+  strip: { backgroundColor: NAVY, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 7 },
+  vline: { width: 1, alignSelf: 'stretch', backgroundColor: 'rgba(255,255,255,0.35)', marginHorizontal: 6 },
+  catTag: { backgroundColor: NAVY, paddingHorizontal: 10, paddingVertical: 3, transform: [{ skewX: '-14deg' }], borderRadius: 2 },
+  face: { width: 38, height: 38, borderRadius: 19, borderWidth: 2, borderColor: RED, marginRight: 8 },
+  reported: { alignSelf: 'flex-start', backgroundColor: RED, borderRadius: 3, paddingHorizontal: 5, paddingVertical: 1 },
+  role: { alignSelf: 'flex-start', backgroundColor: '#DCE8F8', borderRadius: 4, paddingHorizontal: 5, paddingVertical: 1, marginTop: 2 },
   row: { flexDirection: 'row', alignItems: 'center' },
   credit: { position: 'absolute', right: 8, bottom: 6, textShadowColor: '#000', textShadowRadius: 3 },
   tag: { paddingHorizontal: 10, paddingVertical: 3, borderRadius: 6, marginRight: 8 },

@@ -19,7 +19,7 @@ import { LevelBadge } from '../components/LevelBadge';
 
 export const RED = '#D7262E';
 export const NAVY = '#0B1F3A';
-const YELLOW = '#FFD23F';
+export const YELLOW = '#FFD23F';
 export const POSTER_W = 400;
 
 const TE_MONTHS = ['జనవరి', 'ఫిబ్రవరి', 'మార్చి', 'ఏప్రిల్', 'మే', 'జూన్', 'జూలై', 'ఆగస్టు', 'సెప్టెంబర్', 'అక్టోబర్', 'నవంబర్', 'డిసెంబర్'];
@@ -29,7 +29,7 @@ const dayTe = (h: number) => (h < 5 ? 'తెల్లవారుజాము�
 export const dateText = (d: Date, te: boolean) => (te ? `${d.getDate()} ${TE_MONTHS[d.getMonth()]} ${d.getFullYear()}` : `${d.getDate()} ${EN_MONTHS[d.getMonth()]} ${d.getFullYear()}`);
 export const timeText = (d: Date, te: boolean) => (te ? `${dayTe(d.getHours())} ${clock(d)} గంటలకు` : `${clock(d)} ${d.getHours() >= 12 ? 'PM' : 'AM'}`);
 
-const STATUS: Record<string, { te: string; en: string }> = {
+export const STATUS: Record<string, { te: string; en: string }> = {
   EXCLUSIVE: { te: 'ఎక్స్‌క్లూజివ్', en: 'EXCLUSIVE' },
   DEVELOPING: { te: 'డెవలపింగ్ స్టోరీ', en: 'DEVELOPING STORY' },
   OFFICIAL: { te: 'అధికారిక సమాచారం', en: 'OFFICIAL UPDATE' },
@@ -40,14 +40,14 @@ const SCOPE_CAT: Record<string, { te: string; en: string }> = {
   NATIONAL: { te: 'జాతీయ వార్తలు', en: 'NATIONAL NEWS' },
   INTERNATIONAL: { te: 'అంతర్జాతీయ వార్తలు', en: 'INTERNATIONAL NEWS' },
 };
-const LEVEL: Record<string, { te: string; en: string }> = {
+export const LEVEL: Record<string, { te: string; en: string }> = {
   JUNIOR: { te: 'జూనియర్ జర్నలిస్ట్', en: 'Junior Journalist' },
   JOURNALIST: { te: 'జర్నలిస్ట్', en: 'Journalist' },
   SENIOR: { te: 'సీనియర్ జర్నలిస్ట్', en: 'Senior Journalist' },
 };
 
 /** The news category shown on the poster: the topic, or the news area for general / area stories. */
-function category(a: ArticleCard) {
+export function category(a: ArticleCard) {
   const slug = a.category?.slug ?? 'general';
   const area = (a.scope as string) || 'LOCAL';
   if (['general', 'local', 'andhra-pradesh', 'telangana', 'national', 'international'].includes(slug) || !a.category)
@@ -56,13 +56,13 @@ function category(a: ArticleCard) {
 }
 
 /** Headline size follows its length so it always fits in 2–3 lines. */
-const headSize = (n: number, te: boolean) => {
+export const headSize = (n: number, te: boolean) => {
   const s = n <= 22 ? 32 : n <= 34 ? 28 : n <= 50 ? 25 : n <= 75 ? 22 : 20;
   return te ? s : s - 1;
 };
 
 /** Slanted red label (like TV news straps). */
-function Strap({ text, size = 14, te }: { text: string; size?: number; te?: boolean }) {
+export function Strap({ text, size = 14, te }: { text: string; size?: number; te?: boolean }) {
   return (
     <View style={[styles.row, { alignSelf: 'flex-start' }]}>
       <View style={[styles.slash, { backgroundColor: RED, opacity: 0.55 }]} />
