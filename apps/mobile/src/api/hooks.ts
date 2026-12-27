@@ -25,7 +25,7 @@ export function useFeed(tab: string) {
 }
 
 /** Stories filtered by place and/or category (Explore screens). */
-export function useArticles(filter: { locationId?: string; category?: string; breaking?: boolean }) {
+export function useArticles(filter: { locationId?: string; category?: string; breaking?: boolean; authorId?: string }) {
   const lang = useSettings((s) => s.language);
   return useInfiniteQuery({
     queryKey: ['articles', filter, lang],

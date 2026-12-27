@@ -83,7 +83,8 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
   // small reporter footer, like the poster: photo · "Reported by" · name + tick · designation | Posted on
   const footer = (
     <View style={[styles.row, { borderTopWidth: StyleSheet.hairlineWidth, borderColor: th.border, paddingVertical: 8, marginTop: 6 }]}>
-      <View style={[styles.row, { flex: 1.6 }]}>
+      <Pressable disabled={desk || !a.reporterId} hitSlop={6} accessibilityRole="link" accessibilityLabel={a.reporter ?? 'MAVY NEWS'}
+        onPress={() => nav.navigate('ListFeed', { title: a.reporter, filter: { authorId: a.reporterId } })} style={[styles.row, { flex: 1.6 }]}>
         {a.reporterPhoto && !desk
           ? <Image source={{ uri: a.reporterPhoto }} style={styles.face} contentFit="cover" />
           : <View style={[styles.face, { alignItems: 'center', justifyContent: 'center', backgroundColor: th.chip }]}><Ionicons name={desk ? 'newspaper' : 'person'} size={16} color={th.text} /></View>}
@@ -95,7 +96,7 @@ export function StoryPage({ a, height, index, total, onTap, topSpace = 0 }: { a:
           </View>
           {lvl && !desk ? <View style={styles.role}><T bold size={9} color={NAVY}>{lvl.en}</T></View> : null}
         </View>
-      </View>
+      </Pressable>
       <View style={{ width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: th.border, marginHorizontal: 8 }} />
       <View style={[styles.row, { flex: 1 }]}>
         <Ionicons name="calendar-outline" size={15} color={th.text} style={{ marginRight: 5 }} />

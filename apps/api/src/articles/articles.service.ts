@@ -8,6 +8,7 @@ import { Db, InjectDb } from '../db/db.module';
 import {
   articleLocations, articles, articleStatusHistory, articleTags, articleTranslations, categories, locations,
   staffAssignments, bookmarks, likes, dislikes, ArticleStatus, Language, Role,
+  users,
 } from '../db/schema';
 import { AuthUser } from '../common/auth.decorators';
 import { slugify, wordCount } from '../common/text';
@@ -308,6 +309,17 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     return { items: idRows.map((r) => items.get(r.id)!), total };
   }
 
+  /** A reporter's public page: name, photo, level and how many stories are live. Office accounts have no page. */
+  async reporter(id: string) {
+    const [u] = await this.db.select({ id: users.id, name: users.name, photoUrl: users.photoUrl, role: users.role, level: users.contributorLevel })
+      .from(users).where(eq(users.id, id));
+    if (!u || DESK_ROLES.includes(u.role as Role)) throw new NotFoundException('Reporter not found');
+    const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(articles)
+      .where(and(eq(articles.authorId, id), eq(articles.status, 'PUBLISHED'), ne(articles.sourceType, 'AI_ASSISTED')));
+    if (!n) throw new NotFoundException('Reporter not found');
+    return { id: u.id, name: u.name ?? 'MAVY NEWS', photoUrl: u.photoUrl, level: u.level, stories: n };
+  }
+
   async newsroomGet(id: string) {
     const a = await this.require(id);
     const history = await this.db.select().from(articleStatusHistory).where(eq(articleStatusHistory.articleId, id)).orderBy(desc(articleStatusHistory.createdAt));
@@ -384,6 +396,8 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
       reporter: deskStory(a) ? 'MAVY NEWS' : a.author?.name ?? null,
       /** the reporter's small round photo (shared posters, story page) */
       reporterPhoto: deskStory(a) ? null : a.author?.photoUrl ?? null,
+      /** opens the reporter's page (all their stories); none for office stories */
+      reporterId: deskStory(a) ? null : a.authorId,
       /** LOCAL | STATE | NATIONAL | INTERNATIONAL */
       scope: a.scope,
       /** picture-only post: show just the image */
@@ -419,6 +433,7 @@ export class ArticlesService implements OnModuleInit, OnModuleDestroy {
     const lang = q.lang ?? 'te';
     const where: SQL[] = [];
     if (q.breaking) where.push(eq(articles.isBreaking, true));
+    if (q.authorId) where.push(eq(articles.authorId, q.authorId), sql`${articles.sourceType} <> 'AI_ASSISTED'`);
     if (q.category) {
       const [c] = await this.db.select({ id: categories.id }).from(categories).where(eq(categories.slug, q.category));
       if (!c) throw new NotFoundException('Category not found');

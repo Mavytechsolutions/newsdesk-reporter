@@ -16,6 +16,13 @@ class PublicArticlesController {
   @Get(':slug') get(@Param('slug') slug: string, @Query() q: LangQuery, @CurrentUser() u?: AuthUser) { return this.svc.publicGet(slug, q.lang, u?.id); }
 }
 
+@Controller('reporters')
+@Public()
+class ReportersController {
+  constructor(private readonly svc: ArticlesService) {}
+  @Get(':id') get(@Param('id', ParseUUIDPipe) id: string) { return this.svc.reporter(id); }
+}
+
 @Controller('newsroom/articles')
 @Roles('SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR', 'SUB_EDITOR', 'REPORTER', 'VIDEO_JOURNALIST')
 class NewsroomArticlesController {
@@ -36,5 +43,5 @@ class NewsroomArticlesController {
   }
 }
 
-@Module({ imports: [LocationsModule], controllers: [PublicArticlesController, NewsroomArticlesController], providers: [ArticlesService], exports: [ArticlesService] })
+@Module({ imports: [LocationsModule], controllers: [PublicArticlesController, NewsroomArticlesController, ReportersController], providers: [ArticlesService], exports: [ArticlesService] })
 export class ArticlesModule {}

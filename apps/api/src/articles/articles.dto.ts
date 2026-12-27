@@ -72,6 +72,8 @@ export class PublicListQuery {
   @IsOptional() @IsString() category?: string; // slug
   @IsOptional() @IsUUID() locationId?: string; // includes all places inside it
   @IsOptional() @toBool() @IsBoolean() breaking?: boolean;
+  /** every story by one reporter (tap the reporter's name / photo) */
+  @IsOptional() @IsUUID() authorId?: string;
   @IsOptional() @IsIn(['te', 'en']) lang?: 'te' | 'en';
   @IsOptional() @IsString() cursor?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(50) limit?: number;

@@ -237,5 +237,16 @@ describe('Office notifications', () => {
     const alert = sent.find((m) => m.token === 'phone-reader-b');
     expect(alert.notification.title).toMatch(/Breaking news: Fire breaks out/);
     expect(alert.data).toMatchObject({ type: 'story', slug: brk.slug });
+
+    // tapping the reporter opens their page: name, level, every live story
+    const card = (await h.get(api(`/articles/${brk.slug}?lang=en`)).expect(200)).body;
+    expect(card.reporterId).toBeTruthy();
+    const page = (await h.get(api(`/reporters/${card.reporterId}`)).expect(200)).body;
+    expect(page).toMatchObject({ name: 'Gopal Rao', stories: 2, level: 'JUNIOR' });
+    expect(page.phone).toBeUndefined();
+    const mine = (await h.get(api(`/articles?authorId=${card.reporterId}&lang=en`)).expect(200)).body.items.map((x: any) => x.headline);
+    expect(mine).toEqual(['Fire breaks out at Gooty market yard', 'Gooty school wins the district cricket cup']);
+    const adminId = (await h.get(api('/me')).set(as(admin)).expect(200)).body.id;
+    await h.get(api(`/reporters/${adminId}`)).expect(404); // office accounts have no reporter page
   });
 });

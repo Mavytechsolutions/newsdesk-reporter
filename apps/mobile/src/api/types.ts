@@ -52,6 +52,8 @@ export interface ArticleCard {
   shareCount: number;
   heroImageUrl: string | null;
   heroImageCredit: string | null;
+  /** opens the reporter's page (none for office stories) */
+  reporterId?: string | null;
   /** share poster: BREAKING | EXCLUSIVE | DEVELOPING | OFFICIAL */
   newsStatus?: string | null;
   /** when the incident happened */
