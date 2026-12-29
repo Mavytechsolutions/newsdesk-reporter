@@ -54,7 +54,7 @@ describe('News area (scope)', () => {
     const other = (await h.get(api(`/locations?parentId=${ap.id}`)).expect(200)).body.find((l: any) => l.nameEn !== 'Anantapur');
     const fy = await tab('for-you', `&locationIds=${other.id}`);
     expect(fy).toEqual(expect.arrayContaining(['India wins the cricket series', 'Parliament passes new bill']));
-    expect(fy).not.toContain('Local cricket match held');
+    expect(fy.slice(0, 2).sort()).toEqual(['India wins the cricket series', 'Parliament passes new bill']); // national first for a reader elsewhere
     const items = (await h.get(api('/feed?tab=national&lang=en')).expect(200)).body.items;
     expect(items.find((x: any) => x.headline === 'India wins the cricket series')).toMatchObject({ scope: 'NATIONAL', placeLine: 'India', locations: [] });
     expect((await h.get(api('/feed?tab=sports&lang=en')).expect(200)).body.items.find((x: any) => x.headline === 'Local cricket match held').placeLine).toBe('Anantapur, Andhra Pradesh');

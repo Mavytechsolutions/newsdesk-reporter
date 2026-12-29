@@ -76,22 +76,44 @@ afterAll(async () => {
 const idsOf = (r: any) => r.body.items.map((a: any) => a.id);
 
 describe('Personalised feed', () => {
-  it('with no preferences, For You shows everything newest first', async () => {
-    const r = await http.get(api('/feed')).set(as(reader)).expect(200);
-    expect(idsOf(r)).toEqual([ids.crop, ids.breaking, ids.state, ids.tadipatri, ids.lepakshi]);
+  it('For You: only the last 24 hours, breaking first, the rest in a new random order each opening', async () => {
+    await publish('old', 'Old news from last week', 'business', [loc['mandal-tadipatri--anantapur']]);
+    await pool.query(`update articles set published_at = now() - interval '2 days' where id = $1`, [ids.old]);
+    // page through one opening (2 at a time): no repeats, nothing missing, then "seen all of today's news"
+    const all: string[] = [];
+    let cursor: string | undefined; let last: any;
+    do {
+      last = (await http.get(api(`/feed?limit=2${cursor ? `&cursor=${cursor}` : ''}`)).set(as(reader)).expect(200)).body;
+      all.push(...last.items.map((a: any) => a.id));
+      cursor = last.nextCursor ?? undefined;
+    } while (cursor);
+    expect(last.caughtUp).toBe(true);
+    expect(all[0]).toBe(ids.breaking);
+    expect([...all].sort()).toEqual([ids.crop, ids.breaking, ids.state, ids.tadipatri, ids.lepakshi].sort());
+    expect(all).not.toContain(ids.old);
+    // every opening gets its own order (over 30 openings at least two orders differ)
+    const orders = new Set<string>();
+    for (let i = 0; i < 30; i++) orders.add(idsOf(await http.get(api('/feed')).set(as(reader)).expect(200)).join());
+    expect(orders.size).toBeGreaterThan(1);
   });
 
-  it('For You = my places + my categories + breaking + statewide news', async () => {
-    await http.put(api('/me/locations')).set(as(reader)).send({ locationIds: [loc['dist-anantapur']] }).expect(200);
-    await http.put(api('/me/categories')).set(as(reader)).send({ categoryIds: [cat.agriculture] }).expect(200);
-    const r = await http.get(api('/feed?tab=for-you')).set(as(reader)).expect(200);
-    expect(idsOf(r).sort()).toEqual([ids.crop, ids.breaking, ids.state, ids.tadipatri].sort());
-    expect(idsOf(r)).not.toContain(ids.lepakshi);
+  it('For You order: my district (and national news) → rest of my state → the other state', async () => {
+    await publish('tg', 'Hyderabad metro extension', 'business', [loc['telangana']]);
+    await publish('india', 'India wins the series', 'sports', [], { scope: 'NATIONAL' });
+    await http.put(api('/me/locations')).set(as(reader)).send({ locationIds: [loc['mandal-tadipatri--anantapur']] }).expect(200);
+    for (let i = 0; i < 5; i++) {
+      const got = idsOf(await http.get(api('/feed?tab=for-you')).set(as(reader)).expect(200));
+      expect(got[0]).toBe(ids.breaking);
+      expect(got.slice(1, 3).sort()).toEqual([ids.tadipatri, ids.india].sort()); // Anantapur district + national
+      expect(got.slice(3, 6).sort()).toEqual([ids.crop, ids.state, ids.lepakshi].sort()); // rest of Andhra Pradesh
+      expect(got[6]).toBe(ids.tg); // Telangana last
+      expect(got).toHaveLength(7);
+    }
   });
 
   it('Local tab shows only my places; guests send places from the phone', async () => {
     const mine = await http.get(api('/feed?tab=local')).set(as(reader)).expect(200);
-    expect(idsOf(mine)).toEqual([ids.tadipatri]);
+    expect(idsOf(mine)).toEqual([ids.tadipatri, ids.old]);
     const g = await http.get(api(`/feed?tab=local&locationIds=${loc['dist-sri-sathya-sai']}`)).set(as(guest)).expect(200);
     expect(idsOf(g).sort()).toEqual([ids.crop, ids.breaking, ids.lepakshi].sort());
     const none = await http.get(api('/feed?tab=local')).expect(200);
@@ -116,7 +138,7 @@ describe('Search', () => {
   it('filters by district and suggests a spelling when nothing is found', async () => {
     const r = await http.get(api(`/search?q=a&locationId=${loc['dist-anantapur']}`)).expect(400); // too short
     const f = await http.get(api(`/search?q=summary&locationId=${loc['dist-anantapur']}`)).expect(200);
-    expect(idsOf(f).sort()).toEqual([ids.tadipatri].sort());
+    expect(idsOf(f).sort()).toEqual([ids.tadipatri, ids.old].sort());
     const typo = await http.get(api('/search?q=Lepaksi')).expect(200);
     expect(typo.body.items).toHaveLength(0);
     expect(typo.body.didYouMean).toBe('Lepakshi');

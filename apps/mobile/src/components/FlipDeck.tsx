@@ -52,6 +52,13 @@ export function FlipDeck<T>({ items, height, renderPage, keyOf, onIndexChange, o
   useEffect(() => {
     if (index > 0 && index >= items.length) setIndex(Math.max(0, items.length - 1));
   }, [items.length, index]);
+  // a refresh brought a new order (For You is shuffled each time): start again from the first story
+  const firstKey = items.length ? keyOf(items[0]) : '';
+  const seenFirst = useRef(firstKey);
+  useEffect(() => {
+    if (firstKey && firstKey !== seenFirst.current) { seenFirst.current = firstKey; setIndex(0); onIndexChange?.(0); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [firstKey]);
   // ask for more stories a little before the end
   useEffect(() => {
     if (items.length && index >= items.length - 3) onEndReached?.();

@@ -79,6 +79,8 @@ export interface Page {
   total?: number;
   needsLocation?: boolean;
   didYouMean?: string | null;
+  /** For You: everything from the last 24 hours has been shown */
+  caughtUp?: boolean;
 }
 
 export interface Me {

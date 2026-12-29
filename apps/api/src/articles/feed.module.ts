@@ -5,6 +5,7 @@ import {
   BadRequestException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException,
   Param, ParseUUIDPipe, Post, Put, Query, Body,
 } from '@nestjs/common';
+import { createHash } from 'crypto';
 import { and, desc, eq, exists, gte, ilike, inArray, lte, or, sql, SQL, isNotNull } from 'drizzle-orm';
 import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsISO8601, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
@@ -80,15 +81,8 @@ export class FeedService {
     const where: SQL[] = [];
     const p = await this.prefs(user, q.locationIds);
 
-    if (tab === 'for-you') {
-      // Your places + your categories + breaking + statewide news. With no preferences: everything.
-      if (p.locationIds.length || p.categoryIds.length) {
-        const any: SQL[] = [eq(articles.isBreaking, true), this.broadNews()];
-        if (p.locationIds.length) any.push(this.withinAny(p.locationIds));
-        if (p.categoryIds.length) any.push(inArray(articles.categoryId, p.categoryIds));
-        where.push(or(...any)!);
-      }
-    } else if (tab === 'local') {
+    if (tab === 'for-you') return this.forYou(q, p.locationIds, lang, user?.id);
+    if (tab === 'local') {
       if (!p.locationIds.length) return { items: [], nextCursor: null, needsLocation: true };
       where.push(this.withinAny(p.locationIds));
     } else if (tab === 'breaking') {
@@ -108,6 +102,65 @@ export class FeedService {
       } else where.push(eq(articles.categoryId, c.id));
     }
     return this.articlesSvc.page(where, q, lang, user?.id);
+  }
+
+  /**
+   * For You: only the last 24 hours, in a new random order every time the app opens:
+   *   1. today's breaking news (newest first)
+   *   2. the reader's own district(s) + national / international news — shuffled
+   *   3. the rest of the reader's state — shuffled
+   *   4. the other state (Andhra Pradesh / Telangana) — shuffled
+   * Then it stops ("you have seen all of today's news"). The shuffle is fixed for one opening by a seed kept in the cursor.
+   */
+  private async forYou(q: FeedQuery, placeIds: string[], lang: 'te' | 'en', userId?: string) {
+    const limit = q.limit ?? 20;
+    let seed = Math.random().toString(36).slice(2, 10), offset = 0;
+    if (q.cursor) {
+      const [s, o] = Buffer.from(q.cursor, 'base64url').toString().split('|');
+      if (!s || !/^[a-z0-9]{1,16}$/.test(s) || !/^\d+$/.test(o ?? '')) throw new BadRequestException('Invalid cursor');
+      seed = s; offset = Number(o);
+    }
+    const since = new Date(Date.now() - 24 * 3600_000);
+    const rows = await this.db.select({ id: articles.id, isBreaking: articles.isBreaking, scope: articles.scope, publishedAt: articles.publishedAt, path: locations.path })
+      .from(articles)
+      .leftJoin(articleLocations, eq(articleLocations.articleId, articles.id))
+      .leftJoin(locations, eq(locations.id, articleLocations.locationId))
+      .where(and(eq(articles.status, 'PUBLISHED'), gte(articles.publishedAt, since)));
+    // the reader's districts and states (from the places they picked)
+    const mine = placeIds.length ? await this.db.select({ path: locations.path }).from(locations).where(inArray(locations.id, placeIds)) : [];
+    const ancestors = [...new Set(mine.flatMap((m) => m.path.split('/').filter(Boolean)))];
+    const kinds = ancestors.length ? await this.db.select({ id: locations.id, type: locations.type }).from(locations).where(inArray(locations.id, ancestors)) : [];
+    const myDistricts = kinds.filter((k) => k.type === 'DISTRICT').map((k) => k.id);
+    const myStates = kinds.filter((k) => k.type === 'STATE').map((k) => k.id);
+    const stories = new Map<string, { breaking: boolean; scope: string | null; publishedAt: Date; paths: string[] }>();
+    for (const r of rows) {
+      const a = stories.get(r.id) ?? { breaking: r.isBreaking, scope: r.scope, publishedAt: r.publishedAt!, paths: [] };
+      if (r.path) a.paths.push(r.path);
+      stories.set(r.id, a);
+    }
+    const has = (paths: string[], ids: string[]) => paths.some((p) => ids.some((id) => p.includes(`/${id}/`)));
+    const tier = (a: { breaking: boolean; scope: string | null; paths: string[] }) => {
+      if (a.breaking) return 0;
+      if (!myDistricts.length && !myStates.length) return 1; // no places chosen: everything mixed
+      if (a.scope === 'NATIONAL' || a.scope === 'INTERNATIONAL' || !a.paths.length) return 1;
+      if (has(a.paths, myDistricts)) return 1;
+      if (has(a.paths, myStates)) return 2;
+      return 3;
+    };
+    const rand = (id: string) => createHash('md5').update(seed + id).digest().readUInt32BE(0);
+    const ordered = [...stories.entries()].map(([id, a]) => ({ id, t: tier(a), at: a.publishedAt.getTime(), r: rand(id) }))
+      .sort((x, y) => x.t - y.t || (x.t === 0 ? y.at - x.at : x.r - y.r) || x.id.localeCompare(y.id));
+    const slice = ordered.slice(offset, offset + limit).map((x) => x.id);
+    const map = await this.articlesSvc.hydrate(slice);
+    const flags = await this.articlesSvc.flags(slice, userId);
+    const end = offset + limit >= ordered.length;
+    return {
+      total: offset ? undefined : ordered.length,
+      items: slice.filter((id) => map.has(id)).map((id) => ({ ...this.articlesSvc.toCard(map.get(id)!, lang), ...flags(id) })),
+      nextCursor: end ? null : Buffer.from(`${seed}|${offset + limit}`).toString('base64url'),
+      /** nothing more from the last 24 hours */
+      caughtUp: end,
+    };
   }
 
   async search(q: SearchQuery, user?: AuthUser) {

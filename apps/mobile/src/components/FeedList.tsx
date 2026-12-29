@@ -7,7 +7,9 @@ import { NewsCard } from './NewsCard';
 import { StoryPage } from './StoryPage';
 import { FlipDeck } from './FlipDeck';
 import { AdCard, isAd, useAds, withAds } from './AdCard';
-import { EmptyState, ErrorState, FeedSkeleton } from './ui';
+import { Button, EmptyState, ErrorState, FeedSkeleton, T } from './ui';
+import { Ionicons } from '@expo/vector-icons';
+import { useSettings } from '../store/settings';
 import { useTheme } from '../theme';
 import { useT } from '../i18n';
 import type { FeedMode } from '../store/settings';
@@ -34,7 +36,13 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
   const items = useMemo(() => query.data?.pages.flatMap((p) => p.items) ?? [], [query.data]);
   // one ad after every 5 stories (when the admin has running ads for this reader's places)
   const ads = useAds();
-  const mixed = useMemo(() => withAds(items, ads.data), [items, ads.data]);
+  const pages = query.data?.pages;
+  const caughtUp = !!pages?.length && !!pages[pages.length - 1].caughtUp && !query.hasNextPage;
+  // after the last of today's stories: a closing page "you have seen all of today's news"
+  const mixed = useMemo(() => {
+    const m: any[] = withAds(items, ads.data);
+    return caughtUp && items.length ? [...m, END] : m;
+  }, [items, ads.data, caughtUp]);
   const total = query.data?.pages[0]?.total;
   const open = (a: ArticleCard) => nav.navigate('Article', { slug: a.slug });
   const immersive = mode === 'immersive';
@@ -44,8 +52,10 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
       <FlipDeck
         items={mixed}
         height={height}
-        keyOf={(a) => (isAd(a) ? a.key : a.id)}
-        renderPage={(a, i, live) => isAd(a)
+        keyOf={(a: any) => (a === END ? 'end' : isAd(a) ? a.key : a.id)}
+        renderPage={(a: any, i, live) => a === END
+          ? <CaughtUp height={height} topSpace={topSpace} onAgain={() => { query.refetch(); }} />
+          : isAd(a)
           ? <View style={{ paddingTop: topSpace }}><AdCard ad={a.ad} height={height - topSpace} live={live} /></View>
           : <StoryPage a={a} height={height} index={i} total={total ?? items.length} onTap={live ? onTapStory : undefined} topSpace={topSpace} />}
         onIndexChange={onPageChange}
@@ -60,8 +70,8 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
   ) : (
     <FlatList
       data={mixed}
-      keyExtractor={(a) => (isAd(a) ? a.key : a.id)}
-      renderItem={({ item }) => (isAd(item) ? <AdCard ad={item.ad} /> : <NewsCard a={item} onPress={() => open(item)} />)}
+      keyExtractor={(a: any) => (a === END ? 'end' : isAd(a) ? a.key : a.id)}
+      renderItem={({ item }: { item: any }) => (item === END ? <CaughtUp onAgain={() => { query.refetch(); }} /> : isAd(item) ? <AdCard ad={item.ad} /> : <NewsCard a={item} onPress={() => open(item)} />)}
       ListHeaderComponent={header}
       ListEmptyComponent={empty ?? <EmptyState icon="newspaper-outline" title={t.emptyFeed} hint={t.emptyFeedHint} />}
       ListFooterComponent={query.isFetchingNextPage ? <ActivityIndicator style={{ margin: 20 }} color={th.green} /> : <View style={{ height: 24 }} />}
@@ -89,3 +99,21 @@ export function FeedList({ query, mode = 'compact', header, empty, onPageChange,
   );
 }
 
+
+const END = { __end: true } as const;
+
+/** Closing page after the last of today's news. "Show again" loads the same news in a new order. */
+function CaughtUp({ height, topSpace = 0, onAgain }: { height?: number; topSpace?: number; onAgain: () => void }) {
+  const th = useTheme();
+  const te = useSettings((s) => s.language) === 'te';
+  return (
+    <View style={{ height, alignItems: 'center', justifyContent: 'center', padding: 30, paddingTop: 30 + topSpace, backgroundColor: th.card }}>
+      <Ionicons name="checkmark-done-circle" size={64} color={th.green} />
+      <T bold size={20} style={{ marginTop: 12, textAlign: 'center' }}>{te ? 'ఈ రోజు వార్తలన్నీ చూశారు' : "You have seen all of today's news"}</T>
+      <T size={14} color={th.muted} style={{ marginTop: 6, textAlign: 'center' }}>
+        {te ? 'గత 24 గంటల్లో వచ్చిన ఆంధ్రప్రదేశ్, తెలంగాణ వార్తలు అన్నీ పూర్తయ్యాయి. కొత్త వార్తలు రాగానే ఇక్కడ కనిపిస్తాయి.' : 'All Andhra Pradesh and Telangana news from the last 24 hours is done. New stories will appear here as they come.'}
+      </T>
+      <Button title={te ? 'మళ్లీ మొదటి నుండి చూడండి' : 'Start again'} icon="refresh" style={{ marginTop: 18 }} onPress={onAgain} />
+    </View>
+  );
+}
