@@ -69,7 +69,11 @@ export function Strap({ text, size = 14, te }: { text: string; size?: number; te
       <View style={[styles.slash, { backgroundColor: RED, marginRight: 3 }]} />
       <View style={[styles.strap, { backgroundColor: RED }]}>
         <View style={{ transform: [{ skewX: '14deg' }] }}>
-          <T bold size={size} color="#fff" style={[{ fontStyle: te ? 'normal' : 'italic', fontWeight: '900', letterSpacing: 0.3 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]}>{text}</T>
+          {/* one line always: Android measures bold italic text too narrow and pushed "NEWS" off the strap */}
+          <T bold size={size} color="#fff" numberOfLines={1} allowFontScaling={false}
+            style={[{ fontStyle: te ? 'normal' : 'italic', fontWeight: '900', letterSpacing: 0.3, paddingRight: 4, flexShrink: 0 }, te ? { fontFamily: 'NotoSansTelugu_700Bold' } : null]}>
+            {text.replace(/ /g, '\u00A0')}{' '}
+          </T>
         </View>
       </View>
     </View>
