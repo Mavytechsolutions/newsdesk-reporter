@@ -53,7 +53,7 @@ import { NEWS_STATUSES, NewsStatus } from '../articles/articles.dto';
 
 const PRIVATE_DIR = () => path.join(config.mediaDir, 'private');
 const PRIVATE_RE = /^[a-f0-9]{32}\.jpg$/;
-const DAILY_POST_LIMIT = 20;
+const DAILY_POST_LIMIT = 10; // the office rule: 10 stories a day per journalist
 const ADMIN_ROLES: Role[] = ['SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR'];
 
 class ApplyDto {
