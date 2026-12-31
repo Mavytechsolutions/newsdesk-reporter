@@ -53,6 +53,11 @@ import { NEWS_STATUSES, NewsStatus } from '../articles/articles.dto';
 
 const PRIVATE_DIR = () => path.join(config.mediaDir, 'private');
 const PRIVATE_RE = /^[a-f0-9]{32}\.jpg$/;
+/** 12 midnight today in India (IST, UTC+5:30) — the daily story count starts again from here */
+const todayStartIST = () => {
+  const ist = 5.5 * 3600_000;
+  return new Date(Math.floor((Date.now() + ist) / 86_400_000) * 86_400_000 - ist);
+};
 const DAILY_POST_LIMIT = 10; // the office rule: 10 stories a day per journalist
 const ADMIN_ROLES: Role[] = ['SUPER_ADMIN', 'MANAGING_EDITOR', 'DISTRICT_EDITOR'];
 
@@ -206,8 +211,8 @@ export class JournalistsService {
     const u = await this.requireActiveJournalist(user.id);
     const where = await this.checkPost(dto);
     const [{ n }] = await this.db.select({ n: sql<number>`count(*)::int` }).from(articles)
-      .where(and(eq(articles.authorId, user.id), gte(articles.createdAt, new Date(Date.now() - 24 * 3600_000))));
-    if (n >= DAILY_POST_LIMIT) throw new BadRequestException(`You can send up to ${DAILY_POST_LIMIT} stories a day. Please try tomorrow.`);
+      .where(and(eq(articles.authorId, user.id), gte(articles.createdAt, todayStartIST())));
+    if (n >= DAILY_POST_LIMIT) throw new BadRequestException(`You can send up to ${DAILY_POST_LIMIT} stories a day. Please try again after 12 midnight.`);
     const id = await this.db.transaction(async (tx) => {
       const [a] = await tx.insert(articles).values({
         slug: slugify(dto.headline), status: 'SUBMITTED', sourceType: 'CITIZEN', authorId: user.id, categoryId: dto.categoryId, scope: where.scope, imageOnly: !!dto.imageOnly,
